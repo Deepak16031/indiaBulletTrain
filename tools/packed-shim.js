@@ -1,7 +1,8 @@
 // Packed build: map tiles and town data travel in bundles (packs/*.json: file name -> base64). This makes fetch() find a file inside its bundle.
+// Of the map tiles only the heights are bundled: pictures are fetched one by one, so that a phone never downloads those outside its view (pack.mjs --few bundles them too).
 // The four tiles of level 7 stay files: they are the first view, and are preloaded by name.
 const root = new URL('../../', import.meta.url).href, real = self.fetch.bind(self), open = new Map();
-const packOf = p => { let m = /^public\/tiles\/([0-6])\/(-?\d+)_(-?\d+)\.\w+$/.exec(p); if (m) return `t${m[1]}_${m[2] >> 1}_${m[3] >> 1}`; m = /^public\/data\/life\/c(\d+)\.json$/.exec(p); return m ? `life${+m[1] >> 3}` : null; };
+const packOf = p => { let m = /^public\/tiles\/([0-6])\/(-?\d+)_(-?\d+)\.png$/.exec(p); if (m) return `t${m[1]}_${m[2] >> 1}_${m[3] >> 1}`; m = /^public\/data\/life\/c(\d+)\.json$/.exec(p); return m ? `life${+m[1] >> 3}` : null; };
 const bytes = s => { if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s); const t = atob(s), b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); return b; };
 const get = (n, tries = 0) => real(`${root}packs/${n}.json`).then(r => { if (!r.ok) throw Error(`${n} ${r.status}`); return r.json(); });
 function load(n) { let q = open.get(n); if (!q) { q = get(n); open.set(n, q); q.then(() => setTimeout(() => open.delete(n), 15000), () => open.delete(n)); } return q; }
