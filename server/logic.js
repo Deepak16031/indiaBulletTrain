@@ -20,6 +20,7 @@ export const SAVE = 50;                        // s at least between two writes 
 export const SOCKETS_SPARE = 4;                // sockets a coach takes beyond its seats (a second tab on its way in, a socket yet to say hello)
 export const ADDR_UPGRADES = [120, 2];         // per address and Worker isolate: [burst, per second] of coach sockets and seat requests
 export const ADDR_BOARDS = [40, 600];          // per address and train: boardings, in how many seconds
+export const ADDR_ABOARD = 16;                 // people at the same time from one address on one train (a family, an office, a phone network's shared address)
 export const PICK_HOLD = 10;                   // s the dispatcher counts a seat it has just pointed somebody to
 export const ICE_TTL = 3600, ICE_EVERY = 60;   // s a TURN credential lives; s at least between two for one rider
 export const STUN = [{ urls: ['stun:stun.cloudflare.com:3478'] }];
@@ -87,6 +88,7 @@ export function take(b, now, [size, perSec]) {
   b.n = Math.min(size, b.n + Math.max(0, now - b.at) / 1000 * perSec); b.at = now;
   if (b.n < 1) return false; b.n -= 1; return true;
 }
+export const shortMark = m => m ? String(m).slice(0, 4) : null; // enough to count with, too little to find anybody by
 export const bytes = s => { let n = s.length; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); if (c > 0x7f) n += c > 0x7ff ? 2 : 1; } return n; }; // UTF-8 size
 
 // --- switches -----------------------------------------------------------------------------------------------------

@@ -85,6 +85,10 @@ export class Coach extends DurableObject {
     }
     const opts = hooks ? L.testOpts(url.searchParams) : {}, t = Date.now();
     for (const s of [...this.socks.values()]) if (!s.pid && !s.busy && t - s.t0 > (s.opts.hello ?? L.HELLO) * 1000) this.refuse(s, 'hello', 4000); // sockets that never said hello make room
+    if (this.socks.size >= at.cap + L.SOCKETS_SPARE) { // sockets that say nothing must not keep people out: the oldest silent one leaves
+      let old = null; for (const s of this.socks.values()) if (!s.pid && !s.busy && (!old || s.t0 < old.t0)) old = s;
+      if (old) this.refuse(old, 'hello', 4000);
+    }
     const pair = new WebSocketPair(), client = pair[0], server = pair[1];
     if (this.socks.size >= at.cap + L.SOCKETS_SPARE) { // said through the socket: a browser cannot read the status of a refused WebSocket
       server.accept(); server.send('{"t":"full"}'); server.close(4003, 'full');
@@ -169,7 +173,7 @@ export class Coach extends DurableObject {
     }
     s.busy = false; if (s.dead) return;
     // From here to the end nothing waits, so the coach changes in one step.
-    const old = this.byPid.get(pid); s.pid = pid; s.addr = null; this.byPid.set(pid, s);
+    const old = this.byPid.get(pid); s.pid = pid; s.addr = L.shortMark(s.addr); this.byPid.set(pid, s);
     this.send(s, this.told(flags));
     let moved = false, why = null, on = false;
     for (const o of this.run({ t: 'join', pid, name: m.name, v: m.v })) {
@@ -191,6 +195,7 @@ export class Coach extends DurableObject {
   }
 
   // --- after every event: tell the dispatcher, keep the state, set the alarm ----------------------------------------------
+  marks() { const l = []; for (const s of this.byPid.values()) if (s.addr) l.push(s.addr); return l.sort(); } // whose seats these are, as four letters that only this train can compare
   count() { let c; try { c = E.count(this.state); } catch { /* the engine's own business */ } const humans = c?.humans | 0; return { humans, seats: humans }; } // seats in use = people connected: the engine gives the seat of somebody who left to a simulated passenger
   due() { let d; try { d = E.due(this.state); } catch { /* the engine's own business */ } return typeof d === 'number' && d === d ? d : Infinity; }
   async after(alarm) {
@@ -201,7 +206,7 @@ export class Coach extends DurableObject {
     const json = JSON.stringify(this.state); if (json !== this.json) { this.json = json; this.rev++; }
     const c = this.count(), said = this.h.said; // the head count goes to the dispatcher when it has changed
     if (!said || said.humans !== c.humans || said.seats !== c.seats) {
-      this.h.said = c; const train = this.train(), msg = { dep: this.h.dep, id: this.h.mark, humans: c.humans, seats: c.seats };
+      this.h.said = c; const train = this.train(), msg = { dep: this.h.dep, id: this.h.mark, humans: c.humans, seats: c.seats, marks: this.marks() };
       this.ctx.waitUntil((async () => { try { await train.report(msg); } catch (e) { console.error('coach: no answer from the dispatcher', e?.name); } })());
     }
     const hj = JSON.stringify(this.h), t = Date.now(), save = (this.h.opts.save ?? L.SAVE) * 1000;

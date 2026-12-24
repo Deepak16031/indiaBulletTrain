@@ -82,7 +82,7 @@ const party = () => 'p' + crypto.randomBytes(16).toString('hex');
 // ---- the checks --------------------------------------------------------------------------------------------------
 async function api(S) {
   await check('health answers', async () => { const r = await get(S, '/api/health'); return r.status === 200 && r.json.ok === true && r.json.v === 1 && Math.abs(r.json.now - now()) < 5 || r.json; });
-  await check('flags: party and voice on, public voice off (no TURN keys)', async () => { const r = await get(S, '/api/flags'); return JSON.stringify(r.json) === '{"party":true,"voice":true,"publicVoice":false,"v":1}' || r.json; });
+  await check('flags: party and voice on, public voice off (no TURN keys)', async () => { const r = await get(S, '/api/flags'); const { now, ...f } = r.json; return JSON.stringify(f) === '{"party":true,"voice":true,"publicVoice":false,"v":1}' && Math.abs(now - Date.now() / 1000) < 5 || r.json; });
   await check('trains: three, three hours apart, the first not over, counts are numbers', async () => { const t = (await get(S, '/api/trains')).json.trains; return t.length === 3 && t[1].dep - t[0].dep === 10800 && t[0].arr + 600 > now() && t.every(x => L.tripOf(x.dep) && Number.isInteger(x.aboard) && typeof x.open === 'boolean') || t; });
   await check('other addresses under /api/ are a 404 in JSON, POST is refused', async () => { const a = await get(S, '/api/nothing'), b = await get(S, '/api/health', { method: 'POST' }); return a.status === 404 && a.json.error === 'not found' && b.status === 405 || [a.status, b.status]; });
   await check('a coach address without a WebSocket: 426; no such train: 404; too early: 425; over: 410', async () => {
@@ -149,11 +149,11 @@ async function limits(S) {
     const p = party(), eight = []; for (let i = 0; i < 8; i++) eight.push(await join(S, T.coach(p))); const y = new Client(S.base, T.coach(p)); await y.opened; y.send({ t: 'hello', key: key(), name: {}, v: 1 }); const f2 = await y.next('full'), code2 = await y.closed;
     const seats = six.map(c => c.welcome.you.seat).join(), d = await T.debug(S, 'c1'); for (const c of [...six, ...eight]) await c.close();
     return f.t === 'full' && code === 4003 && f2.t === 'full' && code2 === 4003 && seats === '1,2,3,4,5,6' && eight[7].welcome.you.seat === 8 && d.seated === 6 || { code, code2, seats, d }; });
-  await check('sockets that never say hello: a coach takes its seats + 4, the next hears `full`; after the hello time they make room', async () => {
+  await check('sockets that never say hello cannot keep people out: with all 10 places held by silent ones a newcomer still gets a seat, a silent one leaves', async () => {
     const idle = []; for (let i = 0; i < 10; i++) { const c = new Client(S.base, T.coach('c2') + '&hello=2'); await c.opened; idle.push(c); }
-    const x = new Client(S.base, T.coach('c2') + '&hello=2'); await x.opened; const f = await x.next('full'), code = await x.closed; await sleep(2300);
-    const a = await join(S, T.coach('c2') + '&hello=2'), codes = await Promise.all(idle.map(c => c.closed)); await a.close();
-    return f.t === 'full' && code === 4003 && a.welcome.you.seat === 1 && codes.every(c => c === 4000) || { code, codes }; });
+    const a = await join(S, T.coach('c2') + '&hello=2'), first = await Promise.race([...idle.map(c => c.closed), sleep(1000).then(() => 'open')]); await sleep(2300);
+    const b = await join(S, T.coach('c2') + '&hello=2'), codes = await Promise.all(idle.map(c => c.closed)); await a.close(); await b.close();
+    return a.welcome.you.seat === 1 && first === 4000 && b.welcome.you.seat === 2 && codes.every(c => c === 4000) || { first, codes }; });
   await check('garbage: each bad message gets `err bad`, the fifth closes the socket (1008)', async () => {
     const a = await join(S, T.coach('c3')), b = await join(S, T.coach('c3')); const codes = [];
     for (const g of ['not json', '[1,2]', '{"x":1}', new Uint8Array([1, 2, 3]), '{"t":5}']) { a.send(g); codes.push((await a.next('err')).code); }
@@ -249,6 +249,11 @@ async function dispatcher(S) {
   await check('a rider refused at the door of an empty coach leaves nothing behind in storage', async () => {
     const T = train(600, 'cap=0'), x = new Client(S.base, T.coach('c1')); await x.opened; x.send({ t: 'hello', key: key(), name: {}, v: 1 }); const e = await x.next('err'); await x.closed; await sleep(300); const d = await T.debug(S, 'c1'), l = await T.list(S);
     return e.code === 'busy' && d.kept === null && d.alarm === null && l.armed === false || { e, d, l }; });
+  await check('one address holds at most 16 seats on a train at a time; another address still boards; when one leaves, one more may board', async () => {
+    const T = train(600), at = n => T.coach('c' + (1 + Math.floor(n / 6))) + '&addr=10.7.7.7', in_ = []; for (let i = 0; i < 16; i++) in_.push(await join(S, at(i)));
+    const try_ = async () => { const x = new Client(S.base, at(16)); await x.opened; x.send({ t: 'hello', key: key(), name: {}, v: 1 }); const r = await Promise.race([x.closed, x.next('welcome').then(() => 'in')]); return [r, x]; };
+    const [no] = await try_(), other = await join(S, T.coach('c4') + '&addr=10.7.7.8'); await in_[0].close(); await sleep(600); const [yes, x] = await try_(); for (const c of [...in_.slice(1), other, x]) await c.close();
+    return no === 4009 && other.welcome.you.seat === 1 && yes === 'in' || { no, yes }; });
   await check('one address in a burst (limit 2 in this test): its third boarding is refused, another address still boards', async () => {
     const T = train(600, 'boards=2'), a = await join(S, T.coach('c1') + '&addr=10.0.0.1'), b = await join(S, T.coach('c1') + '&addr=10.0.0.1'), x = new Client(S.base, T.coach('c1') + '&addr=10.0.0.1'); await x.opened; x.send({ t: 'hello', key: key(), name: {}, v: 1 });
     const e = await x.next('err'), code = await x.closed, c = await join(S, T.coach('c1') + '&addr=10.0.0.2'), l = JSON.stringify(await T.list(S)); for (const y of [a, b, c]) await y.close();
@@ -321,7 +326,7 @@ async function withTurn(S, mock) {
 async function switchedOff(S) {
   await check('PARTY off: the flags say so, no seat, no coach, the train list shows nothing to board; the static site is untouched', async () => {
     const f = (await get(S, '/api/flags')).json, dep = L.tripAt(now()) + L.HALF, s = (await get(S, `/api/seat?train=${dep}`)).status, c = await status(S, `/api/coach/${dep}/c1`), t = (await get(S, '/api/trains')).json.trains, i = (await get(S, `/api/ice?train=${dep}&coach=${party()}`)).json, home = (await get(S, '/')).status;
-    return JSON.stringify(f) === '{"party":false,"voice":false,"publicVoice":false,"v":1}' && s === 503 && c === 503 && t.every(x => !x.open && x.aboard === 0) && i.ice.length === 0 && home === 200 || { f, s, c, t, i, home }; });
+    delete f.now; return JSON.stringify(f) === '{"party":false,"voice":false,"publicVoice":false,"v":1}' && s === 503 && c === 503 && t.every(x => !x.open && x.aboard === 0) && i.ice.length === 0 && home === 200 || { f, s, c, t, i, home }; });
 }
 
 function dryRuns() {
