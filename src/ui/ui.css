@@ -215,7 +215,8 @@ li:first-child .stop::before{top:20px}li:last-child .stop::before{bottom:calc(10
 .narrow .held .st{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
 .acts{display:flex;gap:8px;padding:12px 16px 14px}
 #ui .acts .from{flex:1}
-#ui .acts .step{width:52px;padding:0}
+#ui .acts :is(.step,.pic){width:52px;padding:0}
+#ui .ride-set>.pic{width:100%;margin-bottom:16px}
 .under{padding:0 18px 16px;font-size:14.5px;line-height:1.45}
 .narrow .under{padding-bottom:calc(16px + var(--safe-b))}
 .under .as{color:var(--ink3)}

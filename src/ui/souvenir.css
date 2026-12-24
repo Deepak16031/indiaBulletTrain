@@ -1,0 +1,57 @@
+/* The window for a picture to take home (souvenir.js). Loaded when it opens. Colours and type come from ui.css */
+.sv{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;box-sizing:border-box;background:var(--sea);color:var(--ink);font:500 15px/1.4 var(--face);-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;overflow:auto;overscroll-behavior:contain}
+.sv:not([open]){display:none}
+.sv::backdrop{background:rgba(4,12,19,.82)}
+.sv *,.sv *::before{box-sizing:border-box}
+.sv [hidden]{display:none!important}
+.sv h2,.sv p{margin:0}
+.sv button,.sv input{font:inherit;color:inherit}
+.sv button{border:0;background:none;padding:0;margin:0;cursor:pointer;touch-action:manipulation}
+.sv :focus{outline:none}
+.sv :focus-visible{outline:2px solid var(--board);outline-offset:2px}
+.sv h2:focus-visible{outline:none}
+.sv-sheet{min-height:100%;display:flex;flex-direction:column;padding:var(--safe-t) calc(16px + var(--safe-r)) calc(12px + var(--safe-b)) calc(16px + var(--safe-l))}
+.sv header{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;margin-right:-10px;flex:none}
+.sv h2{font-size:23px;font-weight:700;line-height:1.1;letter-spacing:-.005em}
+.sv-x{width:44px;height:44px;display:grid;place-items:center;border-radius:8px;flex:none}
+/* the picture takes the room that is left, and keeps its shape */
+.sv-stage{flex:1 1 0;min-height:260px;container-type:size;display:grid;place-items:center;margin:2px 0 14px}
+.sv-frame{position:relative;aspect-ratio:var(--w)/var(--h);width:min(100cqw,100cqh*var(--w)/var(--h));background:var(--sea2);box-shadow:0 0 0 1px rgba(255,255,255,.1);overflow:hidden}
+.sv-frame img{position:absolute;inset:0;width:100%;height:100%;display:block;-webkit-touch-callout:default;transition:opacity .18s}
+.sv-frame img:not([src]){visibility:hidden}
+.busy .sv-frame img{opacity:.18}.failed .sv-frame img{visibility:hidden}
+.sv-wait{position:absolute;inset:0;display:grid;place-items:center;padding:20px;text-align:center;font-weight:600;font-size:16px;pointer-events:none;text-wrap:balance}
+.busy .sv-frame::after{content:"";position:absolute;left:0;bottom:0;height:4px;width:100%;background:var(--board);transform-origin:0 0;animation:sv-run 1.4s var(--ease) infinite}
+@keyframes sv-run{from{transform:scaleX(0)}to{transform:none}}
+.sv-side{display:flex;flex-direction:column;gap:10px;flex:none}
+.sv-seg{display:flex;background:var(--sea2);border-radius:9px;padding:3px}
+.sv-seg button{flex:1;min-height:44px;padding:1px 8px 0;font-weight:600;color:var(--ink2);border-radius:7px;display:flex;align-items:center;justify-content:center;gap:9px;white-space:nowrap}
+.sv-seg button[aria-pressed=true]{background:#fff;color:#000}
+.shape{border:1.8px solid currentColor;border-radius:2px;width:13px;height:16px;margin-top:-2px}.shape.story{width:11px;height:19px}.shape.wide{width:20px;height:12px}
+.sv-name label{display:block;font-weight:600;margin-bottom:4px}
+.sv-name input{width:100%;height:46px;padding:1px 13px 0;border-radius:8px;border:1px solid #53707f;background:#0a1c29;font-size:17px;font-weight:500;user-select:text;-webkit-user-select:text}
+.sv-note{font-size:13.5px;line-height:1.35;color:var(--ink3);margin-top:4px!important}
+.sv-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sv-btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:1px 14px 0!important;font-weight:600!important;border-radius:8px;background:#1b3a4f!important;white-space:nowrap;transition:transform .16s var(--ease)}
+.sv-btn.main{background:var(--board)!important;color:#000!important;font-weight:700!important}
+.sv-acts:has(:nth-child(3)) .main{grid-column:1/3}
+.sv-btn:active{transform:scale(.97)}
+.sv-btn[aria-disabled=true]{opacity:.5}
+.sv-status{min-height:19px;font-size:14px;line-height:1.35;color:var(--ink2);overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.sv-status.bad{color:var(--light-ink)}
+.sv-copy{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;font-size:16px}
+@media (hover:hover){.sv-btn:hover{background:#255069!important}.sv-btn.main:hover{background:#ffd95c!important}.sv-x:hover{background:rgba(127,150,165,.22)}.sv-seg button:not([aria-pressed=true]):hover{color:#fff}}
+/* a wide screen, or a phone on its side: the picture on the left, the choices beside it */
+@media (min-width:760px),(orientation:landscape) and (max-height:520px){
+  .sv-sheet{display:grid;grid-template:auto 1fr/minmax(0,1fr) 330px;gap:0 26px;height:100%;min-height:0}
+  .sv header{grid-area:1/2;margin-right:-8px}
+  .sv-stage{grid-area:1/1/3/2;min-height:0;margin:16px 0}
+  .sv-side{grid-area:2/2;gap:16px;padding-bottom:16px;align-self:start}
+}
+@media (min-width:760px) and (min-height:521px){
+  .sv{inset:0;margin:auto;width:min(1080px,100vw - 48px);height:min(760px,100vh - 48px);border-radius:14px;box-shadow:0 30px 90px rgba(0,0,0,.5);overflow:auto}
+  .sv-sheet{padding:10px 26px 10px 26px}
+}
+@media (max-width:760px),(max-height:520px){@media (max-height:520px){.sv-side{gap:10px}.sv-sheet{grid-template-columns:minmax(0,1fr) min(330px,46vw)}}}
+@media (prefers-reduced-motion:reduce){.sv *{transition:none!important;animation:none!important}}
+@media (forced-colors:active){.sv-seg button[aria-pressed=true]{outline:2px solid}}

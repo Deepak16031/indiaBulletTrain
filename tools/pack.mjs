@@ -5,7 +5,7 @@ const out = 'dist'; fs.rmSync(out, { recursive: true, force: true }); const file
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.name.startsWith('.') ? [] : e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
 const put = (f, data) => { fs.mkdirSync(path.dirname(path.join(out, f)), { recursive: true }); fs.writeFileSync(path.join(out, f), data); files.push([f, data.length]); };
 const lead = first(), shim = fs.readFileSync('tools/packed-shim.js', 'utf8'), packOf = new Function(shim.match(/^const packOf = .*$/m)[0] + ' return packOf;')();
-const page = t => link(fill(t), lead.html).replace('<script type="importmap">', '<script>window.LINE_PACKED=1</script>\n<script type="importmap">');
+const page = t => link(fill(t), lead.html).replace('<script type="importmap">', () => `<script>window.LINE_PACKED=1;window.LINE_PAGES=${JSON.stringify(PAGES.map(p => p.id))}</script>\n<script type="importmap">`);
 for (const f of ['index.html', ...walk('src'), ...walk('vendor'), ...walk('public')]) {
   const b = fs.readFileSync(f), n = packOf(f);
   if (n) (packs[n] ||= {})[f] = b.toString('base64');
