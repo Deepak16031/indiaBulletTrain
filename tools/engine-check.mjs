@@ -1,0 +1,784 @@
+// Checker for the party train's rules engine (src/party/engine.js). Plain node, no dependencies.
+//   node tools/engine-check.mjs              everything: one line per check, exit code 1 on any failure
+//   node tools/engine-check.mjs --fuzz 500   the number of fuzzed coaches (default 3000)
+//   node tools/engine-check.mjs --only fuzz  only the checks whose name contains the word
+//   node tools/engine-check.mjs --seed 77    replay one fuzzed coach and print where it fails
+import { isMainThread, Worker, parentPort, workerData } from 'node:worker_threads';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
+import * as E from '../src/party/engine.js';
+import * as C from '../src/party/content.js';
+import { makeTimetable, clockText } from '../src/core/timetable.js';
+import { ROUTE } from '../src/party/route.js';
+
+const TABLE = makeTimetable(ROUTE.stations), IST = 19800, DAY = 86400, HALF = 10800;
+const DAY0 = Math.floor(1798000000 / DAY) * DAY - IST;              // a midnight in India
+const DEPS = [0, 1, 2, 3, 4, 5, 6, 7].map(k => DAY0 + k * HALF);     // the eight departures of that day: even = from Mumbai
+const DEP_N = DEPS[4], DEP_S = DEPS[5];                               // 12:00 from Mumbai, 15:00 from Sabarmati
+const mulberry = a => () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ a >>> 15, a | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const pidOf = x => 'Qz-rider-' + x;                                   // every test id carries 'Qz': nothing else in the game does
+const CARD = Object.fromEntries(C.DRIVER.calls.map(k => [k.id, k.answer]));
+const PRICE = Object.fromEntries([...C.MENU.staples, ...C.MENU.regional, ...C.MENU.specials].map(x => [x.id, x.price]));
+
+// ------------------------------------------------------------------------------------------------ a host for the scenarios
+class Coach {
+  constructor({ seed = 1, dep = DEP_N, kind = 'pvt', cap, voice = true, at = -300 } = {}) {
+    this.st = E.create({ seed, dep, kind, cap: cap || (kind === 'pvt' ? 8 : 6), voice }); this.dep = this.st.dep; this.tr = E.scheduleOf(this.dep);
+    this.now = this.dep + at; this.on = new Set(); this.box = new Map(); this.all = []; this.ticks = 0; this.maxSteps = 0; this.auto = new Set();
+  }
+  T(x) { return this.dep + x; }
+  apply(ev, now = this.now) {
+    const out = E.apply(this.st, ev, now); if (this.st.bug) throw Error('engine caught its own error: ' + this.st.bugText);
+    if (Number.isFinite(now) && now > this.now) this.now = now;
+    this.maxSteps = Math.max(this.maxSteps, this.st.steps);
+    if (ev && ev.t === 'join' && out.some(o => o.to === ev.pid && o.m.t === 'welcome')) this.on.add(ev.pid);
+    for (const o of out) { this.all.push({ at: this.now, to: o.to, m: o.m }); for (const pid of o.to === '*' ? this.on : Array.isArray(o.to) ? o.to : [o.to]) { if (!this.box.has(pid)) this.box.set(pid, []); this.box.get(pid).push(o.m); } }
+    if (ev && ev.t === 'gone') this.on.delete(ev.pid);
+    return out;
+  }
+  join(x, name, v = E.V) { return this.apply({ t: 'join', pid: pidOf(x), name: name || { title: 'chai-inspector', tag: String(x).slice(0, 3) }, v }); }
+  gone(x) { return this.apply({ t: 'gone', pid: pidOf(x) }); }
+  do(x, ev) { return this.apply({ ...ev, pid: pidOf(x) }).filter(o => o.to === pidOf(x) || o.to === '*' || (Array.isArray(o.to) && o.to.includes(pidOf(x)))).map(o => o.m); }
+  // run the clock to time t (seconds after the departure), waking exactly when the engine asks
+  go(x) { const t = this.dep + x; for (let d = E.due(this.st); d <= t; d = E.due(this.st)) { this.ticks++; this.apply({ t: 'tick' }, Math.max(d, this.now)); this.work(); } this.apply({ t: 'tick' }, t); this.work(); return this; }
+  // the people in this.auto do their jobs properly: routine calls of their role are answered right at once (not the brake, not the horn lamp)
+  work() { for (const k of this.st.calls.slice()) if (k.role && this.auto.has(k.pid) && k.k !== 'brake' && k.k !== 'hornreq' && !(k.human && this.manual)) this.apply({ t: 'answer', pid: k.pid, call: k.id, pick: k.k === 'card' ? k.ans : k.k === 'pour' ? k.m.c : k.k === 'ticket' ? (k.human ? 'wave' : k.f ? 'check' : 'wave') : 'horn', ms: 900 }); }
+  busy(...xs) { for (const x of xs) this.auto.add(pidOf(x)); return this; }
+  lazy(...xs) { for (const x of xs) this.auto.delete(pidOf(x)); return this; }
+  wait(sec) { return this.go(this.now - this.dep + sec); }
+  got(x, type, from = 0) { return (this.box.get(pidOf(x)) || []).slice(from).filter(m => m.t === type); }
+  last(x, type) { const a = this.got(x, type); return a[a.length - 1]; }
+  mark(x) { return (this.box.get(pidOf(x)) || []).length; }
+  P(x) { return this.st.P.find(p => p.pid === pidOf(x)); }
+  wallet(x) { return this.P(x).w; }
+  seat(x) { return this.P(x).seat; }
+  open(x, kind) { const p = pidOf(x); return this.st.calls.filter(k => (k.pid === p || (k.pids && k.pids.includes(p))) && (!kind || k.k === kind)); }
+  // run until x has an open call of that kind (or until the limit, seconds after the departure); returns the call message
+  until(x, kind, limit, test = () => true) { for (;;) { const k = this.open(x, kind).find(k => test(k)); if (k) return this.got(x, 'call').find(m => m.id === k.id); const d = E.due(this.st); if (!(d <= this.dep + limit)) return null; this.apply({ t: 'tick' }, Math.max(d, this.now)); this.work(); } }
+  role(r) { const pid = this.st.R[r].pid; return pid ? pid.slice(9) : null; }
+}
+const eq = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`${what}: expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`); };
+const ok = (x, what) => { if (!x) throw Error(what); };
+const near = (a, b, tol, what) => { if (!(Math.abs(a - b) <= tol)) throw Error(`${what}: expected ${b} ± ${tol}, got ${a}`); };
+
+// ------------------------------------------------------------------------------------------------ judging a ticket from what a TT can see
+// The fault a careful TT would find on a simulated passenger's ticket, given the trip and the phase. null: wave on.
+function judge(tk, dep, phase) {
+  const tr = E.scheduleOf(dep), ids = tr.stops.map(s => s.id), from = ids.indexOf(tk.from), to = ids.indexOf(tk.to), i = phase.i, standing = phase.p === 'station';
+  if (tk.kind !== 'ticket') return tk.kind;
+  if (tk.cls !== 'seat') return 'berth';
+  if (tk.seat > 50) return 'seat';
+  if (tk.train !== dep) return 'train';
+  if (to < 0) return 'off-line';
+  if (from === to) return 'same';
+  if (to < from) return 'wrong-way';
+  if (to < i) return 'passed';
+  if (from > (standing ? i : i - 1)) return 'not-yet';
+  return null;
+}
+
+// ------------------------------------------------------------------------------------------------ the fuzz: one coach, a whole trip
+const JUNK = [undefined, null, NaN, -1, 0, 1.5, 1e308, -Infinity, Infinity, '', 'x'.repeat(5000), {}, [], [1, 2, 3], { a: { b: {} } }, true, false, '__proto__', 'constructor', 'toString', 'hasOwnProperty', -0, 2 ** 53, '\u0000\u0007', '😀'.repeat(10), 'driver', 'wave', 'horn', 7, '7', { t: 'tick' }, 'a\u202eb', 99999999];
+function fuzzOne(seed, trace) {
+  const R = mulberry(seed * 2654435761 >>> 0), int = n => Math.floor(R() * n), pick = a => a[int(a.length)], junk = () => pick(JUNK);
+  const kind = R() < .5 ? 'pub' : 'pvt', cap = kind === 'pub' ? 6 : 8, voice = R() < .6, dep = pick(DEPS), tr = E.scheduleOf(dep);
+  let st = E.create({ seed: seed * 7919 >>> 0, dep, kind, cap, voice });
+  const sleepy = R() < .05, mean = pick([1.2, 4, 4, 12, 12, 40, 40, 120]), nPool = 2 + int(kind === 'pub' ? 9 : 12), pool = Array.from({ length: nPool }, (x, i) => pidOf(seed.toString(36) + '-' + i));
+  const start = R(); let now = start < .45 ? dep - 60 - R() * 1100 : start < .9 ? dep + R() * tr.arr - R() * dep : tr.arr - 200 + R() * 500; if (!(now > dep - 1200)) now = dep + R() * (tr.arr - dep);
+  const me = new Map(pool.map(p => [p, { on: false, w: null, credit: 0, cap: 0, calls: new Map(), done: new Set(), seen: new Set() }]));
+  const serial = new Map(), paid = new Set(), known = new Set(); // known: the ids that have been aboard this coach
+  let clock = 0, phase = null, events = 0, maxSize = 0, maxSteps = 0, wakes = 0, fail = null, lastSize = 0;
+  const note = (...a) => { if (trace) console.log((now - dep).toFixed(2), ...a); };
+  const bad = msg => { if (!fail) fail = `seed ${seed} at ${(now - dep).toFixed(2)} s, event ${events}: ${msg}`; };
+  const entitle = (u, id, kind, m) => { if (u.seen.has(id)) return; u.seen.add(id); u.cap += kind === 'card' || kind === 'vigil' || kind === 'depart' || kind === 'ticket' ? 3 : kind === 'brake' ? 5 : kind === 'hornreq' ? 1 : kind === 'announce' ? 1 : kind === 'flag' ? 2 : kind === 'pour' ? Math.ceil((PRICE[m.item] || 0) * m.n / 2) + 2 : 0; };
+  function step(ev, t) {
+    events++; if (trace) note('>', String(JSON.stringify(ev)).slice(0, 160), t === now ? '' : t);
+    let out;
+    try { out = E.apply(st, ev, t); } catch (e) { return bad('apply threw: ' + e.message); }
+    if (st.bug) return bad('engine caught its own error: ' + st.bugText);
+    if (!Array.isArray(out)) return bad('apply did not return a list');
+    if (typeof t === 'number' && Number.isFinite(t) && t > clock) clock = t;
+    if (typeof t === 'number' && Number.isFinite(t) && t > now) now = t;
+    if (st.t !== 0 && st.t !== clock) bad(`engine clock ${st.t} is not the latest time it was given, ${clock}`);
+    maxSteps = Math.max(maxSteps, st.steps);
+    // ---- every message
+    if (ev && ev.t === 'join' && typeof ev.pid === 'string' && me.has(ev.pid) && out.some(o => o.to === ev.pid && o.m && o.m.t === 'welcome')) { me.get(ev.pid).on = true; known.add(ev.pid); }
+    for (const o of out) {
+      if (!o || typeof o.m !== 'object' || typeof o.m.t !== 'string' || !(o.to === '*' || typeof o.to === 'string' || (Array.isArray(o.to) && o.to.every(x => typeof x === 'string')))) { bad('malformed output ' + JSON.stringify(o)); continue; }
+      const m = o.m, js = JSON.stringify(m); if (trace) note('  <', typeof o.to === 'string' ? o.to.slice(9) : o.to === '*' ? '*' : '[' + o.to.map(x => x.slice(9)) + ']', js.slice(0, 200));
+      if (js.includes('Qz')) for (const pid of known) if (js.includes(pid)) bad('a pid inside a message: ' + js.slice(0, 300));
+      const nos = js.match(/T1\d{5,}/g);
+      if (nos) { if (m.t === 'ticket' && typeof o.to === 'string' && m.no) serial.set(m.no, o.to); for (const no of nos) if (typeof o.to !== 'string' || (serial.has(no) && serial.get(no) !== o.to) || !serial.has(no) && m.t !== 'welcome') bad(`hidden ticket ${no} in a message to somebody else: ${js.slice(0, 200)}`); else if (!serial.has(no)) serial.set(no, o.to); }
+      if (m.t === 'ticket' && typeof o.to !== 'string') bad('a ticket sent to more than one player');
+      if (m.t === 'phase') phase = m.phase;
+      if (m.t === 'call' && m.kind === 'ticket' && m.seat !== undefined && Object.keys(m).sort().join() !== 'at,id,kind,name,react,seat,t,ttl') bad('the TT card of a human passenger carries more than seat, name and reaction: ' + js);
+      const tos = o.to === '*' ? [...me].filter(([, u]) => u.on).map(([p]) => p) : Array.isArray(o.to) ? o.to : [o.to];
+      for (const pid of tos) {
+        const u = me.get(pid); if (!u) continue;
+        if (m.t === 'welcome') {
+          phase = m.phase; if (!m.you) { bad('welcome without you'); continue; }
+          if (u.w === null) { if (m.you.wallet > 50) bad('first wallet above 50'); u.cap += 50; u.credit += m.you.wallet; } else if (m.you.wallet > u.w) u.credit += m.you.wallet - u.w; // paid while away or during a resync
+          u.w = m.you.wallet; u.seat = m.you.seat;
+          for (const k of m.you.calls) { entitle(u, k.id, k.kind, k); if (!u.done.has(k.id)) u.calls.set(k.id, { m: k, phase }); }
+          if (m.you.ticket && !u.seen.has(m.you.ticket.no)) { u.seen.add(m.you.ticket.no); u.cap += 4; }
+          if (m.you.stamps.length > 12) bad('more than 12 stamps');
+        } else if (m.t === 'wallet') {
+          if (!Number.isInteger(m.v) || m.v < 0 || !Number.isInteger(m.d) || m.d === 0) bad('wallet message not whole or negative: ' + js);
+          if (u.w !== null && !sleepy && m.v !== u.w + m.d) bad(`wallet jumped: had ${u.w}, message says ${js}`);
+          u.w = m.v; if (m.d > 0) u.credit += m.d;
+        } else if (m.t === 'call') { entitle(u, m.id, m.kind, m); u.calls.set(m.id, { m, phase }); }
+        else if (m.t === 'ticket' && m.no) { if (!u.seen.has(m.no)) { u.seen.add(m.no); u.cap += 4; } }
+        else if (m.t === 'stamp') u.cap += m.pay + 2;
+        else if (m.t === 'result' && m.call !== undefined) {
+          const k = u.calls.get(m.call);
+          if (u.done.has(m.call)) bad(`two results for call ${m.call} to one player`);
+          u.done.add(m.call); u.calls.delete(m.call);
+          if (m.pay > 0) { if (paid.has(m.call)) bad(`call ${m.call} was paid twice`); paid.add(m.call); }
+          if (k && k.judged !== undefined && m.void !== true && m.why !== 'missed' && m.ok !== (k.judged === k.picked)) bad(`ticket not checkable: a careful TT ${k.judged ? 'checks' : 'waves'} ${JSON.stringify(k.m.tk)} in ${JSON.stringify(k.phase)}, the engine says fault=${m.fault}`);
+          if (k && k.m.kind === 'ticket' && k.m.seat !== undefined && k.picked === false && m.void !== true && m.ok !== null) bad('the TT learnt the truth about a human passenger on waving: ' + js);
+        }
+      }
+    }
+    if (ev && ev.t === 'gone' && me.has(ev.pid)) me.get(ev.pid).on = false;
+    // ---- the state
+    const seats = new Set();
+    for (const p of st.P) {
+      if (!Number.isInteger(p.w) || p.w < 0) bad(`wallet of ${p.pid} is ${p.w}`);
+      if (p.seat) { if (seats.has(p.seat) || p.seat > cap || p.seat < 1 || !Number.isInteger(p.seat)) bad(`seat ${p.seat} twice or out of range`); seats.add(p.seat); } else if (p.on) bad('connected without a seat');
+      const u = me.get(p.pid); if (u && u.on !== p.on) bad(`${p.pid}: host says connected=${u.on}, engine says ${p.on}`);
+      if (u && u.on && !sleepy && u.w !== p.w) bad(`${p.pid}: wallet by messages ${u.w}, in state ${p.w}`);
+      if (u && !sleepy && u.credit > u.cap) bad(`${p.pid} was paid ${u.credit} in all, more than the ${u.cap} its calls, tickets and stamps allow`);
+      if (u && u.credit > (134 + .7 * Math.max(0, now - dep + 1200)) * nPool) bad(`${p.pid} was paid ${u.credit}: no rule allows that much`);
+    }
+    const holders = new Set(), waiting = new Set();
+    for (const r of ['driver', 'tt', 'pantry']) {
+      const X = st.R[r]; if (X.pid) { if (holders.has(X.pid)) bad(`${X.pid} holds two roles`); holders.add(X.pid); if (!st.P.some(p => p.pid === X.pid)) bad('a role held by nobody we know'); }
+      for (const e of X.q) { if (e.pid === X.pid) bad(`${e.pid} holds ${r} and queues for it`); if (waiting.has(e.pid)) bad(`${e.pid} waits in two queues`); waiting.add(e.pid); }
+      if (X.offer && !X.q.some(e => e.pid === X.offer.pid)) bad('an offer to somebody who is not waiting');
+    }
+    if (st.log.length > 30) bad('log longer than 30');
+    const d = E.due(st); if (!(d > st.t)) bad(`due ${d} is not after now ${st.t}`);
+    if (events - lastSize >= 97) { lastSize = events; const n = JSON.stringify(st).length; maxSize = Math.max(maxSize, n); if (n > 65536) bad(`state is ${n} bytes`); const on = pool.filter(p => me.get(p).on); if (on.length) { const p = pick(on), v = JSON.stringify(E.view(st, p, now)); if (v.includes('Qz')) for (const q of known) if (v.includes(q)) bad('a pid inside view()'); for (const no of v.match(/T1\d{5,}/g) || []) if (serial.get(no) !== p) bad('view() shows somebody else\'s ticket'); } }
+    return out;
+  }
+  // ---- what a player might do
+  function act() {
+    const pid = pick(pool), u = me.get(pid), x = R();
+    if (!u.on) { if (R() < .6) return { t: 'join', pid, name: R() < .7 ? { title: pick(C.TITLES).id, tag: pick(['dm', 'ZZ', 'a', '', 'ASS', 'ab1', 'abcd']), text: pick(['Asha', '  spaced   out  ', 'x'.repeat(40), pid, 'a\u0000b\u202ec', undefined, 7]) } : junk(), v: R() < .97 ? E.V : junk() }; return { t: pick(['hand', 'order', 'say', 'answer', 'ping']), pid, role: 'driver', item: 'samosa', line: 'chai', call: 1 }; }
+    const open = [...u.calls.values()];
+    if (open.length && x < .45) { // answer something
+      const k = pick(open), m = k.m, y = R(); let p, msx;
+      const right = m.kind === 'card' ? CARD[m.card] : m.kind === 'vigil' || m.kind === 'hornreq' ? 'horn' : m.kind === 'ticket' ? (m.tk ? (judge(m.tk, dep, k.phase) ? 'check' : 'wave') : pick(['wave', 'check'])) : m.kind === 'pour' ? m.c + (R() - .5) * .3 : m.kind === 'react' ? pick(m.reactions) : m.kind === 'announce' ? pick(m.lines) : 'power';
+      if (y < .7) p = right; else if (y < .85) p = pick(['horn', 'power', 'coast', 'brake', 'wipers', 'wave', 'check', .5, 'calm']); else p = junk();
+      if (m.kind === 'ticket' && (p === 'wave' || p === 'check')) { k.picked = p === 'check'; if (m.tk) k.judged = !!judge(m.tk, dep, k.phase); }
+      msx = m.kind === 'brake' ? (R() < .8 ? (now - m.target) * 1000 + (R() - .5) * 400 : junk()) : R() < .7 ? R() * 3000 : junk();
+      if (m.kind === 'brake' && R() < .7) return null; // wait for the ring
+      return { t: 'answer', pid, call: m.id, pick: p, ms: msx };
+    }
+    if (x < .50) return { t: 'answer', pid, call: R() < .5 ? int(st.n + 3) : junk(), pick: pick(['horn', 'wave', 'check', .8, 'calm']), ms: R() * 2000 }; // other people's calls, old calls, no calls
+    if (x < .58) return { t: 'hand', pid, role: R() < .85 ? pick(['driver', 'tt', 'pantry']) : R() < .5 ? null : junk() };
+    if (x < .62) return { t: R() < .6 ? 'accept' : 'drop', pid };
+    if (x < .72) return { t: 'order', pid, item: R() < .85 ? pick(Object.keys(PRICE)) : junk(), treat: R() < .15 ? true : R() < .1 ? junk() : false };
+    if (x < .76) return { t: 'horn', pid };
+    if (x < .82) return { t: 'say', pid, line: R() < .85 ? pick(C.SAY).id : junk() };
+    if (x < .85) return { t: 'voice', pid, on: R() < .7 ? true : R() < .5 ? false : junk() };
+    if (x < .88) return { t: 'mute', pid, seat: R() < .8 ? 1 + int(cap) : junk(), on: R() < .8 ? true : R() < .5 ? false : junk() };
+    if (x < .91) return { t: 'rtc', pid, to: R() < .85 ? 1 + int(cap) : junk(), data: pick([{ s: 1, r: 0, hi: 1 }, { d: { type: 'offer', sdp: 'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n' } }, { d: { sdp: 'v=0\r\nm=video 9\r\n' } }, { c: ['x'.repeat(9000)] }, { who: pid }, { who: pick(pool) }, junk(), { c: 'é'.repeat(4500) }]) };
+    if (x < .93) return { t: 'name', pid, name: R() < .6 ? { title: pick(C.TITLES).id, tag: pick(['q', 'KKK', 'xyz', 'A1']), text: pick(['Ravi', pid, pick(pool).slice(0, 16), '\u200b\u200b', 'नमस्ते दोस्तों चलो चलें']) } : junk() };
+    if (x < .95) return { t: 'gone', pid };
+    if (x < .96) return { t: 'join', pid, name: junk(), v: E.V }; // a second tab
+    if (x < .97) return { t: 'ping', pid };
+    if (x < .985) return { t: junk(), pid, call: junk(), pick: junk(), item: junk(), role: junk(), seat: junk(), line: junk(), to: junk(), data: junk(), name: junk(), on: junk(), treat: junk(), ms: junk(), v: junk() };
+    if (x < .992) return { t: pick(['answer', 'order', 'hand', 'join', 'gone', 'rtc', 'say', 'mute', 'tick']), pid: junk(), call: junk(), name: junk(), v: junk() };
+    return junk();
+  }
+  for (let guard = 0; guard < 400000 && !fail && now < tr.close + 20; guard++) {
+    const d = E.due(st), anyOn = pool.some(p => me.get(p).on), gap = anyOn ? -Math.log(1 - R()) * mean : 5 + R() * (R() < .2 ? 1500 : 120);
+    if (d <= now + gap) {
+      if (sleepy && R() < .03) { step({ t: 'tick' }, now + 30 + R() * (R() < .3 ? 2400 : 90)); for (const [, u] of me) { u.calls.clear(); } continue; } // the host overslept
+      wakes++; step({ t: 'tick' }, R() < .9 ? d : d + R() * .4); continue;
+    }
+    const ev = act(); if (ev === null) { now += Math.min(gap, .3); continue; }
+    const y = R(), t = now + gap;
+    step(ev, y < .03 ? t - R() * .8 : y < .035 ? NaN : y < .04 ? undefined : t);       // now and then the clock of a second socket is behind, or missing
+    if (!(now >= t)) now = Math.max(now, t - 1);
+    if (R() < .03) st = JSON.parse(JSON.stringify(st));                              // the server was restarted
+  }
+  if (!fail) step({ t: 'tick' }, now);
+  if (!fail) { const n = JSON.stringify(st).length; maxSize = Math.max(maxSize, n); if (n > 65536) bad(`state is ${n} bytes at the end`); if (st.ph.p !== 'closed' && now >= tr.close + 20 && pool.some(p => me.get(p).on)) bad('the coach did not close'); }
+  return { events, wakes, maxSize, maxSteps, fail, records: st.P.length + st.old.length };
+}
+
+// ------------------------------------------------------------------------------------------------ a scripted full coach (speed, size, laziness)
+// n people who play properly: they take roles, answer most calls right, order, talk. Returns the host's counters.
+function playTrip({ seed = 5, n = 8, dep = DEP_N, from = -400, to = null, working = true, chatter = true, idle = false, tap = null } = {}) {
+  const R = mulberry(seed), kind = n > 6 ? 'pvt' : 'pub', st = E.create({ seed, dep, kind, cap: kind === 'pvt' ? 8 : 6, voice: true }), tr = E.scheduleOf(dep), pids = Array.from({ length: n }, (x, i) => pidOf('p' + i));
+  let now = dep + from, wakes = 0, events = 0, msgs = 0, phase = null; const calls = new Map(), end = to === null ? tr.close + 1 : dep + to, t0 = now, wallets = {};
+  const feed = (ev, t) => { now = t; events++; const out = E.apply(st, ev, t); if (st.bug) throw Error(st.bugText); msgs += out.length; for (const o of out) { const m = o.m; if (tap) tap(m, st); if (m.t === 'phase') phase = m.phase; if (m.t === 'welcome') phase = m.phase; if (m.t === 'call' && !idle) for (const pid of Array.isArray(o.to) ? o.to : [o.to]) calls.set(pid + m.id, { pid, m, phase, at: now + .4 + R() * 1.6 }); if (m.t === 'offer' && !idle) calls.set(o.to + 'offer', { pid: o.to, offer: true, at: now + 1 + R() * 3 }); if (m.t === 'result' && m.call) calls.delete(o.to + m.call); } };
+  for (const pid of pids) feed({ t: 'join', pid, name: { title: 'chai-inspector', tag: 'ab' }, v: E.V }, now);
+  if (working && !idle) pids.forEach((pid, i) => feed({ t: 'hand', pid, role: ['driver', 'tt', 'pantry'][i % 3] }, now + i * .01));
+  let nextChat = now + 5;
+  while (now < end) {
+    let t = E.due(st), what = 'tick', k = null;
+    for (const c of calls.values()) { const at = c.m && c.m.kind === 'brake' ? c.m.target + (R() - .5) * .5 : c.at; if (at < t) { t = at; what = 'call'; k = c; } }
+    if (!idle && chatter && nextChat < t) { t = nextChat; what = 'chat'; }
+    if (!(t < end)) break;
+    t = Math.max(t, now);
+    if (what === 'tick') { wakes++; feed({ t: 'tick' }, t); }
+    else if (what === 'call') {
+      calls.delete(k.pid + (k.offer ? 'offer' : k.m.id));
+      if (k.offer) feed({ t: 'accept', pid: k.pid }, t);
+      else { const m = k.m, pick = m.kind === 'card' ? (R() < .85 ? CARD[m.card] : 'wipers') : m.kind === 'ticket' ? (m.tk ? (judge(m.tk, dep, k.phase) ? 'check' : 'wave') : R() < .4 ? 'check' : 'wave') : m.kind === 'pour' ? m.c + (R() - .5) * .16 : m.kind === 'react' ? m.reactions[Math.floor(R() * 3)] : m.kind === 'announce' ? m.lines[0] : 'horn'; feed({ t: 'answer', pid: k.pid, call: m.id, pick, ms: m.kind === 'brake' ? (t - m.target) * 1000 : 900 }, t); }
+    } else {
+      nextChat = t + 3 + R() * 9; const pid = pids[Math.floor(R() * n)], x = R();
+      feed(x < .3 ? { t: 'order', pid, item: st.menu.ids[Math.floor(R() * 4)], treat: R() < .1 } : x < .6 ? { t: 'say', pid, line: C.SAY[Math.floor(R() * C.SAY.length)].id } : x < .75 ? { t: 'horn', pid } : x < .9 ? { t: 'hand', pid, role: ['driver', 'tt', 'pantry'][Math.floor(R() * 3)] } : { t: 'ping', pid }, t);
+    }
+  }
+  for (const p of st.P) wallets[p.pid] = p.w;
+  return { st, wakes, events, msgs, hours: (Math.min(now, end) - t0) / 3600, wallets };
+}
+
+// ------------------------------------------------------------------------------------------------ the checks
+const checks = [];
+const check = (name, fn) => checks.push({ name, fn });
+
+check('determinism: same seed and events give the same bytes, also through JSON between every two events', () => {
+  let n = 0;
+  for (const seed of [11, 12, 13, 14, 15, 16]) {
+    // record one fuzzed coach's events by wrapping apply, then replay them twice
+    const tape = [], real = E.apply; let st0 = null;
+    const R = mulberry(seed), dep = DEPS[seed % 8], pids = ['a', 'b', 'c', 'd', 'e'].map(pidOf), tr = E.scheduleOf(dep);
+    let now = dep - 200; const st = E.create({ seed, dep, kind: 'pvt', cap: 8, voice: true }); st0 = JSON.stringify(st);
+    const open = new Map(), put = (ev, t) => { tape.push([ev, t]); for (const o of real(st, ev, t)) { if (o.m.t === 'call') open.set(o.m.id, { pid: Array.isArray(o.to) ? o.to[0] : o.to, m: o.m }); if (o.m.t === 'result') open.delete(o.m.call); } };
+    for (const pid of pids) put({ t: 'join', pid, name: { title: 'bridge-counter', tag: 'x' }, v: E.V }, now);
+    while (now < tr.arr + 300 && tape.length < 6000) {
+      const d = E.due(st), g = 2 + R() * 6;
+      if (d <= now + g) { now = Math.max(now, d); put({ t: 'tick' }, now); continue; }
+      now += g; const pid = pids[Math.floor(R() * 5)], x = R(), k = [...open.values()][0];
+      put(k && x < .5 ? { t: 'answer', pid: k.pid, call: k.m.id, pick: k.m.kind === 'card' ? CARD[k.m.card] : k.m.kind === 'pour' ? .8 : k.m.kind === 'react' ? 'asleep' : k.m.kind === 'announce' ? k.m.lines[1] : R() < .5 ? 'wave' : 'check', ms: 300 } : x < .6 ? { t: 'hand', pid, role: ['driver', 'tt', 'pantry'][Math.floor(R() * 3)] } : x < .7 ? { t: 'order', pid, item: 'cutting-chai', treat: x < .62 } : x < .75 ? { t: 'accept', pid } : x < .8 ? { t: 'gone', pid } : x < .88 ? { t: 'join', pid, v: E.V } : x < .94 ? { t: 'horn', pid } : { t: 'say', pid, line: 'chai' }, now);
+    }
+    const replay = viaJson => { let s = JSON.parse(st0); const outs = []; for (const [ev, t] of tape) { outs.push(E.apply(s, ev, t)); if (viaJson) s = JSON.parse(JSON.stringify(s)); } return JSON.stringify(outs) + '\n' + JSON.stringify(s); };
+    const a = replay(false), b = replay(false), c = replay(true);
+    ok(a === b, `seed ${seed}: two straight runs differ`); ok(a === c, `seed ${seed}: the run through JSON differs`); ok(a.endsWith(JSON.stringify(st)), `seed ${seed}: the replay differs from the recording`);
+    n += tape.length;
+  }
+  return `${n} events over 6 trips, 3 runs each`;
+});
+
+check('timetable: stop times, dwell and the start of braking come from the timetable itself', () => {
+  for (const dep of [DEP_N, DEP_S]) {
+    const tr = E.scheduleOf(dep), a = TABLE.at(dep); eq(tr.dir, a.dir, 'direction'); near(tr.arr, a.arr, .002, 'arrival');
+    eq(tr.stops.length, 12, 'stops');
+    for (const s of tr.stops.slice(1)) {
+      ok(TABLE.at(s.arr - .05).v > 0 && TABLE.at(s.arr + .05).v === 0 && TABLE.at(s.arr + .05).stand === s.id, `${s.id}: the train does not stop at ${s.arr}`);
+      ok(TABLE.at(s.brake - .05).acc >= 0 && TABLE.at(s.brake + .05).acc < 0, `${s.id}: braking does not start at ${s.brake}`);
+      if (s.dep !== null) ok(TABLE.at(s.dep - .05).v === 0 && TABLE.at(s.dep + .05).v > 0, `${s.id}: the train does not leave at ${s.dep}`);
+    }
+    const short = tr.stops.find(s => s.id === (tr.dir > 0 ? 'sabarmati' : 'ahmedabad')), long = tr.stops.find(s => s.id === 'surat');
+    near(long.arr - long.brake, 125.76, .05, 'braking for Surat'); ok(short.arr - short.brake < 100, 'the short leg between Ahmedabad and Sabarmati brakes for less than 100 s: no constant was assumed');
+  }
+  return 'both directions, 11 stops each; braking 125.8 s, 98.8 s on the short leg';
+});
+
+check('boarding: a coach made in the turn-round; platform chai; chart prepared at 60 s before the departure', () => {
+  const k = new Coach({ at: -900 });
+  k.join('A'); k.join('B'); k.join('C'); k.join('D');
+  const w = k.last('A', 'welcome'); eq(w.phase.p, 'boarding', 'phase'); eq(w.you.wallet, 50, 'wallet'); eq(w.you.stamps, ['bkc'], 'boarding at the platform stamps the origin'); eq(w.phase.chart, k.T(-60), 'chart time');
+  eq(k.do('A', { t: 'hand', role: 'pantry' }).find(m => m.t === 'shift').ev, 'up', 'the pantry works before the departure'); eq(k.role('pantry'), 'A', 'pantry holder');
+  k.wait(2); eq(k.do('B', { t: 'hand', role: 'driver' }).find(m => m.t === 'shift').ev, 'queued', 'driver before the chart: queued');
+  k.wait(2); k.do('C', { t: 'hand', role: 'driver' }); k.wait(2); k.do('D', { t: 'hand', role: 'tt' });
+  eq(k.role('driver'), null, 'no driver before the chart'); eq(k.last('A', 'roles').roles.driver.queue, [k.seat('B'), k.seat('C')], 'queue in order of waiting');
+  ok(k.until('A', 'pour', -61), 'simulated passengers order platform chai from a human pantry');
+  k.go(-60.001); eq(k.role('driver'), null, 'still no driver a moment before the chart');
+  k.go(-60); eq(k.role('driver'), 'B', 'the first hand drives'); eq(k.role('tt'), 'D', 'TT drawn'); eq(k.st.R.driver.ends, k.T(180), 'the first shift is counted from the departure');
+  ok(k.all.some(o => o.m.t === 'fx' && o.m.kind === 'chart'), 'fx chart'); eq(k.last('C', 'roles').roles.driver.queue, [k.seat('C')], 'C still waits');
+  ok(!k.got('D', 'ticket').length && !k.open('D').length, 'no tickets and no TT cards before the departure');
+  const dc = k.until('B', 'depart', 0); ok(dc && dc.at === k.T(-3) && dc.ttl === 3, 'the depart call comes 3 s before the departure');
+  k.go(0); eq(k.last('A', 'phase').phase.p, 'running', 'running at the departure'); ok(k.got('C', 'ticket').length === 1, 'tickets are dealt at the departure');
+  return 'pantry at once, driver and TT drawn at T-60, first shift ends at T+180';
+});
+
+check('chart: fewest shifts first, then longest wait; a holder cannot keep the role by raising a hand again', () => {
+  const k = new Coach({ at: 100 }); for (const x of 'ABCD') k.join(x); k.busy('A', 'B', 'C', 'D');
+  k.do('A', { t: 'hand', role: 'driver' }); eq(k.role('driver'), 'A', 'vacant: granted at once'); eq(k.st.R.driver.ends, k.T(280), 'shift of 180 s');
+  k.wait(2); eq(k.do('A', { t: 'hand', role: 'driver' })[0], { t: 'err', code: 'holding', role: 'driver' }, 'the holder cannot queue for the own role');
+  k.wait(3); k.do('B', { t: 'hand', role: 'driver' }); k.wait(5); k.do('C', { t: 'hand', role: 'driver' });
+  k.wait(1); k.do('B', { t: 'hand', role: 'driver' }); eq(k.st.R.driver.q.find(e => e.pid === pidOf('B')).at, k.T(105), 'raising a raised hand does not restart or improve the wait');
+  k.go(280); eq(k.last('B', 'offer'), { t: 'offer', role: 'driver', ttl: 10, until: k.T(290) }, 'B waited longest: B gets the offer'); eq(k.role('driver'), 'A', 'A works on while the offer is open');
+  k.wait(2); k.do('B', { t: 'accept' }); eq(k.role('driver'), 'B', 'B drives'); eq(k.last('A', 'shift').ev, 'over', 'A is told'); eq(k.P('A').sh, 1, 'A served one shift');
+  k.wait(1); k.do('A', { t: 'hand', role: 'driver' }); k.wait(20); k.do('D', { t: 'hand', role: 'driver' });        // A waits longer than D but has a shift behind
+  eq(k.last('A', 'roles').roles.driver.queue, [k.seat('C'), k.seat('D'), k.seat('A')], 'the chart: C (0 shifts, first), D (0 shifts), A (1 shift)');
+  eq(k.st.R.driver.ends, k.T(282 + 180), 'B\'s shift'); k.go(462);
+  eq(k.last('C', 'offer').role, 'driver', 'C next'); k.do('C', { t: 'accept' }); k.wait(1); k.do('B', { t: 'hand', role: 'driver' });
+  k.go(k.st.R.driver.ends - k.dep); ok(k.got('D', 'offer').length === 1 && !k.got('A', 'offer').length, 'D (no shift yet) before A, who waited longer'); k.do('D', { t: 'accept' });
+  k.go(k.st.R.driver.ends - k.dep); ok(k.got('A', 'offer').length === 1 && k.got('B', 'offer').length === 1, 'A and B both have one shift: A waited longer'); k.do('A', { t: 'accept' });
+  eq([k.P('A').sh, k.P('B').sh, k.P('C').sh, k.P('D').sh], [2, 1, 1, 1], 'shifts served');
+  // dropping and raising again does not jump the queue either
+  k.wait(11); k.do('A', { t: 'drop' }); eq(k.last('B', 'offer').until, k.now + 10, 'A dropped: B (waiting) is offered the role'); k.wait(1.1); eq(k.do('A', { t: 'hand', role: 'driver' }).find(m => m.t === 'shift').ev, 'queued', 'A is queued behind'); k.do('B', { t: 'accept' }); eq(k.role('driver'), 'B', 'B drives again');
+  return 'A B C D served in the order A, B, C, D, A; re-raising and drop-and-raise gain nothing';
+});
+
+check('chart: a long trip with people coming and going stays fair (no one two shifts ahead while somebody waits)', () => {
+  let worst = 0;
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    const R = mulberry(seed), k = new Coach({ seed, at: 30 }), names = 'ABCDEFG'.split(''); for (const x of names) k.join(x);
+    const want = new Set(names);                                             // everybody wants to drive, all trip long
+    for (const x of names) k.do(x, { t: 'hand', role: 'driver' });
+    while (k.now < k.T(9000)) {
+      const d = Math.min(E.due(k.st), k.now + 1 + R() * 3); k.apply({ t: 'tick' }, d);
+      for (const x of names) if (k.on.has(pidOf(x))) {
+        for (const c of k.open(x)) if (c.k !== 'react' && R() < .9) k.do(x, { t: 'answer', call: c.id, pick: c.k === 'card' ? c.ans : c.k === 'announce' ? c.m.lines[0] : 'horn', ms: c.k === 'brake' ? (k.now - c.m.target) * 1000 : 500 });
+        if (k.st.R.driver.offer && k.st.R.driver.offer.pid === pidOf(x)) k.do(x, { t: 'accept' });
+        else if (k.role('driver') !== x && !k.st.R.driver.q.some(e => e.pid === pidOf(x)) && R() < .5) k.do(x, { t: 'hand', role: 'driver' }); // re-raise all the time
+        if (R() < .002) k.gone(x);
+      } else if (R() < .02) { k.join(x); }
+      // the invariant: among people connected with a hand up or holding, nobody is two shifts ahead of somebody who has waited a whole shift
+      const waiters = k.st.R.driver.q.filter(e => k.on.has(e.pid) && k.now - e.at > 400).map(e => k.st.P.find(p => p.pid === e.pid)), h = k.st.R.driver.pid && k.st.P.find(p => p.pid === k.st.R.driver.pid);
+      if (h && waiters.length) { const gap = h.sh - Math.min(...waiters.map(p => p.sh)); worst = Math.max(worst, gap); ok(gap <= 2, `seed ${seed}: the driver is on shift ${h.sh} while a rider with ${h.sh - gap} has waited over 400 s`); }
+    }
+    const sh = names.map(x => k.P(x).sh); ok(Math.max(...sh) - Math.min(...sh) <= 4, `seed ${seed}: shifts ${sh} are too uneven`);
+  }
+  return `8 trips of 7 riders who all want to drive, leave and return; largest lead of a holder over a waiter: ${worst} shift(s)`;
+});
+
+check('chart: renewal when nobody waits; 120 s shifts when three wait; the offer times out after 10 s, twice lowers the hand', () => {
+  const k = new Coach({ at: 100 }); for (const x of 'ABCDE') k.join(x); k.busy('A', 'B', 'C', 'D', 'E');
+  k.do('A', { t: 'hand', role: 'pantry' }); k.go(280.5); eq(k.role('pantry'), 'A', 'A carries on'); eq(k.last('A', 'shift'), { t: 'shift', role: 'pantry', ev: 'renewed', ends: k.T(460) }, 'renewed for 180 s'); eq(k.P('A').sh, 2, 'a renewal is a shift');
+  k.do('B', { t: 'hand', role: 'pantry' }); k.wait(1); k.do('C', { t: 'hand', role: 'pantry' }); k.wait(1); k.do('D', { t: 'hand', role: 'pantry' });
+  k.go(460); eq(k.last('B', 'offer').until, k.T(470), 'B offered'); eq(k.st.R.pantry.ends, null, 'no end time while the offer is open'); eq(k.last('A', 'roles').roles.pantry.offer, k.seat('B'), 'the coach sees whose turn it is');
+  k.go(469.9); eq(k.do('C', { t: 'accept' })[0].code, 'nooffer', 'only the one who was offered can accept');
+  k.go(470); eq(k.last('B', 'shift').ev, 'passed', 'B let it pass'); eq(k.last('C', 'offer').until, k.T(480), 'C offered next'); eq(k.last('A', 'roles').roles.pantry.queue, [k.seat('C'), k.seat('D'), k.seat('B')], 'B is at the back'); eq(k.do('B', { t: 'accept' })[0].code, 'nooffer', 'too late for B');
+  k.wait(3); k.do('C', { t: 'accept' }); eq(k.role('pantry'), 'C', 'C took it'); eq(k.st.R.pantry.ends, k.T(473 + 180), 'two wait: 180 s');
+  k.do('A', { t: 'hand', role: 'pantry' }); k.wait(1.5); k.do('E', { t: 'hand', role: 'pantry' });
+  k.go(653); eq(k.last('D', 'offer').until, k.T(663), 'D offered'); k.do('D', { t: 'accept' }); eq(k.st.R.pantry.ends, k.T(653 + 120), 'three wait when the shift starts: 120 s');
+  k.go(773); eq(k.last('B', 'offer').until, k.T(783), 'B (no shift yet, waiting since the missed offer) is offered again'); k.go(783);
+  eq(k.last('B', 'shift').ev, 'lapsed', 'second miss in a row: the hand comes down'); ok(!k.st.R.pantry.q.some(e => e.pid === pidOf('B')), 'B is off the chart'); eq(k.last('E', 'offer').until, k.T(793), 'E next'); k.do('E', { t: 'accept' });
+  // everybody passes: the holder carries on
+  k.go(k.st.R.pantry.ends - k.dep + 10); eq(k.last('A', 'shift').ev, 'passed', 'A (two shifts) is offered last and lets it pass'); eq(k.role('pantry'), 'E', 'E carries on'); eq(k.last('E', 'shift').ev, 'renewed', 'renewed');
+  return 'renewed at +180, 120 s with three waiting, passed at +10 s, lapsed on the second miss';
+});
+
+check('chart: a holder who disconnects keeps the role for 10 s, loses it after, and gets nothing extra on return', () => {
+  const k = new Coach({ at: 100 }); for (const x of 'AB') k.join(x);
+  k.do('A', { t: 'hand', role: 'tt' }); const ends = k.st.R.tt.ends, w0 = k.wallet('A');
+  k.wait(20); k.gone('A'); eq(k.last('B', 'leave').hold, 'tt', 'the coach is told the role is held'); k.wait(9.9); eq(k.role('tt'), 'A', 'still the TT inside the grace');
+  k.join('A'); eq(k.role('tt'), 'A', 'back in time'); eq(k.st.R.tt.ends, ends, 'the shift is not extended'); eq(k.last('A', 'welcome').you.role, 'tt', 'snapshot says TT');
+  k.wait(5); k.gone('A'); const w1 = k.wallet('A'); k.wait(10); eq(k.role('tt'), null, 'gone for 10 s: the role passes on'); eq(k.last('B', 'roles').roles.tt.seat, null, 'simulated staff took over');
+  k.wait(30); k.join('A'); const w = k.last('A', 'welcome'); eq(w.you.role, null, 'no role on return'); eq(w.you.wallet, w1, 'no money on return'); eq(k.P('A').sh, 1, 'one shift on the record');
+  ok(w0 === 50 && w.you.wallet <= 50 + 3 * 4, 'wallet is the 50 plus what the few cards paid');
+  // somebody waiting takes over at once
+  k.do('B', { t: 'hand', role: 'driver' }); k.do('A', { t: 'hand', role: 'driver' }); k.wait(2); k.gone('B'); k.wait(10.01);
+  eq(k.last('A', 'offer').role, 'driver', 'the next in line is offered the role when the grace runs out'); eq(k.role('driver'), null, 'B lost it');
+  return 'kept for 10 s, same shift end, no extra pay, next in line offered';
+});
+
+check('chart: two missed calls in a row relieve the holder; the lockout lasts 180 s', () => {
+  const k = new Coach({ at: 100 }); for (const x of 'AB') k.join(x);
+  k.do('A', { t: 'hand', role: 'driver' }); const c1 = k.until('A', 'card', 400); ok(c1 && c1.ttl === 4, 'a card with 4 s'); k.go(c1.at + 4 - k.dep);
+  eq(k.last('A', 'result').why, 'missed', 'first miss'); eq(k.role('driver'), 'A', 'one miss is forgiven');
+  const c2 = k.until('A', 'card', 400); ok(c2.at - c1.at >= 15 && c2.at - c1.at <= 22, 'the next card 15 to 22 s later'); ok(c2.card !== c1.card, 'never the same card twice in a row');
+  k.do('A', { t: 'answer', call: c2.id, pick: CARD[c2.card], ms: 800 }); eq(k.last('A', 'result').pay, 3, 'right and fast: 2 + 1'); eq(k.st.R.driver.miss, 0, 'an answer clears the count');
+  const c3 = k.until('A', 'card', 400); k.go(c3.at + 4 - k.dep); const c4 = k.until('A', 'card', 400); k.go(c4.at + 4 - k.dep);
+  eq(k.role('driver'), null, 'relieved after two in a row'); const sh = k.last('A', 'shift'); eq([sh.ev, sh.until], ['relieved', c4.at + 4 + 180], 'told, with the end of the lockout');
+  eq(k.do('A', { t: 'hand', role: 'driver' })[0].code, 'locked', 'locked out'); eq(k.do('A', { t: 'hand', role: 'tt' }).find(m => m.t === 'shift').ev, 'up', 'other roles are open'); k.do('A', { t: 'drop' });
+  k.go(c4.at + 4 + 179.9 - k.dep); eq(k.do('A', { t: 'hand', role: 'driver' })[0].code, 'locked', 'still locked at 179.9 s');
+  k.go(c4.at + 4 + 180.1 - k.dep); eq(k.do('A', { t: 'hand', role: 'driver' }).find(m => m.t === 'shift').ev, 'up', 'free again after 180 s');
+  return 'missed, answered, missed, missed: relieved; hand refused for 180 s';
+});
+
+check('driver: card pay, wrong control, vigilance at a station, horn and "Horn please"', () => {
+  const k = new Coach({ at: 100 }); for (const x of 'AB') k.join(x);
+  k.do('A', { t: 'hand', role: 'driver' });
+  let c = k.until('A', 'card', 400); k.wait(2); let w = k.wallet('A'); k.do('A', { t: 'answer', call: c.id, pick: CARD[c.card], ms: 2000 }); eq(k.wallet('A') - w, 2, 'right but slow: 2');
+  c = k.until('A', 'card', 400); w = k.wallet('A'); const wrong = ['horn', 'power', 'coast'].find(x => x !== CARD[c.card]); const r = k.do('A', { t: 'answer', call: c.id, pick: wrong, ms: 300 }).find(m => m.t === 'result'); eq([r.ok, r.pay, r.line.src], [false, 0, 'DRIVER.fail'], 'wrong control: nothing'); eq(k.wallet('A'), w, 'no pay');
+  eq(k.do('A', { t: 'answer', call: c.id, pick: CARD[c.card] })[0].code, 'nocall', 'a second answer to the same call is refused');
+  // horn
+  eq(k.do('A', { t: 'horn' }).find(m => m.t === 'fx'), { t: 'fx', kind: 'horn', seat: k.seat('A') }, 'the driver\'s horn'); eq(k.do('A', { t: 'horn' })[0].code, 'wait', 'once per 8 s');
+  w = k.wallet('B'); k.do('B', { t: 'horn' }); eq(k.wallet('B'), w - 1, 'Horn please costs 1'); const hr = k.last('A', 'call'); eq([hr.kind, hr.ttl, hr.seat], ['hornreq', 6, k.seat('B')], 'the lamp in the cab');
+  eq(k.do('B', { t: 'horn' })[0].code, 'busy', 'one request at a time'); w = k.wallet('A'); k.wait(1); const fx = k.do('A', { t: 'answer', call: hr.id, pick: 'horn' }).find(m => m.t === 'fx'); eq(fx, { t: 'fx', kind: 'horn', seat: k.seat('A'), req: k.seat('B') }, 'the horn sounds for B'); eq(k.wallet('A'), w + 1, 'the driver gets 1');
+  k.wait(5); eq(k.do('B', { t: 'horn' })[0].code, 'wait', 'once per 20 s per passenger');
+  // a simulated driver obliges after 1 to 3 s
+  k.do('A', { t: 'drop' }); k.wait(16); const n = k.all.length; k.do('B', { t: 'horn' }); k.wait(3.01); const h = k.all.slice(n).find(o => o.m.t === 'fx'); eq(h.m, { t: 'fx', kind: 'horn', seat: null, req: k.seat('B') }, 'the computer honks'); ok(h.at - k.now >= -2.02 && h.at - k.now <= -.01, 'after 1 to 3 s');
+  // vigilance: no card while standing, so the lamp comes 30 s after the brake call
+  k.wait(10); k.do('A', { t: 'hand', role: 'driver' }); const s1 = k.tr.stops[1], auto = () => { for (const q of k.open('A')) if (q.k !== 'vigil') k.do('A', { t: 'answer', call: q.id, pick: q.k === 'card' ? q.ans : 'horn', ms: q.k === 'brake' ? (k.now - q.m.target) * 1000 : 500 }); };
+  let v = null; while (!v && k.now < s1.dep) { k.apply({ t: 'tick' }, Math.min(E.due(k.st), s1.dep)); v = k.open('A', 'vigil')[0]; auto(); }
+  ok(v, 'a vigilance call during the dwell'); near(v.at, s1.arr - 12 + 30, .01, '30 s after the last call (the brake call)'); w = k.wallet('A'); k.wait(1); k.do('A', { t: 'answer', call: v.id, pick: 'wipers', ms: 900 }); eq(k.wallet('A'), w + 3, 'any control answers it');
+  const cards = k.got('A', 'call').filter(m => m.kind === 'card'); ok(!cards.some(m => m.at > s1.arr - 17 && m.at < s1.dep), 'no routine card from just before the brake call to the departure');
+  return 'pay 2 / 3 / 0, replay refused, horn limits, request lamp, vigilance 30 s after the brake call';
+});
+
+check('driver: cards fit the place (tunnel portal ahead, named bridge, braking, leaving, full speed)', () => {
+  const seen = {}; let n = 0;
+  for (const dep of [DEP_N, DEP_S]) {
+    const k = new Coach({ dep, at: -100, seed: 3 }); k.join('A'); k.do('A', { t: 'hand', role: 'driver' });
+    while (k.now < k.tr.arr) {
+      k.apply({ t: 'tick' }, Math.min(E.due(k.st), k.tr.arr));
+      for (const q of k.open('A')) {
+        if (q.k === 'card') {
+          const card = C.DRIVER.calls.find(x => x.id === q.m.card), a = TABLE.at(q.at), b = TABLE.at(q.at + 15), lo = Math.min(a.s, b.s), hi = Math.max(a.s, b.s); n++; seen[card.when] = (seen[card.when] || 0) + 1;
+          if (card.when === 'tunnel-ahead') ok(ROUTE.tunnels.some(x => { const m = k.tr.dir > 0 ? x.s0 : x.s1; return m > lo && m <= hi; }), `${card.id} at ${a.s | 0} m: no portal within 15 s`);
+          if (card.when === 'bridge') { const br = ROUTE.bridges.find(x => x.name === q.m.v.bridge); ok(br && br.s + br.len / 2 >= lo && br.s - br.len / 2 <= hi, `${card.id}: not at the ${q.m.v.bridge} bridge`); }
+          if (card.when === 'station-ahead') ok(a.acc < 0 && q.m.v.station === a.next, `${card.id}: not braking for ${q.m.v.station}`);
+          if (card.when === 'leaving-station') ok(a.acc > 0 && q.m.v.station === a.last, `${card.id}: not leaving ${q.m.v.station}`);
+          if (card.when === 'full-speed') ok(a.v > 68.5, `${card.id}: at ${a.v} m/s`);
+          if (card.when === 'in-tunnel') ok(ROUTE.tunnels.some(x => a.s >= x.s0 && a.s <= x.s1), `${card.id}: not in a tunnel`);
+          if (card.when === 'night') { const h = Math.floor((q.at + IST) % DAY / 3600); ok(h >= 19 || h < 6, `${card.id} at ${h} h`); }
+          if (/\{station\}/.test(card.text)) ok(q.m.v.station, `${card.id} needs a station`); if (/\{bridge\}/.test(card.text)) ok(q.m.v.bridge, `${card.id} needs a bridge`);
+        }
+        k.do('A', { t: 'answer', call: q.id, pick: q.k === 'card' ? q.ans : 'horn', ms: q.k === 'brake' ? (k.now - q.m.target) * 1000 : 500 });
+      }
+    }
+    eq(k.role('driver'), null, 'the shift ends with the trip');
+  }
+  for (const w of ['any', 'tunnel-ahead', 'in-tunnel', 'bridge', 'station-ahead', 'leaving-station', 'full-speed']) ok(seen[w] > 0, `no ${w} card in two trips`);
+  return `${n} cards in two trips: ` + Object.entries(seen).map(([a, b]) => `${a} ${b}`).join(', ');
+});
+
+check('brake call: opens 12 s before the timetable\'s stop, metres = |ms| x 0.004 capped at 9.9, pay 5 - round(m), coach bonus', () => {
+  const cases = [[0, 0, 5, 2, 'mark'], [200, .8, 4, 2, 'past'], [-200, .8, 4, 2, 'short'], [-600, 2.4, 3, 1, 'short'], [700, 2.8, 2, 1, 'past'], [1300, 5.2, 0, 0, 'past'], [-2400, 9.6, 0, 0, 'short'], [-9000, 9.9, 0, 0, 'short'], [2499, 9.9, 0, 0, 'past']];
+  let i = 0;
+  for (const dep of [DEP_N, DEP_S]) for (const stop of [1, 5, 11]) {
+    const [msErr, m, pay, bonus, how] = cases[i++ % cases.length], k = new Coach({ dep, seed: 20 + i }), s = k.tr.stops[stop];
+    k.now = s.arr - 100; k.join('A'); k.join('B'); k.do('A', { t: 'hand', role: 'driver' }); k.busy('A');
+    k.go(s.arr - 12.001 - dep); ok(!k.open('A', 'brake').length, 'not before 12 s'); k.go(s.arr - 12 - dep);
+    const c = k.last('A', 'call'); eq([c.kind, c.at, c.target, c.station], ['brake', E.scheduleOf(dep).stops[stop].arr - 12, s.arr, s.id], 'the brake call'); near(c.target, TABLE.at(s.arr - 30).eta + s.arr - 30, .002, 'the target is the timetable\'s stop time');
+    const wA = k.wallet('A'), wB = k.wallet('B'), n = k.all.length;
+    k.go(s.arr + msErr / 1000 - dep); const r = k.do('A', { t: 'answer', call: c.id, ms: msErr }).find(x => x.t === 'result');
+    eq([r.m, r.pay, r.sign], [m, pay, msErr < 0 ? -1 : 1], `ms ${msErr}`); eq(k.wallet('A') - wA, pay + (msErr >= 0 ? 5 : 0), 'the driver\'s pay (plus the stamp if the train had stopped)');
+    k.go(s.arr + 3 - dep); const line = k.all.slice(n).find(o => o.m.t === 'log' && o.m.src.startsWith('DRIVER.stop')); eq([line.m.src, line.m.v.m, line.m.v.station, line.m.v.seat], ['DRIVER.stop.' + (m < .5 ? 'mark' : how), m.toFixed(1), s.id, k.seat('A')], 'the coach log');
+    ok(line.at >= s.arr, 'the stop is announced when the train has stopped'); eq(k.wallet('B') - wB, 5 + bonus, 'the coach: stamp 5 plus the bonus');
+  }
+  // a lying client: ms far from the server's own measure is replaced by it
+  const k = new Coach({ seed: 9 }), s = k.tr.stops[1]; k.now = s.arr - 50; k.join('A'); k.do('A', { t: 'hand', role: 'driver' }); k.busy('A'); k.go(s.arr - 8 - k.dep);
+  const r = k.do('A', { t: 'answer', call: k.open('A', 'brake')[0].id, ms: 0 }).find(x => x.t === 'result'); eq([r.m, r.pay], [9.9, 0], 'tapping 8 s early and claiming 0 ms');
+  // missed: autopilot, a miss, no bonus
+  const k2 = new Coach({ seed: 9 }), s2 = k2.tr.stops[1]; k2.now = s2.arr - 50; k2.join('A'); k2.join('B'); k2.do('A', { t: 'hand', role: 'driver' }); k2.busy('A'); k2.go(s2.arr + 2.4 - k2.dep); ok(k2.open('A', 'brake').length, 'open until 2.5 s after the stop'); k2.go(s2.arr + 2.5 - k2.dep);
+  eq(k2.last('A', 'result').why, 'missed', 'missed'); eq(k2.wallet('B'), 55, 'no bonus'); ok(k2.all.some(o => o.m.t === 'log' && o.m.src === 'DRIVER.fail'), 'autopilot in the log');
+  return `${i} stops in both directions incl. the short leg; early, late, capped, lying and missed`;
+});
+
+check('TT: each outcome for simulated and human passengers; the truth about a wave only at the end of the shift', () => {
+  // simulated passengers: +1 right wave, +3 right catch, -2 false catch, 0 missed fault
+  const k = new Coach({ at: 400, seed: 31 }); for (const x of 'TP') k.join(x);
+  k.do('T', { t: 'hand', role: 'tt' }); const seen = {};
+  for (let i = 0; i < 400 && Object.keys(seen).length < 4; i++) {
+    const c = k.until('T', 'ticket', 9000, q => !q.human); const f = judge(c.tk, k.dep, k.last('T', 'phase')?.phase || k.last('T', 'welcome').phase), want = Object.keys(seen).length % 2 ? 'check' : 'wave', w = k.wallet('T');
+    const key = want + (f ? '+fault' : '+valid'); if (seen[key]) { k.do('T', { t: 'answer', call: c.id, pick: f ? 'check' : 'wave' }); continue; }
+    k.P('T').w = w + 10; const r = k.do('T', { t: 'answer', call: c.id, pick: want }).find(m => m.t === 'result'); seen[key] = k.wallet('T') - w - 10;
+    eq(r.ok, (want === 'check') === !!f, key); eq(!!r.fault, !!f, 'the engine and a careful reader agree on ' + JSON.stringify(c.tk)); k.P('T').w = w + seen[key];
+  }
+  eq(seen, { 'wave+valid': 1, 'check+valid': -2, 'wave+fault': 0, 'check+fault': 3 }, 'pay per outcome (simulated passengers)');
+  // human passengers: the four outcomes. The ticket is set by hand right after the deal.
+  const outcome = (fault, pick) => {
+    const k = new Coach({ at: 400, seed: 40 }); for (const x of 'TP') k.join(x); k.manual = true; k.busy('T');
+    k.do('T', { t: 'hand', role: 'tt' }); const deal = k.last('P', 'ticket'); ok(deal && deal.no && typeof deal.ok === 'boolean', 'P is dealt a ticket when the TT\'s shift starts'); ok(k.P('T').tk === null && k.last('T', 'ticket').tk === null, 'the TT holds no ticket');
+    k.P('P').tk.f = fault;
+    const rc = k.until('P', 'react', 580); ok(rc && rc.ttl === 8 && rc.reactions.length === 3 && rc.tt === k.seat('T'), 'P is asked for a reaction, once in the shift');
+    k.wait(2); k.do('P', { t: 'answer', call: rc.id, pick: 'pockets' }); const card = k.last('T', 'call');
+    eq(card, { t: 'call', id: card.id, kind: 'ticket', at: k.now, ttl: 8, seat: k.seat('P'), name: k.P('P').nm, react: 'pockets' }, 'the TT sees seat, name and reaction, nothing else');
+    const n = k.all.length; k.wait(1); k.P('T').w = 20; k.P('P').w = 20; const r = pick ? k.do('T', { t: 'answer', call: card.id, pick }).find(m => m.t === 'result') : (k.wait(7), k.last('T', 'result'));
+    const mid = { tt: k.wallet('T') - 20, p: k.wallet('P') - 20, r: [r.ok, r.pay], said: k.all.slice(n).filter(o => o.to !== pidOf('P')).map(o => JSON.stringify(o.m)).join(' ') };
+    k.go(k.st.R.tt.ends - k.dep + 11); // to the end of the shift (nobody waits: it renews, and the round is settled)
+    return { ...mid, tt2: k.got('T', 'wallet').filter(m => m.why === 'wave').length, p2: k.got('P', 'wallet').filter(m => m.why === 'bluff').reduce((a, m) => a + m.d, 0), log: k.all.slice(n).filter(o => o.m.t === 'log' && /TICKETS/.test(o.m.src)).map(o => o.m.src.split('.')[2]) };
+  };
+  let o = outcome('yesterday', 'check'); eq([o.tt, o.p, o.r], [3, -5, [true, 3]], 'caught: TT +3, passenger -5'); eq(o.log[0], 'catch', 'log');
+  o = outcome(null, 'check'); eq([o.tt, o.p, o.r], [-2, 3, [false, -2]], 'honest passenger checked: TT -2, passenger +3'); eq(o.log[0], 'falseCatch', 'log');
+  o = outcome('souvenir', 'wave'); eq([o.tt, o.p, o.r], [0, 0, [null, 0]], 'waved: nothing moves yet'); ok(!/souvenir|fault|bluff/.test(o.said), 'nothing about the ticket reaches anybody else at the wave'); eq([o.p2, o.tt2], [4, 0], 'bluff: +4 at the end of the shift, nothing for the TT'); eq(o.log.filter(x => x === 'bluff').length, 1, 'the reveal in the log');
+  o = outcome(null, 'wave'); eq([o.tt, o.p, o.r, o.p2], [0, 0, [null, 0], 0], 'valid and waved: nothing yet'); eq(o.tt2, 1, 'the TT\'s +1 comes at the end of the shift');
+  o = outcome('seat', null); eq([o.r, o.p2], [[null, 0], 4], 'the TT did not answer: the passenger walks, +4 at the end');
+  // floors: a fine never takes a wallet below zero
+  const k3 = new Coach({ at: 400, seed: 40 }); for (const x of 'TP') k3.join(x); k3.manual = true; k3.busy('T'); k3.do('T', { t: 'hand', role: 'tt' }); k3.P('P').tk.f = 'berth'; k3.P('P').w = 3;
+  const rc = k3.until('P', 'react', 580); k3.do('P', { t: 'answer', call: rc.id, pick: 'calm' }); k3.do('T', { t: 'answer', call: k3.last('T', 'call').id, pick: 'check' }); eq(k3.wallet('P'), 0, 'fined 5 with 3 in the wallet: 0'); eq(k3.last('P', 'wallet'), { t: 'wallet', v: 0, d: -3, why: 'fine' }, 'the wallet message says what really moved');
+  // a simulated TT and a human passenger: asked once per shift, decides by the reaction
+  let checked = { calm: 0, asleep: 0 }, total = { calm: 0, asleep: 0 };
+  for (let seed = 1; seed <= 60; seed++) for (const react of ['calm', 'asleep']) { const k = new Coach({ at: 400, seed }); k.join('P'); const c = k.until('P', 'react', 400 + 180); ok(c && c.tt === null, 'the simulated TT reaches a lone passenger within its shift'); k.do('P', { t: 'answer', call: c.id, pick: react }); const r = k.last('P', 'result'); total[react]++; if (r.how !== 'waved') checked[react]++; ok(['waved', 'caught', 'sorry'].includes(r.how), 'outcome ' + r.how); }
+  ok(checked.calm / total.calm < .35 && checked.asleep / total.asleep > .3, `a simulated TT checks the sleepers more often (${checked.calm}/${total.calm} calm, ${checked.asleep}/${total.asleep} asleep)`);
+  return 'sim: +1 / +3 / -2 / 0; human: caught, falsely checked, bluff, honest wave, unanswered';
+});
+
+check('hidden tickets: changing one passenger\'s ticket changes nothing anybody else receives before the reveal', () => {
+  let n = 0, cmp = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const base = new Coach({ at: 300, seed, kind: seed % 2 ? 'pvt' : 'pub' }); for (const x of 'TPQR') base.join(x);
+    if (seed % 3) base.do('T', { t: 'hand', role: 'tt' }); else base.wait(181);                // a human TT, or the simulated one's next round
+    const P = base.P('P'); if (!P.tk) continue;
+    const twin = st => { const k = new Coach({ at: 300, seed, kind: seed % 2 ? 'pvt' : 'pub' }); k.st = JSON.parse(JSON.stringify(st)); k.now = base.now; k.on = new Set(base.on); return k; };
+    const a = twin(base.st), b = twin(base.st); b.P('P').tk.f = a.P('P').tk.f ? null : 'platform'; b.P('P').tk.d = { ...b.P('P').tk.d, kind: a.P('P').tk.f ? 'ticket' : 'platform' };
+    const R = mulberry(seed), end = base.now + 178; let revealed = false;
+    while (a.now < end && !revealed) {
+      const t = Math.min(E.due(a.st), a.now + 1 + R() * 4), x = R(); let ev = { t: 'tick' };
+      const open = a.st.calls[0];
+      if (open && x < .6) ev = { t: 'answer', pid: open.pid || open.pids[0], call: open.id, pick: open.k === 'react' ? ['calm', 'pockets', 'asleep'][Math.floor(R() * 3)] : open.k === 'ticket' ? (R() < .5 ? 'wave' : 'check') : open.k === 'announce' ? open.m.lines[0] : 'x' };
+      else if (x < .7) ev = { t: 'say', pid: pidOf('Q'), line: 'tt-coming' }; else if (x < .75) ev = { t: 'order', pid: pidOf('R'), item: 'samosa' };
+      const oa = a.apply(ev, t), ob = b.apply(ev, t);
+      const others = o => JSON.stringify(o.filter(m => m.to !== pidOf('P')));
+      const shown = o => o.some(m => m.to !== pidOf('P') && m.m.t === 'log' && /TICKETS\.results\.(catch|falseCatch|bluff|wave)/.test(m.m.src) && m.m.v.seat === a.seat('P') && !m.m.v.sim);
+      if (shown(oa) || shown(ob)) { revealed = true; break; }                // the truth is out: from here on the two coaches may differ
+      cmp++; if (others(oa) !== others(ob)) throw Error(`seed ${seed} at ${(a.now - a.dep).toFixed(1)}: others received different messages before the reveal:\n  ${others(oa).slice(0, 400)}\n  ${others(ob).slice(0, 400)}`);
+      for (const x of 'TQR') { const va = JSON.stringify(E.view(a.st, pidOf(x), t)), vb = JSON.stringify(E.view(b.st, pidOf(x), t)); if (va !== vb) throw Error(`seed ${seed}: view() of ${x} depends on P's hidden ticket`); }
+    }
+    n++;
+  }
+  ok(n >= 30, 'too few coaches with a dealt ticket');
+  return `${n} pairs of coaches that differ only in one hidden ticket, ${cmp} event outputs and 3 views each compared`;
+});
+
+check('pantry: pour pay and tips, the order book, treat pricing, stock, the holder cannot order', () => {
+  const k = new Coach({ at: 100, seed: 5 }); for (const x of 'ABC') k.join(x);
+  eq(k.last('A', 'welcome').menu.items.map(i => [i.id, i.price, i.stock]), [['cutting-chai', 2, undefined], ['samosa', 4, undefined], ['vada-pav', 5, undefined], ['tomato-soup', 8, 6]], 'the menu after Mumbai');
+  // simulated pantry: served 12 to 20 s after the order
+  let n = k.all.length; k.do('B', { t: 'order', item: 'samosa' }); eq(k.wallet('B'), 46, 'debited at once'); const t0 = k.now; k.wait(20.01);
+  const res = k.last('B', 'result'); eq([res.item, res.n, res.by, typeof res.grade], ['samosa', 1, null, 'string'], 'served by the simulated pantry'); const at = k.all.slice(n).find(o => o.m.t === 'result').at; ok(at - t0 >= 12 && at - t0 <= 20, '12 to 20 s after'); eq(k.P('B').ta, ['samosa'], 'tasted');
+  // human pantry
+  k.do('A', { t: 'hand', role: 'pantry' }); eq(k.do('A', { t: 'order', item: 'samosa' })[0].code, 'staff', 'the pantry cannot order');
+  const pour = (item, d, treat) => { k.wait(.5); k.do('B', { t: 'order', item, treat }); const c = k.got('A', 'call').filter(m => m.kind === 'pour' && !m.sim).pop(); ok(c.c >= .7 && c.c <= .9 && c.hw === .05 && c.ttl === 20, 'band'); const w = k.wallet('A'); const r = k.do('A', { t: 'answer', call: c.id, pick: c.c + d }).find(m => m.t === 'result' && m.call === c.id); return [k.wallet('A') - w, r.grade, k.last('B', 'result').by]; };
+  eq(pour('samosa', .04), [4, 'perfect', k.seat('A')], 'in the band: half of 4 plus tip 2'); eq(pour('vada-pav', -.08), [4, 'short', k.seat('A')], 'within .10: ceil(5/2) plus tip 1'); eq(pour('cutting-chai', .15), [1, 'over', k.seat('A')], 'outside: half of 2, no tip'); eq(pour('cutting-chai', -.5), [1, 'off', k.seat('A')], 'far off');
+  // treat: price x everybody in the bay (3 people + 3 simulated)
+  k.P('B').w = 30; const wB = k.wallet('B'); eq(pour('samosa', 0, true)[0], 12 + 2, 'treat: the pantry gets half of 6 x 4, plus the tip'); eq(wB - k.wallet('B'), 24, 'treat costs 6 x 4');
+  ok(k.P('C').ta.includes('samosa') && k.last('C', 'result').treat === k.seat('B'), 'everybody tastes the treat');
+  k.P('B').w = 11; eq(k.do('B', { t: 'order', item: 'cutting-chai', treat: true })[0].code, 'broke', 'treating with 11 when it costs 12'); eq(k.wallet('B'), 11, 'nothing debited');
+  k.P('B').w = 0; eq(k.do('B', { t: 'order', item: 'cutting-chai' })[0].code, 'broke', 'an empty wallet buys nothing');
+  // three open orders per player
+  k.P('C').w = 50; k.do('A', { t: 'drop' }); k.wait(.3); for (let i = 0; i < 3; i++) { k.wait(.3); k.do('C', { t: 'order', item: 'cutting-chai' }); } k.wait(.3); eq(k.do('C', { t: 'order', item: 'cutting-chai' })[0].code, 'orders', 'three open orders at most'); eq(k.wallet('C'), 44, 'the fourth is not charged');
+  // stock of the station special: 6, then sold out until the next stop
+  k.wait(25); k.P('C').w = 100; for (let i = 0; i < 6; i++) { k.wait(21); eq(k.do('C', { t: 'order', item: 'tomato-soup' }).find(m => m.t === 'menu').menu.items[3].stock, 5 - i, 'stock counts down'); }
+  k.wait(21); eq(k.do('C', { t: 'order', item: 'tomato-soup' })[0].code, 'stock', 'sold out'); eq(k.wallet('C'), 100 - 48, 'not charged for the seventh');
+  eq(k.do('C', { t: 'order', item: 'thepla' })[0].code, 'item', 'not on this leg\'s menu');
+  k.go(k.tr.stops[1].arr - k.dep); const menu = k.last('C', 'menu').menu; eq([menu.at, menu.items[3].id, menu.items[3].stock], ['thane', 'misal-pav', 6], 'the next station\'s special, restocked');
+  // ordering and leaving: the money is gone, nothing comes back, nothing is minted
+  const k2 = new Coach({ at: 100 }); k2.join('A'); k2.join('B'); k2.do('B', { t: 'order', item: 'samosa' }); k2.gone('B'); k2.wait(60); k2.join('B'); eq(k2.last('B', 'welcome').you.wallet, 46, 'ordered, left, came back: 46'); eq(k2.last('B', 'welcome').you.tasted, ['samosa'], 'the samosa was served meanwhile');
+  return 'tips 2 / 1 / 0, treat 6 heads, three open orders, stock 6 and restock, no refund';
+});
+
+check('money: no path mints chillar (replays, other people\'s calls, two tabs, rejoining, folded records)', () => {
+  const k = new Coach({ at: 100 }); for (const x of 'AB') k.join(x);
+  k.do('A', { t: 'hand', role: 'driver' }); const c = k.until('A', 'card', 400);
+  eq(k.do('B', { t: 'answer', call: c.id, pick: CARD[c.card] })[0], { t: 'err', code: 'nocall' }, 'answering somebody else\'s call'); eq(k.wallet('B'), 50, 'B unpaid');
+  k.do('A', { t: 'answer', call: c.id, pick: CARD[c.card], ms: 100 }); const w = k.wallet('A'); for (let i = 0; i < 5; i++) k.do('A', { t: 'answer', call: c.id, pick: CARD[c.card], ms: 100 }); eq(k.wallet('A'), w, 'five replays pay nothing'); k.do('A', { t: 'drop' });
+  // two tabs
+  const out = k.join('A'); eq([out[0].to, out[0].m], [pidOf('A'), { t: 'moved' }], 'the first message of a second join is `moved`'); eq(out.find(o => o.m.t === 'welcome').m.you.wallet, w, 'the second tab has the same wallet'); eq(E.count(k.st), { humans: 2, seats: 8 }, 'still two people'); eq(k.last('A', 'welcome').you.seat, 1, 'and the same seat');
+  // rejoin
+  k.gone('B'); k.wait(100); k.join('B'); eq(k.last('B', 'welcome').you.wallet, 50, 'no second 50'); k.P('B').w = 7; k.gone('B');
+  // many strangers pass through: B's record is folded away, B still gets 7 back
+  for (let i = 0; i < 60; i++) { k.join('s' + i); k.wait(.2); k.gone('s' + i); }
+  ok(!k.P('B') && k.st.old.some(o => o[0] === pidOf('B')), 'B is folded'); k.join('B'); eq(k.last('B', 'welcome').you.wallet, 7, 'a folded record keeps its wallet'); ok(k.st.P.length <= 32, 'records capped');
+  // whole numbers only, whatever the client sends
+  k.wait(11); k.do('A', { t: 'hand', role: 'driver' });
+  for (const ms of [NaN, 1e308, -1e308, '5', null, {}, 0.1]) { const c = k.until('A', null, 9000, q => q.role === 'driver'); k.do('A', { t: 'answer', call: c.id, pick: c.kind === 'card' ? CARD[c.card] : 'horn', ms }); ok(Number.isInteger(k.wallet('A')), 'wallet stays whole'); }
+  return 'nocall for strangers and replays, moved for the second tab, wallet survives leaving and folding';
+});
+
+check('seats and names: lowest free seat, the same seat on return, full, tags and the deny list, private names cleaned', () => {
+  const k = new Coach({ kind: 'pub', at: 100 }); for (const x of 'ABCDEF') k.join(x); eq('ABCDEF'.split('').map(x => k.seat(x)), [1, 2, 3, 4, 5, 6], 'seats in order');
+  eq(k.join('G').map(o => o.m), [{ t: 'full' }], 'the seventh is told the coach is full'); ok(!k.P('G'), 'and leaves no record (no 50 to come back for)'); eq(E.count(k.st), { humans: 6, seats: 6 }, 'count');
+  k.gone('C'); eq(k.last('A', 'leave'), { t: 'leave', seat: 3, bot: k.last('A', 'leave').bot, hold: null }, 'leave'); ok(C.BOTS.some(b => b.id === k.last('A', 'leave').bot), 'a simulated passenger takes the seat');
+  k.join('C'); eq(k.seat('C'), 3, 'the same seat on return'); k.gone('C'); k.gone('E'); k.join('G'); eq(k.seat('G'), 3, 'a full coach gives away the seat of whoever left first'); k.join('C'); eq(k.seat('C'), 5, 'C gets the next one'); eq(k.join('E').map(o => o.m), [{ t: 'full' }], 'and then it is full');
+  const nm = (name, kind = 'pub') => { const k = new Coach({ kind }); k.join('A', name); return k.P('A').nm; };
+  eq(nm({ title: 'samosa-auditor', tag: 'dm' }), { title: 'samosa-auditor', tag: 'DM' }, 'tag upper-cased'); eq(nm({ title: 'nope', tag: 'abcd' }), { title: C.TITLES[0].id, tag: '' }, 'unknown title, long tag');
+  eq(nm({ title: 'samosa-auditor', tag: 'a1' }).tag, '', 'letters only'); eq(nm({ title: 'samosa-auditor', tag: 'Kkk' }).tag, '', 'the deny list'); eq(nm({ title: 'samosa-auditor', tag: 'x', text: 'Asha' }).text, undefined, 'no free text in a public coach');
+  eq(nm({ title: 'samosa-auditor', text: '  A\u0000sha \u202e  of   the\nnight train' }, 'pvt').text, 'A sha of the nig', 'private: control characters out, spaces collapsed, 16 characters'); eq(nm({ text: pidOf('A') + '' }, 'pvt').text, undefined, 'a name that carries an id is dropped');
+  eq(nm(null).title, C.TITLES[0].id, 'no name at all'); const kv = new Coach({}); eq(kv.join('A', undefined, 2).map(o => o.m), [{ t: 'err', code: 'version' }], 'another protocol version is refused');
+  eq(new Coach({}).apply({ t: 'join', pid: 'short', v: E.V }), [], 'an id under 8 characters is ignored');
+  return 'seats 1..6, full, reclaimed seat, tags, deny list, private text';
+});
+
+check('mute: the coach mutes a seat at max(2, half the people) votes: 2, 3, 6 and 8 people', () => {
+  for (const [n, need] of [[2, 2], [3, 2], [6, 3], [8, 4]]) {
+    const k = new Coach({ at: 100 }), names = 'ABCDEFGH'.slice(0, n).split(''); for (const x of names) k.join(x);
+    k.do('A', { t: 'voice', on: true }); eq(k.last('B', 'voice'), { t: 'voice', seat: 1, on: true }, 'voice flag');
+    const voters = names.slice(1); let votes = 0;
+    for (const x of voters) { if (votes >= need) break; k.do(x, { t: 'mute', seat: 1, on: true }); votes++; k.do(x, { t: 'mute', seat: 1, on: true }); eq(!!k.P('A').cm, votes >= need, `${n} people, ${votes} vote(s)`); }
+    if (n === 2) { ok(!k.P('A').cm, 'with two people one cannot mute the other for the coach'); continue; }
+    eq(k.last('B', 'muted'), { t: 'muted', seat: 1 }, 'the coach is told'); eq(k.last('B', 'voice'), { t: 'voice', seat: 1, on: false }, 'voice forced off'); eq(k.do('A', { t: 'voice', on: true })[0].code, 'muted', 'and stays off');
+    eq(k.do('A', { t: 'rtc', to: 2, data: { hi: 1 } })[0].code, 'rtc', 'signalling is no longer relayed'); eq(k.do('A', { t: 'mute', seat: 1 })[0].code, 'seat', 'nobody votes on the own seat');
+    k.gone('A'); k.join('A'); ok(k.last('A', 'welcome').you.muted, 'for the rest of the trip'); eq(E.view(k.st, pidOf('B'), k.now).you.mutes, [1], 'the snapshot remembers whom you muted');
+  }
+  return 'needs 2 of 2 (impossible alone), 2 of 3, 3 of 6, 4 of 8';
+});
+
+check('voice signalling: only between two seats with voice on, under 8 KB, no video or data channels, 40 a second, off in a quiet coach', () => {
+  const k = new Coach({ at: 100 }); for (const x of 'ABC') k.join(x);
+  eq(k.do('A', { t: 'rtc', to: 2, data: { hi: 1 } })[0].code, 'rtc', 'both must have voice on'); k.do('A', { t: 'voice', on: true }); eq(k.do('A', { t: 'rtc', to: 2, data: { hi: 1 } })[0].code, 'rtc', 'the other too'); k.do('B', { t: 'voice', on: true });
+  const out = k.apply({ t: 'rtc', pid: pidOf('A'), to: 2, data: { s: 1, d: { type: 'offer', sdp: 'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n' } } }); eq(out, [{ to: pidOf('B'), m: { t: 'rtc', from: 1, data: { s: 1, d: { type: 'offer', sdp: 'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n' } } } }], 'relayed to that seat only, with the sender\'s seat');
+  eq(k.do('A', { t: 'rtc', to: 2, data: { d: { sdp: 'v=0\r\nm=video 9 UDP\r\n' } } })[0].code, 'rtc', 'm=video'); eq(k.do('A', { t: 'rtc', to: 2, data: { d: { sdp: 'm=application 9 DTLS/SCTP' } } })[0].code, 'rtc', 'm=application');
+  eq(k.do('A', { t: 'rtc', to: 2, data: 'x'.repeat(8191) })[0].code, 'rtc', 'over 8 KB as JSON'); eq(k.apply({ t: 'rtc', pid: pidOf('A'), to: 2, data: 'x'.repeat(8190) })[0].m.t, 'rtc', '8 KB exactly passes'); eq(k.do('A', { t: 'rtc', to: 2, data: 'é'.repeat(4096) })[0].code, 'rtc', 'bytes, not characters');
+  eq(k.do('A', { t: 'rtc', to: 2, data: { who: pidOf('C') } })[0].code, 'rtc', 'a blob that carries somebody\'s id'); eq(k.do('A', { t: 'rtc', to: 1, data: 1 })[0].code, 'rtc', 'not to oneself'); eq(k.do('A', { t: 'rtc', to: 7, data: 1 })[0].code, 'rtc', 'an empty seat');
+  k.wait(2); let passed = 0; for (let i = 0; i < 100; i++) passed += k.apply({ t: 'rtc', pid: pidOf('A'), to: 2, data: i }).filter(o => o.m.t === 'rtc').length; eq(passed, 40, '40 in one instant, the rest dropped'); k.wait(1); passed = 0; for (let i = 0; i < 100; i++) passed += k.apply({ t: 'rtc', pid: pidOf('A'), to: 2, data: i }).filter(o => o.m.t === 'rtc').length; eq(passed, 40, '40 more a second later');
+  const q = new Coach({ kind: 'pub', voice: false, at: 100 }); q.join('A'); q.join('B'); eq(q.do('A', { t: 'voice', on: true })[0].code, 'novoice', 'voice refused in a quiet coach'); eq(q.do('A', { t: 'rtc', to: 2, data: 1 })[0].code, 'novoice', 'and signalling'); eq(q.last('A', 'welcome').voice, false, 'the snapshot says so');
+  // the default is the careful one: strangers do not get voice unless the host says so
+  eq([E.create({ seed: 1, dep: DEP_N, kind: 'pub' }).voice, E.create({ seed: 1, dep: DEP_N, kind: 'pub', voice: true }).voice, E.create({ seed: 1, dep: DEP_N, kind: 'pvt' }).voice, E.create({ seed: 1, dep: DEP_N, kind: 'pvt', voice: false }).voice], [false, true, true, false], 'voice by default: off in a public coach, on in a private one');
+  return 'voice on both sides, 8 KB, m=video, m=application, ids, rate, quiet coach';
+});
+
+check('words: every line the engine sends exists in content.js and every placeholder in it has a value', () => {
+  const used = new Map(), bad = [], calls = new Map();
+  const say = (src, id, v, what) => { const text = E.textOf(src, id, v); used.set(src, (used.get(src) || 0) + 1); if (!text || /[{}]|undefined|NaN|\[object/.test(text)) bad.push(`${what} ${src} ${id} ${JSON.stringify(v)} -> ${JSON.stringify(text)}`); return text; };
+  const tap = m => {
+    if (m.t === 'log') say(m.src, m.id, m.v, 'log');
+    if (m.t === 'said') say(m.src, m.line, {}, 'said');
+    if (m.t === 'welcome') for (const e of m.log) say(e.src, e.id, e.v, 'welcome.log');
+    if (m.t === 'call') { calls.set(m.id, m); if (m.kind === 'card') say('DRIVER.calls', m.card, m.v, 'card'); if (m.kind === 'pour' && m.line) say('PANTRY.orders', m.line, m, 'pour'); if (m.kind === 'announce') for (const l of m.lines) say('ANNOUNCE', l, m, 'announce'); if (m.kind === 'ticket' && m.react) say('TICKETS.reactions.tt', m.react, m, 'reaction'); if (m.kind === 'react') for (const r of m.reactions) say('TICKETS.reactions', r, {}, 'reaction label'); }
+    if (m.t === 'result' && m.line) say(m.line.src, m.line.id, m.v || {}, 'result');
+    if (m.t === 'result' && m.fault) say('TICKETS.faults.tell', m.fault, m.fv, 'fault told');
+    if (m.t === 'ticket' && m.fault) say('TICKETS.faults.deal', m.fault, m.v, 'fault dealt');
+    if (m.t === 'ticket' && m.tk) for (const id of [m.tk.from, m.tk.to]) ok(typeof id === 'string' && id, 'a ticket names two places');
+  };
+  for (const [seed, n, dep] of [[11, 8, DEP_N], [12, 3, DEP_S], [13, 1, DEPS[1]], [14, 6, DEPS[6]]]) playTrip({ seed, n, dep, tap });
+  { const k = new Coach({ kind: 'pub', seed: 15, at: -400 }); k.join('A'); k.go(k.tr.close - k.dep + 1); for (const m of k.box.get(pidOf('A'))) tap(m); }   // the solo coach: simulated crew and passengers
+  if (bad.length) throw Error(`${bad.length} line(s) do not resolve, first:\n          ` + bad.slice(0, 4).join('\n          '));
+  for (const src of ['LOG', 'BOTS', 'SAY', 'ANNOUNCE', 'DRIVER', 'DRIVER.calls', 'DRIVER.fail', 'DRIVER.success', 'DRIVER.stop.mark', 'DRIVER.stop.short', 'DRIVER.stop.past', 'TICKETS.results.wave', 'TICKETS.results.catch', 'TICKETS.results.falseCatch', 'TICKETS.results.bluff', 'TICKETS.faults.tell', 'TICKETS.faults.deal', 'PANTRY.orders', 'PANTRY.pours.perfect', 'PANTRY.pours.short', 'PANTRY.pours.over', 'WELCOME.platform']) ok(used.get(src) > 0, 'no line was ever taken from ' + src);
+  // and every entry of every pool, with the values the engine gives for a person and for a simulated passenger
+  const person = { seat: 3, name: { title: C.TITLES[0].id, tag: 'DM' }, km0: 101, km1: 140, station: 'surat', fault: 'passed', m: '0.8', time: DEP_N, role: 'tt', item: C.MENU.staples[0].id, n: 2 }, sim = { ...person, sim: true, seat: 37 }; delete sim.name;
+  for (const pool of ['wave', 'catch', 'falseCatch', 'bluff', 'missed']) for (const e of C.TICKETS.results[pool]) { say('TICKETS.results.' + pool, e.id, person, 'pool'); say('TICKETS.results.' + pool, e.id, sim, 'pool (simulated)'); }
+  for (const pool of ['fail', 'success']) for (const e of C.DRIVER[pool]) say('DRIVER.' + pool, e.id, person, 'pool');
+  for (const pool of ['mark', 'short', 'past']) for (const e of C.DRIVER.stop[pool]) say('DRIVER.stop.' + pool, e.id, { ...sim, seat: undefined }, 'pool');
+  for (const id of Object.keys(C.LOG)) say('LOG', id, person, 'pool');
+  if (bad.length) throw Error(`${bad.length} line(s) do not resolve, first:\n          ` + bad.slice(0, 4).join('\n          '));
+  eq(E.textOf('LOG', 'roleTaken', person), `${C.nameOf(C.TITLES[0].id, 'DM')} is now TT`, 'a person and a role in words'); eq(E.textOf('DRIVER', 'record', person), `Best stop at Surat today: 0.8 m, ${clockText(DEP_N)}`, 'a station and a time in words');
+  eq(E.textOf('LOG', 'no-such-line', {}), '', 'a line content does not have is an empty text, not a crash'); eq(E.textOf('NO.SUCH.PLACE', 'x'), '', 'nor is an unknown pool');
+  return `${[...used.values()].reduce((a, b) => a + b, 0)} lines from ${used.size} pools, five trips`;
+});
+
+check('limits: 5 events a second with a burst of 10, one line per 3 s, garbage answered with err or nothing', () => {
+  const k = new Coach({ at: 100 }); k.join('A'); k.join('B');
+  let pong = 0, slow = 0; for (let i = 0; i < 30; i++) for (const m of k.do('A', { t: 'ping' })) { if (m.t === 'pong') pong++; if (m.code === 'slow') slow++; } eq([pong, slow], [10, 1], 'ten pass, then one `slow`');
+  k.wait(1); pong = 0; for (let i = 0; i < 30; i++) pong += k.do('A', { t: 'ping' }).filter(m => m.t === 'pong').length; eq(pong, 5, 'five more a second later'); eq(k.do('B', { t: 'ping' })[0], { t: 'pong', now: k.now }, 'B is not affected');
+  k.wait(5); eq(k.do('A', { t: 'say', line: 'chai' })[0], { t: 'said', seat: 1, line: 'chai', src: 'SAY' }, 'a canned line'); eq(k.do('A', { t: 'say', line: 'namaste' })[0].code, 'wait', 'one per 3 s'); k.wait(3); eq(k.do('A', { t: 'say', line: 'namaste' })[0].t, 'said', 'after 3 s');
+  eq(k.do('A', { t: 'say', line: '<b>free text</b>' })[0].code, 'line', 'only content ids'); eq(k.do('A', { t: 'dance' })[0].code, 'what', 'unknown event'); eq(k.apply({ t: 'say', pid: pidOf('nobody'), line: 'chai' })[0].m.code, 'nojoin', 'not aboard');
+  for (const ev of [null, undefined, 7, 'tick', [], { t: 'answer' }, { pid: pidOf('A') }, { t: 'gone' }, { t: 'join' }, { t: 'join', pid: 7 }]) ok(Array.isArray(k.apply(ev)), 'nonsense is survived');
+  return 'burst 10, 5/s, say 3 s, err codes';
+});
+
+check('one-shots: the announcer goes round the seats, the first green flag wins', () => {
+  const k = new Coach({ at: 300 }); for (const x of 'ABC') k.join(x); k.do('A', { t: 'hand', role: 'tt' }); k.busy('A');
+  const s = k.tr.stops, who = [];
+  for (let i = 1; i <= 4; i++) {
+    k.go(s[i].brake - k.dep); const x = ['B', 'C'].find(x => k.open(x, 'announce').length), c = k.last(x, 'call'); who.push(x); eq([c.kind, c.ttl, c.station, c.lines.length], ['announce', 10, s[i].id, 3], 'three lines for the station ahead'); ok(c.lines.every(id => C.approachLines(s[i].id).some(a => a.id === id)), 'lines of that station');
+    if (i === 1) { const w = k.wallet(x), n = k.all.length; k.do(x, { t: 'answer', call: c.id, pick: c.lines[2] }); eq(k.wallet(x), w + 1, '+1'); const said = k.all.slice(n).find(o => o.m.t === 'said'); eq(said.m, { t: 'said', seat: k.seat(x), line: c.lines[2], src: 'ANNOUNCE', pa: true }, 'the coach hears it'); ok(k.all.slice(n).some(o => o.m.t === 'fx' && o.m.kind === 'chime'), 'with a chime'); }
+    if (i === 2) { const w = k.wallet(x), n = k.all.length; k.wait(10); eq(k.wallet(x), w, 'no pay for silence'); eq(k.all.slice(n).find(o => o.m.t === 'said').m, { t: 'said', seat: 0, line: c.lines[0], src: 'ANNOUNCE', pa: true, sim: true }, 'the default line goes out'); }
+    // the flag at the departure
+    k.go(s[i].dep - 5 - k.dep); const fb = k.open('B', 'flag')[0], fc = k.open('C', 'flag')[0]; ok(fb && fb === fc && !k.open('A', 'flag').length, 'everybody without a role gets the same flag call'); eq(k.last('B', 'call').ttl, 5, '5 s');
+    if (i < 3) { const w = k.wallet('C'), wb = k.wallet('B'); k.wait(1); k.do('C', { t: 'answer', call: fb.id }); eq(k.wallet('C'), w + 2, 'first tap: +2'); eq(k.do('B', { t: 'answer', call: fb.id })[0].code, 'nocall', 'the second tap is too late'); eq(k.wallet('B'), wb, 'and unpaid'); eq(k.last('B', 'result').why, 'late', 'and B was told'); }
+    else { k.go(s[i].dep - k.dep); ok(k.all.some(o => o.m.t === 'fx' && o.m.kind === 'flag' && o.m.sim), 'nobody waved: the simulated guard does'); }
+  }
+  eq(who.join(''), 'BCBC', 'round robin among the people without a role');
+  return 'announcer B C B C, default line on silence, flag +2 once';
+});
+
+check('late joiner: the snapshot of a coach in full swing; joining at a platform stamps it', () => {
+  const k = new Coach({ at: -100 }); for (const x of 'ABC') k.join(x); k.do('A', { t: 'hand', role: 'driver' }); k.busy('A', 'B', 'C');
+  const s = k.tr.stops; k.go(s[2].arr - 400 - k.dep); k.do('C', { t: 'order', item: 'cutting-chai' }); k.join('L');
+  const w = k.last('L', 'welcome'); eq([w.t, w.v, w.kind, w.cap, w.dep, w.dir, w.now], ['welcome', 1, 'pvt', 8, k.dep, 1, k.now], 'header'); eq(w.you, { seat: 4, name: { title: 'chai-inspector', tag: 'L' }, wallet: 50, role: null, queue: null, offer: null, ticket: null, stamps: [], tasted: [], voice: false, muted: false, mutes: [], lock: {}, calls: [] }, 'you: 50, no stamp for boarding a moving train, no ticket until the next round');
+  eq(w.phase, { p: 'running', i: 2, last: 'thane', next: 'virar', brake: s[2].brake, arr: s[2].arr }, 'phase'); eq(w.seats.map(x => x.sim ? 'sim' : x.seat), [1, 2, 3, 4, 'sim', 'sim'], 'seats: four people and two simulated in the bay');
+  ok(w.roles.driver.seat && w.roles.driver.ends > k.now && w.roles.tt.seat === null, 'roles'); eq(w.menu.at, 'thane', 'menu'); eq(w.orders.map(o => [o.seat, o.item, o.n]), [[3, 'cutting-chai', 1]], 'open orders'); ok(w.log.length > 3 && w.log.length <= 30, 'the log so far');
+  ok(!JSON.stringify(w).includes('Qz'), 'no ids'); eq(k.last('A', 'join'), { t: 'join', seat: 4, name: { title: 'chai-inspector', tag: 'L' } }, 'the others are told'); ok(!k.got('L', 'join').length, 'the newcomer is not told about itself');
+  k.go(s[2].arr + 20 - k.dep); k.join('M'); eq(k.last('M', 'welcome').you.stamps, ['virar'], 'joining at a platform: its stamp'); eq(k.last('M', 'welcome').you.wallet, 50, 'but not the 5'); ok(k.got('L', 'wallet').some(m => m.why === 'stamp' && m.d === 5) && k.got('L', 'stamp').length === 1 && !k.got('M', 'stamp').length, 'L was aboard at the stop: +5');
+  const v = E.view(k.st, pidOf('zzzzzz'), k.now); eq(v.you, null, 'view() for a stranger has no `you`');
+  return 'welcome carries phase, seats, roles, menu, orders, log; stamp without pay at a platform';
+});
+
+check('mid-trip and afterwards: coaches made while running, at a station, after the arrival and after the close', () => {
+  const s = E.scheduleOf(DEP_S).stops;
+  let k = new Coach({ dep: DEP_S, at: 5000 }); k.join('A'); const p = k.last('A', 'welcome').phase; eq(p.p, 'running', 'made mid-trip'); eq(p.next, TABLE.at(k.now).next, 'the stop ahead by the timetable'); eq(k.last('A', 'welcome').menu.at, TABLE.at(k.now).last, 'the menu of the last stop');
+  k.go(s[11].arr - DEP_S - 1); ok(k.P('A').st, 'it rides on normally');
+  k = new Coach({ dep: DEP_S }); k.now = s[4].arr + 10; k.join('A'); eq(k.last('A', 'welcome').phase, { p: 'station', i: 4, station: s[4].id, dep: s[4].dep, next: s[5].id }, 'made during a dwell'); k.go(s[4].dep - DEP_S); eq(k.last('A', 'phase').phase.p, 'running', 'and departs');
+  k = new Coach({ dep: DEP_S }); k.now = k.tr.arr + 30; k.join('A'); eq(k.last('A', 'welcome').phase.p, 'ended', 'made after the arrival'); ok(k.last('A', 'end'), 'the newcomer gets an (empty) summary'); eq(k.do('A', { t: 'hand', role: 'driver' })[0].code, 'ended', 'nothing to play'); eq(E.due(k.st), k.tr.close, 'one wake-up left: the close');
+  k = new Coach({ dep: DEP_S }); k.now = k.tr.close + 30; eq(k.join('A').map(o => o.m), [{ t: 'err', code: 'closed' }], 'made after the close: refused politely'); eq(E.due(k.st), Infinity, 'and asks for nothing');
+  k = new Coach({ dep: DEP_S, at: -5000 }); k.join('A'); eq(k.last('A', 'welcome').phase.p, 'boarding', 'made too early: boarding');
+  const odd = E.create({ seed: 1, dep: DEP_S + 777, kind: 'pub', cap: 6 }); eq(odd.dep, DEP_S, 'a time that is not a departure snaps to the trip it falls in'); ok(E.create().dep > 0 || E.create().dep <= 0, 'create() without arguments does not throw');
+  return 'running, standing, ended, closed, early';
+});
+
+check('end of the trip: stamps, summary per player, only ping afterwards, closed 240 s later', () => {
+  const k = new Coach({ at: -30 }); for (const x of 'AB') k.join(x); k.do('A', { t: 'hand', role: 'driver' }); k.do('B', { t: 'hand', role: 'tt' }); k.busy('A', 'B');
+  const s = k.tr.stops, last = s[11];
+  k.go(last.arr - 20 - k.dep); const br = k.until('A', 'brake', last.arr - k.dep); k.go(last.arr - 1 - k.dep); k.do('B', { t: 'order', item: 'samosa' }); const n = k.all.length;
+  k.go(last.arr + .3 - k.dep); eq(k.last('A', 'phase').phase, { p: 'ended', i: 11, station: 'sabarmati', closes: last.arr + 240 }, 'ended at the timetable\'s arrival'); ok(!k.got('A', 'end').length, 'the summary waits for the driver\'s last tap');
+  const r = k.do('A', { t: 'answer', call: br.id, ms: 300 }).find(m => m.t === 'result'); eq([r.m, r.pay], [1.2, 4], 'the last stop still counts');
+  const sum = k.last('A', 'end').summary, sb = k.last('B', 'end').summary; eq(sum.stamps.length, 12, 'A boarded at the platform and rode to the end: 12 stamps'); eq(sum.stamps[0], 'bkc', 'in line order'); eq(sum.chillar, k.wallet('A'), 'chillar'); ok(sum.shifts >= 1 && sum.best && sum.best.m === 1.2 && sum.best.station === 'sabarmati', 'shifts and best stop'); eq(sb.tasted, ['samosa'], 'B\'s open order was served at the arrival'); eq(Object.keys(sum).sort().join(), 'best,bluffs,caught,chillar,record,served,shifts,stamps,tasted', 'summary fields');
+  ok(k.all.slice(n).some(o => o.m.t === 'log' && o.m.id === 'arrived'), 'log: arrived'); eq(k.last('A', 'roles').roles.driver.seat, null, 'the crew is stood down');
+  for (const ev of [{ t: 'hand', role: 'tt' }, { t: 'order', item: 'samosa' }, { t: 'say', line: 'chai' }, { t: 'horn' }]) eq(k.do('A', ev)[0].code, 'ended', ev.t + ' refused after the arrival'); eq(k.do('A', { t: 'ping' })[0].t, 'pong', 'ping still answered');
+  eq(E.due(k.st), last.arr + 240, 'next wake-up: the close'); k.go(last.arr + 240 - k.dep); eq(k.last('A', 'phase').phase, { p: 'closed' }, 'closed'); eq(E.due(k.st), Infinity, 'no more wake-ups'); eq(k.join('C').map(o => o.m), [{ t: 'err', code: 'closed' }], 'nobody boards a closed coach');
+  return '12 stamps, summary after the last brake tap, ended then closed';
+});
+
+check('time: now going backwards is clamped; a host asleep for 40 minutes catches up in bounded work and re-sends snapshots', () => {
+  const k = new Coach({ at: 500, seed: 3 }); for (const x of 'ABCDEF') k.join(x); k.do('A', { t: 'hand', role: 'driver' }); k.do('B', { t: 'hand', role: 'tt' }); k.do('C', { t: 'hand', role: 'pantry' }); k.do('D', { t: 'hand', role: 'driver' }); k.do('E', { t: 'hand', role: 'driver' });
+  k.wait(30); const t = k.now, before = JSON.stringify(k.st.P.map(p => p.w));
+  const out = E.apply(k.st, { t: 'ping', pid: pidOf('F') }, t - 5); eq(out[0].m, { t: 'pong', now: t }, 'an event from 5 s ago is handled now'); eq(k.st.t, t, 'the clock did not go back');
+  E.apply(k.st, { t: 'tick' }, NaN); E.apply(k.st, { t: 'tick' }, -1); E.apply(k.st, { t: 'tick' }, undefined); E.apply(k.st, { t: 'tick' }, '7'); eq(k.st.t, t, 'nonsense clocks are ignored'); eq(JSON.stringify(k.st.P.map(p => p.w)), before, 'and nothing was paid');
+  ok(E.due(k.st) > t, 'due is in the future');
+  // asleep for 40 minutes with six people connected and three of them on duty
+  const t0 = process.hrtime.bigint(), o2 = k.apply({ t: 'tick' }, t + 2400), usec = Number(process.hrtime.bigint() - t0) / 1000;
+  ok(k.st.steps < 400, `one tick after 40 min fired ${k.st.steps} timers`); eq(o2.map(o => o.m.t).sort().join(), 'welcome,welcome,welcome,welcome,welcome,welcome', 'six snapshots instead of 40 minutes of stale messages');
+  eq([k.role('driver'), k.role('tt'), k.role('pantry')], [null, null, null], 'the crew that could not answer is relieved'); ok(E.due(k.st) > k.now, 'due is in the future again'); eq(k.last('A', 'welcome').phase.next, TABLE.at(k.now).next, 'the coach is where the train is');
+  ok(k.st.R.driver.q.length === 0, 'offers nobody could accept lapsed'); const steps40 = k.st.steps;
+  // asleep for the whole trip, nobody aboard: one event, bounded
+  const z = new Coach({ at: -600 }); z.join('A'); z.gone('A'); eq(E.due(z.st), Infinity, 'an empty coach asks for nothing'); z.now = z.tr.arr - 100; z.join('A'); ok(z.st.steps < 150, `catching up a whole empty trip fired ${z.st.steps} timers`); eq(z.last('A', 'welcome').phase.i, 11, 'and lands in the last leg'); eq(z.last('A', 'welcome').you.wallet, 50, 'no stamps for a ride not taken');
+  return `40 min asleep with 6 aboard: ${steps40} timers, ${Math.round(usec)} µs, 6 snapshots; a whole empty trip: ${z.st.steps} timers`;
+});
+
+check('solo: one human who does nothing still sees a living coach', () => {
+  const k = new Coach({ kind: 'pub', at: -400, seed: 77 }); k.join('A'); k.go(k.tr.close - k.dep + 1);
+  const box = k.box.get(pidOf('A')), n = t => box.filter(m => m.t === t).length, hours = (k.tr.close + 400 - k.dep) / 3600;
+  eq(n('stamp'), 11, 'eleven stops stamped'); eq(k.last('A', 'end').summary.stamps.length, 12, 'twelve with the origin'); ok(n('log') >= 40, `the log fills (${n('log')} lines)`); ok(box.filter(m => m.t === 'said' && m.sim && !m.pa).length >= 80, 'simulated passengers talk');
+  ok(box.filter(m => m.t === 'log' && /DRIVER\.stop/.test(m.src)).length === 11, 'the simulated driver stops at every station'); ok(n('ticket') >= 40 && box.filter(m => m.t === 'call' && m.kind === 'react').length >= 30, 'the simulated TT comes round'); ok(box.filter(m => m.t === 'said' && m.pa).length === 11, 'every approach is announced'); eq(box.filter(m => m.t === 'fx' && m.kind === 'flag').length, 11, 'a flag at every departure');
+  eq(k.wallet('A'), 50 + 55 + 4 * k.P('A').bl + 3 * box.filter(m => m.t === 'result' && m.how === 'sorry').length - box.filter(m => m.t === 'wallet' && m.why === 'fine').reduce((a, m) => a - m.d, 0), 'wallet = 50 + stamps + what the hidden tickets did');
+  const per = (k.tr.close + 400 - k.dep) / k.ticks; ok(per >= 5, `a tick every ${per.toFixed(1)} s on average`);
+  return `${k.ticks} ticks in ${hours.toFixed(2)} h = one per ${per.toFixed(1)} s; ${box.length} messages, ${n('log')} log lines, wallet ${k.wallet('A')}`;
+});
+
+check('laziness: wake-ups per hour', () => {
+  const empty = new Coach({ at: -400 }); empty.join('A'); empty.gone('A'); const e = E.due(empty.st) === Infinity ? 0 : 1;
+  const idle = playTrip({ n: 1, idle: true }), work = playTrip({ n: 1, chatter: false }), six = playTrip({ n: 6 });
+  const r = x => Math.round(x.wakes / x.hours);
+  eq(e, 0, 'an empty coach asks for no tick at all'); ok(r(idle) <= 150, `one idle human: ${r(idle)} per hour`); ok(r(work) <= 700, `one human working: ${r(work)} per hour`); ok(r(six) <= 1500, `six active humans: ${r(six)} per hour`);
+  return `empty coach 0 · one idle human ${r(idle)} · one human working a role ${r(work)} · six active humans ${r(six)}  (events from players per hour, six active: ${Math.round((six.events - six.wakes) / six.hours)})`;
+});
+
+check('size: eight busy players for a whole trip stay far under 64 KB; the log is capped', () => {
+  const a = playTrip({ n: 8, seed: 21 }), n = JSON.stringify(a.st).length; ok(n < 65536, `state is ${n} bytes`); ok(a.st.log.length <= 30, 'log'); eq(a.st.calls.length + a.st.orders.length, 0, 'nothing left open');
+  // and with a crowd passing through
+  const k = new Coach({ at: -300, kind: 'pub' }); for (let i = 0; i < 400; i++) { k.join('x' + i, { title: 'chai-inspector', tag: 'abc' }); k.do('x' + i, { t: 'hand', role: 'driver' }); k.do('x' + i, { t: 'order', item: 'samosa' }); k.wait(7); if (i % 6 > 1) k.gone('x' + (i - 2)); }
+  const m = JSON.stringify(k.st).length; ok(m < 65536, `after 400 visitors the state is ${m} bytes`); ok(k.st.P.length <= 32 && k.st.old.length <= 160, 'records capped');
+  return `${n} bytes after a full trip with 8 players (${a.events} events); ${m} bytes after 400 visitors`;
+});
+
+check('speed: a whole trip for a full coach', () => {
+  playTrip({ n: 8, seed: 1 }); let best = Infinity, ev = 0;
+  for (let i = 0; i < 5; i++) { const t0 = process.hrtime.bigint(), a = playTrip({ n: 8, seed: 2 + i }); best = Math.min(best, Number(process.hrtime.bigint() - t0) / 1e6); ev = a.events; }
+  ok(best < 200, `a trip took ${best.toFixed(1)} ms`);
+  return `${best.toFixed(1)} ms for ${ev} events (${(best * 1000 / ev).toFixed(1)} µs each), best of 5`;
+});
+
+// ------------------------------------------------------------------------------------------------ run
+const args = process.argv.slice(2), arg = (k, d) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
+async function fuzzAll(n) {
+  const threads = Math.max(1, Math.min(os.availableParallelism ? os.availableParallelism() : os.cpus().length, 12, Math.ceil(n / 50)));
+  const parts = await Promise.all(Array.from({ length: threads }, (x, i) => new Promise((res, rej) => { const w = new Worker(fileURLToPath(import.meta.url), { workerData: { from: 1 + i, step: threads, n } }); w.once('message', res); w.once('error', rej); })));
+  const sum = { coaches: 0, events: 0, wakes: 0, maxSize: 0, maxSteps: 0, fails: [], records: 0 };
+  for (const p of parts) { sum.coaches += p.coaches; sum.events += p.events; sum.wakes += p.wakes; sum.maxSize = Math.max(sum.maxSize, p.maxSize); sum.maxSteps = Math.max(sum.maxSteps, p.maxSteps); sum.records = Math.max(sum.records, p.records); sum.fails.push(...p.fails); }
+  return { ...sum, threads };
+}
+if (!isMainThread) {
+  const { from, step, n } = workerData, sum = { coaches: 0, events: 0, wakes: 0, maxSize: 0, maxSteps: 0, fails: [], records: 0 };
+  for (let seed = from; seed <= n; seed += step) { const r = fuzzOne(seed); sum.coaches++; sum.events += r.events; sum.wakes += r.wakes; sum.maxSize = Math.max(sum.maxSize, r.maxSize); sum.maxSteps = Math.max(sum.maxSteps, r.maxSteps); sum.records = Math.max(sum.records, r.records); if (r.fail && sum.fails.length < 5) sum.fails.push(r.fail); }
+  parentPort.postMessage(sum);
+} else if (arg('--seed')) {
+  const r = fuzzOne(+arg('--seed'), args.includes('--trace')); console.log(r.fail || 'ok', JSON.stringify({ ...r, fail: undefined })); process.exit(r.fail ? 1 : 0);
+} else {
+  const N = +arg('--fuzz', 3000), only = arg('--only', ''), t0 = Date.now(); let failed = 0, ran = 0;
+  check(`fuzz: ${N} coaches over whole trips, invariants after every event`, async () => {
+    const f = await fuzzAll(N); if (f.fails.length) throw Error(`${f.fails.length} coach(es) failed, first:\n    ` + f.fails.slice(0, 5).join('\n    ') + '\n    replay one with: node tools/engine-check.mjs --seed N --trace');
+    return `${f.coaches} coaches, ${f.events} events (${f.wakes} ticks), ${f.threads} threads; largest state ${f.maxSize} bytes, most timers in one apply ${f.maxSteps}, most records ${f.records}`;
+  });
+  for (const c of checks) {
+    if (only && !c.name.includes(only)) continue;
+    const t = Date.now(); ran++;
+    try { const note = await c.fn(); console.log(`ok    ${c.name}${note ? '  [' + note + ']' : ''}  (${Date.now() - t} ms)`); }
+    catch (e) { failed++; console.log(`FAIL  ${c.name}\n      ${String(e && e.stack || e).split('\n').slice(0, 4).join('\n      ')}`); }
+  }
+  console.log(`${failed ? 'FAILED' : 'passed'}: ${ran - failed} of ${ran} checks in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  if (!ran) console.log(`no check is called "${only}"`);
+  process.exit(failed || !ran ? 1 : 0);
+}

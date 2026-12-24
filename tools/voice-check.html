@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>voice check</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 14px/1.4 ui-monospace, Menlo, monospace; margin: 16px; background: #101418; color: #dfe6ee; }
+  button { font: inherit; padding: 10px 14px; margin: 0 6px 8px 0; }
+  pre { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<!-- Test page for src/party/voice.js. Driven by tools/voice-check.mjs, and usable by hand:
+     open it in two or more tabs of ONE browser (signalling is a BroadcastChannel, so it does not cross browsers or devices):
+       tools/voice-check.html?me=a&peers=b      tools/voice-check.html?me=b&peers=a      (&stun=1 to use the default STUN servers)
+     SILENT unless &loud is given: the fake microphones beep, and nobody near the machine wants to hear a test.  -->
+<button id="unlock">Unlock sound</button><button id="mic">Mic</button><button id="deaf">Deafen</button>
+<pre id="out">voice check: add ?me=a&amp;peers=b to the address (and &amp;loud to hear it), or let tools/voice-check.mjs drive.</pre>
+<script type="module">
+import { makeVoice, tuneSdp } from '../src/party/voice.js';
+
+// Silent by default. The engine sets and reads element.volume as usual; what reaches the loudspeaker is 0 unless ?loud.
+// Levels and packet counts are measured before the volume, so every check still holds.
+const loud = new URLSearchParams(location.search).has('loud'), realVolume = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'volume');
+if (!loud) {
+  const asked = new WeakMap();
+  Object.defineProperty(HTMLMediaElement.prototype, 'volume', { configurable: true, enumerable: true, get() { return asked.has(this) ? asked.get(this) : 1; },
+    set(v) { v = +v; if (!(v >= 0 && v <= 1)) throw new DOMException('volume out of range', 'IndexSizeError'); asked.set(this, v); realVolume.set.call(this, 0); } });
+  const hush = n => { if (n instanceof HTMLMediaElement) realVolume.set.call(n, 0); n.querySelectorAll?.('audio,video').forEach(e => realVolume.set.call(e, 0)); };
+  new MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(hush); }).observe(document, { childList: true, subtree: true });
+}
+
+const T = window.T = { loud, voice: null, me: '', errors: [], threw: 0, changes: 0, ducks: [], sent: 0, got: 0, bytes: 0, dropped: 0, gum: 0, tracks: [], kept: [], keeping: false, tuneSdp,
+  net: { delay: 0, jitter: 0, dup: 0, drop: 0, dropOffers: 0 }, actions: {} };
+addEventListener('error', e => T.errors.push('error: ' + e.message));
+addEventListener('unhandledrejection', e => T.errors.push('rejection: ' + (e.reason?.message || e.reason)));
+
+// Count every getUserMedia call and keep every track it gave out: "the microphone was never asked for" and "the device was released" are checked on these
+const md = navigator.mediaDevices, realGum = md?.getUserMedia?.bind(md); let fakeGum = null;
+if (md) md.getUserMedia = async c => { T.gum++; const s = await (fakeGum || realGum)(c); T.tracks.push(...s.getTracks()); return s; };
+T.breakMic = name => { fakeGum = name ? () => Promise.reject(new DOMException('made up by the checker', name)) : null; };
+T.slowMic = ms => { fakeGum = c => new Promise(r => setTimeout(r, ms)).then(() => realGum(c)); };
+T.endTrack = () => { const t = T.voice.debug.track; if (!t) return false; t.stop(); t.dispatchEvent(new Event('ended')); return true; };   // what an unplugged or stolen microphone looks like
+
+// Signalling: every page of the room hears everything and keeps what is addressed to it. The blob travels as JSON, as it will through the server
+let bc = null;
+const deliver = (from, json) => { T.got++; if (!T.voice) return; if (T.keeping) T.kept.push([from, json]); try { T.voice.signal(from, JSON.parse(json)); } catch (e) { T.threw++; T.errors.push('signal threw: ' + e.message); } };
+function relay(to, data) {
+  T.sent++; let json; try { json = JSON.stringify(data); } catch { T.errors.push('send: the blob is not JSON'); return; }
+  T.bytes += json.length; const n = T.net, from = T.me, ch = bc;
+  if (n.dropOffers > 0 && data.d?.type === 'offer') { n.dropOffers--; T.dropped++; return; }
+  if (Math.random() < n.drop) { T.dropped++; return; }
+  for (let i = Math.random() < n.dup ? 2 : 1; i--;) { const ms = n.delay + Math.random() * n.jitter, go = () => { try { ch.postMessage({ to, from, json }); } catch { } }; ms ? setTimeout(go, ms) : go(); }
+}
+function join(room) {
+  if (bc?.name === 'voice-check-' + room) return; bc?.close(); bc = new BroadcastChannel('voice-check-' + room);
+  bc.onmessage = e => { const m = e.data; if (m.go) return run(m); if (m.to === T.me) deliver(m.from, m.json); };
+}
+// Do something on every page of the room at the same millisecond (pages of one browser share the clock)
+const run = m => setTimeout(() => { try { T.actions[m.go]?.(m.arg?.[T.me] ?? m.arg?.['*']); } catch (e) { T.errors.push('action: ' + e.message); } }, Math.max(0, m.at - Date.now()));
+T.go = (go, arg, inMs = 120) => { const m = { go, arg, at: Date.now() + inMs }; bc.postMessage(m); run(m); };
+
+T.start = ({ me, room = 'room', ice = [], ...opts } = {}) => {
+  T.stop(); T.me = String(me); join(room);
+  T.voice = makeVoice({ me, iceServers: ice, send: relay, onChange: () => { T.changes++; }, onDuck: k => { T.ducks.push(k); if (T.ducks.length > 400) T.ducks.shift(); }, ...opts });
+};
+T.stop = () => { try { T.voice?.close(); } catch (e) { T.threw++; T.errors.push('close threw: ' + e.message); } T.voice = null; };
+T.actions.start = o => o && T.start(o);
+T.actions.peers = ids => T.voice?.setPeers(ids || []);
+T.actions.begin = o => { if (!o) return; T.start(o); T.voice.setPeers(o.peers); };
+T.actions.restart = id => T.voice?.debug.restart(id);
+T.inject = (from, data) => { try { T.voice.signal(from, data); return true; } catch (e) { T.threw++; T.errors.push('signal threw: ' + e.message); return false; } };
+T.states = () => { const o = {}; if (T.voice) for (const [id, p] of T.voice.peers) o[id] = p.state; return o; };
+// Watch the cheap indicators for a while: the highest level seen per person, and whether "speaking" came on
+T.watch = async ms => {
+  const v = T.voice, out = { own: { level: 0, speaking: false, flips: 0 }, duck: 0, peers: {} }; let was = {}, t0 = performance.now();
+  while (performance.now() - t0 < ms) {
+    out.own.level = Math.max(out.own.level, v.level); out.own.speaking ||= v.speaking; out.duck = Math.max(out.duck, v.duck);
+    for (const [id, p] of v.peers) { const r = out.peers[id] ||= { level: 0, speaking: false, flips: 0 }; r.level = Math.max(r.level, p.level); r.speaking ||= p.speaking; if (was[id] !== undefined && was[id] !== p.speaking) r.flips++; was[id] = p.speaking; }
+    await new Promise(r => setTimeout(r, 50));
+  }
+  return out;
+};
+// Sender numbers over time, for the bitrate measurement: one sample every `step` ms
+T.series = async (id, ms, step = 500) => {
+  const pc = T.voice.debug.pc(id), rows = [], t0 = performance.now();
+  while (performance.now() - t0 < ms) {
+    const rep = await pc.getStats(), r = { t: performance.now() };
+    rep.forEach(s => { if (s.type === 'outbound-rtp') { r.packets = s.packetsSent; r.bytes = s.bytesSent; r.header = s.headerBytesSent; } else if (s.type === 'media-source') { r.e = s.totalAudioEnergy; r.d = s.totalSamplesDuration; r.lv = s.audioLevel; } else if (s.type === 'inbound-rtp') { r.inPackets = s.packetsReceived; r.inBytes = s.bytesReceived; } else if (s.type === 'transport') { r.wire = s.bytesSent; } });
+    r.speaking = T.voice.speaking; rows.push(r); await new Promise(r => setTimeout(r, step));
+  }
+  return rows;
+};
+const pick = (s, keys) => { const o = {}; for (const k of keys) if (s[k] !== undefined) o[k] = s[k]; return o; };
+T.snap = async () => {
+  const v = T.voice; if (!v) return { me: T.me, closed: true, errors: T.errors, threw: T.threw, audios: document.querySelectorAll('audio').length, tracks: T.tracks.map(t => t.readyState), gum: T.gum };
+  const d = v.debug, out = { me: T.me, at: performance.now(), hidden: document.hidden, touched: navigator.userActivation?.hasBeenActive, mic: v.micState, speaking: v.speaking, level: v.level, blocked: v.blocked, deaf: v.deaf, duck: v.duck, canVolume: v.canVolume, skipped: v.skipped,
+    changes: T.changes, errors: T.errors, threw: T.threw, sent: T.sent, got: T.got, bytes: T.bytes, dropped: T.dropped, gum: T.gum, tracks: T.tracks.map(t => t.readyState), audios: document.querySelectorAll('audio').length,
+    debug: pick(d, ['pcs', 'made', 'els', 'offers', 'glare', 'errors', 'last', 'timer', 'listeners', 'early', 'closing']), peers: {} };
+  for (const [id, p] of v.peers) {
+    const pc = d.pc(id), el = d.el(id), r = out.peers[id] = { ...p, link: d.link(id), conn: pc?.connectionState, ice: pc?.iceConnectionState, sig: pc?.signalingState,
+      mlines: (pc?.localDescription?.sdp.match(/^m=/gm) || []).length, el: el && { paused: el.paused, muted: el.muted, volume: el.volume, out: realVolume.get.call(el), t: el.currentTime, live: !!el.srcObject } };
+    if (!pc) continue;
+    let rep; try { rep = await pc.getStats(); } catch { continue; }
+    const by = new Map(); rep.forEach(s => by.set(s.id, s));
+    for (const s of by.values()) {
+      const audio = (s.kind || s.mediaType) === 'audio';
+      if (s.type === 'inbound-rtp' && audio) { r.in = pick(s, ['packetsReceived', 'bytesReceived', 'headerBytesReceived', 'packetsLost', 'audioLevel', 'totalAudioEnergy', 'totalSamplesReceived', 'totalSamplesDuration', 'concealedSamples', 'jitter']); r.inCodec = by.get(s.codecId)?.sdpFmtpLine; }
+      else if (s.type === 'outbound-rtp' && audio) { r.out = pick(s, ['packetsSent', 'bytesSent', 'headerBytesSent', 'targetBitrate', 'retransmittedBytesSent']); const c = by.get(s.codecId); r.outCodec = c && `${c.mimeType}/${c.channels ?? '?'} ${c.sdpFmtpLine || ''}`; }
+      else if (s.type === 'media-source' && audio) r.src = pick(s, ['audioLevel', 'totalAudioEnergy', 'totalSamplesDuration']);
+      else if (s.type === 'transport' && s.selectedCandidatePairId) { const cp = by.get(s.selectedCandidatePairId); if (cp) r.pair = { local: by.get(cp.localCandidateId)?.candidateType, remote: by.get(cp.remoteCandidateId)?.candidateType, rtt: cp.currentRoundTripTime, sent: cp.bytesSent, recv: cp.bytesReceived }; }
+    }
+    try { const tr = pc.getTransceivers()[0]; r.maxBitrate = tr?.sender.getParameters().encodings?.[0]?.maxBitrate; r.dir = tr?.currentDirection; r.sending = tr?.sender.track?.readyState || null; r.ssrc = tr?.receiver.getSynchronizationSources().map(x => ({ level: x.audioLevel, age: Math.round(performance.timeOrigin + performance.now() - x.timestamp) })); } catch { }
+  }
+  return out;
+};
+
+// By hand
+document.getElementById('unlock').onclick = () => T.voice?.unlock();
+document.getElementById('mic').onclick = () => T.voice?.mic(!['on', 'asking', 'held'].includes(T.voice.micState));
+document.getElementById('deaf').onclick = () => T.voice?.deafen(!T.voice.deaf);
+const q = new URLSearchParams(location.search), out = document.getElementById('out');
+if (q.get('me')) { T.start({ me: q.get('me'), room: q.get('room') || 'hand', ice: q.has('stun') ? undefined : [] }); T.voice.setPeers((q.get('peers') || '').split(',').filter(Boolean)); }
+setInterval(async () => {
+  const v = T.voice; if (!v || document.hidden) return; const st = await v.stats(), bar = n => '#'.repeat(Math.round(n * 20)).padEnd(20, '.');
+  out.textContent = [`${loud ? '' : '(silent: add &loud to hear)  '}me ${v.me}   mic ${v.micState}   ${v.speaking ? 'SPEAKING' : '        '} ${bar(v.level)}   ${v.blocked ? 'BLOCKED: press Unlock sound' : 'playing'}   ${v.deaf ? 'deaf' : ''}  duck ${v.duck.toFixed(2)}`,
+    ...[...v.peers].map(([id, p]) => `${id.padEnd(6)} ${p.state.padEnd(10)} ${p.hasMic ? 'mic' : '   '} ${p.speaking ? 'SPEAKING' : '        '} ${bar(p.level)} ${p.muted ? 'muted' : ''}   ${st[id]?.text || ''}`),
+    `connections ${v.debug.pcs} (made ${v.debug.made})  offers ${v.debug.offers}  crossed ${v.debug.glare}  errors ${v.debug.errors} ${v.debug.last}`].join('\n');
+}, 500);
+</script>
+</body>
+</html>
