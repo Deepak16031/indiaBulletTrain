@@ -67,6 +67,16 @@ Then, with the world on screen: track kit, train, life, one after another. `?sho
 - The sky follows the clock in India (`ctx.skyLive`, `indiaHour()` in `src/core/world.js`) until somebody picks a time; the film sets its own light and gives it back. `?shot` always starts at 15.6.
 - Sound is on by default. Browsers allow it only after the first tap, click or key; turning it off is remembered on that device.
 
+## Things that are the same for everybody
+
+Nothing here needs a server: every device works it out from the clock.
+
+- **Today's train** (`src/core/timetable.js`): one simulated train, a pure function of the time in India. Leaves Mumbai at 12 and 6, Sabarmati at 3 and 9, morning and evening. `train.join()` puts the train of the page on it, `train.leave()` takes it off; driving or stopping also leaves. Link: `#today`.
+- **Countdown** (`src/ui/today.js`): to the target date, with every statement about it and its source. It is a target, and the page says so. When a new date is announced, change it there. Link: `#first`.
+- **Daily puzzle** (`src/ui/puzzle.js`): five spots that follow from the date. Puzzle 1 is 24 December 2026. Changing `spots()`, the list of places or the line changes the spots of the day for people who load the new version. Guesses stay on the device. Link: `#puzzle`.
+- **Stream picture** (`src/ui/live.js`, `?live`): no controls, cameras that change by themselves. It loads itself afresh in the pause between two trips. See `LIVESTREAM.md`.
+- **Film clips** (`tools/clip.mjs`): draws clips for social media frame by frame, so they are smooth on any computer. They always say "3D model".
+
 ## Cab and ride cameras
 
 - `director.VIEWS`: chase, cab, window, nose, track, drone. `src/world/cockpit_cams.js` has the last three. Every view also works as a link (`#cab`, `#drone`).
