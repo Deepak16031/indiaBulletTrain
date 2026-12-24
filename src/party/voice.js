@@ -4,6 +4,7 @@
 //   const voice = makeVoice({
 //     me,                    my id (string)
 //     send(to, data),        hand a JSON blob to the server for peer `to`; may be lossy, slow, duplicated or reordered
+//     relayOnly,             true: talk through relays only, so that the others never see this device's address (public coaches)
 //     iceServers,            default: two public STUN servers. Without TURN some pairs on mobile data will never connect (see setIceServers)
 //     onChange(),            something the interface shows has changed: a peer's state/speaking/muted/hasMic, micState, speaking, blocked, skipped.
 //                            Coalesced to one call per turn. Levels do NOT fire it: read .level when you draw
@@ -153,6 +154,7 @@ export function makeVoice(o = {}) {
   const links = new Map(), peers = new Map(), prefs = new Map(), early = new Map(), pool = [], barred = new Set(), subs = [];
   const dbg = { pcs: 0, made: 0, els: 0, offers: 0, glare: 0, errors: 0, last: '' };
   const own = { speaking: false, level: 0 }, ownGate = {}, ownStat = { at: 0, busy: false, e: 0, d: 0 };
+  const config = () => ({ iceServers: ice, bundlePolicy: 'max-bundle', iceTransportPolicy: o.relayOnly ? 'relay' : 'all' });
   let ice = o.iceServers || STUN, closed = false, timer = 0, lastTick = 0, dirty = false;
   let deaf = false, blocked = false, canVolume = true, host = null, duck = 0, skipped = [];
   let micState = 'off', want = false, track = null, held = false, asking = null, regainAt = 0, regainN = 0, devAt = 0, micN = 0;
@@ -219,7 +221,7 @@ export function makeVoice(o = {}) {
   function drop(L) { if (L.rsid) post(L, { bye: 1 }); shut(L); release(L); links.delete(L.id); peers.delete(L.id); changed(); }
   function open(L) {
     shut(L);
-    let pc; try { pc = new RTCPeerConnection({ iceServers: ice, bundlePolicy: 'max-bundle' }); } catch (e) { note('new connection', e); return fail(L); }
+    let pc; try { pc = new RTCPeerConnection(config()); } catch (e) { note('new connection', e); return fail(L); }
     dbg.pcs++; dbg.made++; L.pc = pc; L.iceTries = 0; L.micN = 0; L.due = now() + CONNECT; set(L, 'connecting');
     pc.onnegotiationneeded = () => offer(L, pc);
     pc.onicecandidate = e => { const c = e.candidate; if (!c || !c.candidate || L.pc !== pc) return;
@@ -486,7 +488,7 @@ export function makeVoice(o = {}) {
     },
     setIceServers: guard(list => {
       ice = list || STUN;
-      for (const L of links.values()) { if (L.pc) try { L.pc.setConfiguration({ iceServers: ice, bundlePolicy: 'max-bundle' }); } catch (e) { note('ice servers', e); } else { L.hold = 0; L.helloAt = 0; L.gap = HELLO; } }
+      for (const L of links.values()) { if (L.pc) try { L.pc.setConfiguration(config()); } catch (e) { note('ice servers', e); } else { L.hold = 0; L.helloAt = 0; L.gap = HELLO; } }
     }),
     retry: guard(() => { for (const L of links.values()) if (!L.pc) { L.hold = 0; L.helloAt = 0; L.gap = HELLO; } else if (L.pub.state !== 'connected') health(L, L.pc); replay(); pace(); }),
     close() {
