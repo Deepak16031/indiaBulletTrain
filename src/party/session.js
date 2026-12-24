@@ -65,7 +65,7 @@ export function makeSession({ table, api = API, wsBase } = {}) {
   let pinged = 0; function clock(serverNow, rtt) { if (st.mode !== 'coach' || !(serverNow > 0)) return; if (rtt <= best + .05) { best = Math.min(best, rtt); S.skew = serverNow + rtt / 2 - nowLocal(); } }
   function hear(m) { if (!m || typeof m.t !== 'string') return; take(m); emit(m.t, m); emit('*', m); if (m.t !== 'pong' && m.t !== 'rtc') emit('change'); }
   // ---- a shared coach
-  const wsUrl = (dep, room) => `${wsBase || location.origin.replace(/^http/, 'ws')}${api}/coach/${dep}/${room}`;
+  const wsUrl = (dep, room) => `${/^http/.test(api) ? api.replace(/^http/, 'ws') : (wsBase || location.origin.replace(/^http/, 'ws')) + api}/coach/${dep}/${room}`;
   async function getJSON(path, ms = 6000) { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); try { const r = await fetch(api + path, { signal: c.signal, cache: 'no-store' }); if (!r.ok) return { error: r.status }; return await r.json(); } catch { return { error: 'net' }; } finally { clearTimeout(t); } }
   async function connect(first) {
     const me = gen, w = want; if (!w) return;
@@ -73,8 +73,8 @@ export function makeSession({ table, api = API, wsBase } = {}) {
     if (w.kind === 'pub' && (first || w.reseat)) { const s = await getJSON(`/seat?train=${w.dep}`); if (me !== gen) return; if (s.error === 410 || s.error === 425) { w.dep = tripOf(); w.reseat = true; return retry(); } if (s.error || s.full || !s.coach) return toSolo(s.full ? 'full' : 'unreachable'); w.room = s.coach; w.reseat = false; }
     let sock; try { sock = new WebSocket(wsUrl(w.dep, w.room)); } catch { return retry(); }
     ws = sock; let open = false;
-    sock.onopen = () => { if (ws !== sock) return; open = true; sock.send(JSON.stringify({ t: 'hello', key: rider.key, name: w.name, v: w.engineV })); pinged = nowLocal(); sock.send('{"t":"ping"}'); clearInterval(ka); ka = setInterval(() => { if (sock.readyState === 1) { if (sock.kaSent && nowLocal() - sock.kaSent > 70) return sock.close(); /* nothing came back twice: dead */ sock.kaSent ||= nowLocal(); sock.send(KA); } }, 27000); };
-    sock.onmessage = e => { if (ws !== sock || typeof e.data !== 'string') return; sock.kaSent = 0; if (e.data === KA) return; let m; try { m = JSON.parse(e.data); } catch { return; } if (m.t === 'welcome') tries = 0; hear(m); };
+    sock.onopen = () => { if (ws !== sock) return; open = true; sock.send(JSON.stringify({ t: 'hello', key: rider.key, name: w.name, v: w.engineV })); clearInterval(ka); ka = setInterval(() => { if (sock.readyState === 1) { if (sock.kaSent && nowLocal() - sock.kaSent > 70) return sock.close(); /* nothing came back twice: dead */ sock.kaSent ||= nowLocal(); sock.send(KA); } }, 27000); };
+    sock.onmessage = e => { if (ws !== sock || typeof e.data !== 'string') return; sock.kaSent = 0; if (e.data === KA) return; let m; try { m = JSON.parse(e.data); } catch { return; } if (m.t === 'welcome') { tries = 0; pinged = nowLocal(); sock.send('{"t":"ping"}'); /* only once seated: before that the room has nobody to answer */ } hear(m); };
     sock.onclose = e => { if (ws !== sock) return; ws = null; clearInterval(ka); const c = e.code;
       if (!want) return; if (c === 4001) { want = null; return status('moved'); } if (c === 4002) { want = null; return status('version'); } if (c === 4005) return toSolo('off'); if (c === 4009) return toSolo('busy');
       if (c === 4003) { if (w.kind === 'pub' && (w.fulls = (w.fulls || 0) + 1) < 4) { w.reseat = true; return retry(0); } return toSolo('full'); }

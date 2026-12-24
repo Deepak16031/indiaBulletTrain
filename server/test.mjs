@@ -207,7 +207,7 @@ async function restart(S) {
     const b2 = await join(S, T.coach('c1'), kb), a2 = await join(S, T.coach('c1'), ka), d1 = await T.debug(S, 'c1'); a2.send({ t: 'say', line: 'back' }); const s = await b2.next('said'); await a2.close(); await b2.close();
     note(`abort answered ${r.status}; the sockets closed with ${JSON.stringify(codes)}; object born ${d0.born} → ${d1.born}; state from "${d1.from}"; revision before ${d0.rev}, kept ${d0.coldRev}`);
     return Array.isArray(codes) && d1.born !== d0.born && d0.coldRev === d0.rev && a2.welcome.you.seat === 1 && b2.welcome.you.seat === 2 && s.seat === 1 && d1.count.humans === 2 || { codes, d0, d1, a: a2.welcome.you, b: b2.welcome.you }; });
-  const U = train(600); // the default: a write at most every 25 s
+  const U = train(600); // the default: a write at most every SAVE s
   await check('what a restart can lose: only what happened since the last write (here: that the second rider had joined, who joins again as new), never the coach', async () => {
     const ka = key(), kb = key(), a = await join(S, T2coach(U, 'c1'), ka); a.send({ t: 'pace', every: 900 }); const b = await join(S, T2coach(U, 'c1'), kb); await a.next('join'); const d0 = await U.debug(S, 'c1');
     await get(S, `/api/coach/${U.dep}/c1?abort&${U.q}`).catch(() => 0); await Promise.race([Promise.all([a.closed, b.closed]), sleep(5000)]);

@@ -6,10 +6,11 @@ import { makeSession } from './session.js';
 import { makeTalk } from './talk.js';
 import { makeParty } from './party.js';
 import { makeCalls } from './calls.js';
+import { showCode } from './id.js';
 import { NAMES } from '../ui/names.js';
 let one = null;
 export const hue = seat => (seat * 47 + 200) % 360;
-export function openParty(ctx, api, opts = {}) { if (!one) one = build(ctx, api, opts); one.then(p => p.open(opts.code)); return one; }
+export function openParty(ctx, api, opts = {}) { if (!one) one = build(ctx, api, opts); const p = one; return p.then(q => { q.open(opts.code); return q; }, e => { if (one === p) one = null; throw e; }); }
 async function build(ctx, api, { table }) {
   const D = ctx.director, ui = document.getElementById('ui'), session = makeSession({ table }), st = session.state;
   const talk = makeTalk({ session, onDuck: k => api.duck?.(k) });
@@ -20,15 +21,22 @@ async function build(ctx, api, { table }) {
   const stage = { setPeople(list) { people = list; coach?.setPeople(list); }, speak(s, level) { coach?.speak(s, level); }, tag(s, out) { if (coach && D.mode === 'window') return coach.tag(s, out); out.visible = false; return out; }, act(kind, s) { coach?.act(kind, s); } };
   // ---- what the interface may ask of the site
   async function ride() { if (!ctx.train) await ctx.need?.('train'); const T = ctx.train; if (T && !T.live) T.join(); return T; }
+  // how many people are on this train now, for the boarding card: asked once a minute at most while the card is open, nothing is sent
+  let crowd = null, crowdAt = 0;
+  async function count() { if (Date.now() - crowdAt < 60000) return; crowdAt = Date.now(); try { const r = await fetch('/api/trains', { cache: 'no-store' }); if (!r.ok) return; const j = await r.json(), now = Date.now() / 1000, t = j.trains?.find(q => q.open && now < q.arr); crowd = t ? t.aboard : null; } catch { crowd = null; } }
+  const address = to => { try { history.replaceState(null, '', to ? `#${to}` : location.pathname + location.search); } catch { } };
   const host = {
+    aboard: () => crowd,
     async view(v) { want = v; const T = await ride(); if (!T || !seat) return; if (v === 'cab') return api.mode('cab'); if (v === 'outside') return api.mode('chase'); loadCoach(); coach?.view(v, seat); api.mode('window'); },
     toast: t => api.toast?.(t), sound: k => api.sound?.(k), souvenir: () => api.souvenir(), narrow: () => innerWidth < 760,
     async share(o) { try { if (navigator.share) { await navigator.share(o); return 'shared'; } } catch (e) { if (e?.name === 'AbortError') return 'no'; } try { await navigator.clipboard.writeText(o.url || o.text); api.toast?.('Link copied'); return 'copied'; } catch { return 'no'; } },
     train() { const T = ctx.train, n = T?.next?.(); return { kmh: T ? Math.round(T.v * 3.6) : 0, next: n ? { id: n.id, name: NAMES[n.id]?.en || n.id, eta: T.live ? T.eta : null, d: n.d } : null, dwell: T?.dwell || 0 }; },
   };
   const calls = makeCalls({ session, host, stage }), party = makeParty({ session, host, stage, talk, mount: ui, calls });
+  party.on?.('open', () => { if (!seat) count(); });
+  party.on?.('close', () => { if (!seat && location.hash.startsWith('#party')) address(''); });
   // ---- boarding and leaving
-  function board() { const y = st.you; if (!y || seat === y.seat) return; seat = y.seat; ui.classList.add('partying'); api.partying?.(true); ride().then(() => { if (!seat) return; loadCoach(); coach?.enter(seat); host.view(y.role === 'driver' ? 'cab' : inside(want) ? want : 'seat'); }); }
+  function board() { const y = st.you; if (!y || seat === y.seat) return; seat = y.seat; ui.classList.add('partying'); api.partying?.(true); address(st.kind === 'pvt' && st.code ? `party=${showCode(st.code)}` : 'party'); /* a reload comes back to the same party */ ride().then(() => { if (!seat) return; loadCoach(); coach?.enter(seat); host.view(y.role === 'driver' ? 'cab' : inside(want) ? want : 'seat'); }); }
   function alight() { if (!seat) return; seat = 0; people = []; ctx.skew = 0; coach?.leave(); ui.classList.remove('partying'); api.partying?.(false); }
   session.on('change', () => {
     if (st.mode === 'coach') ctx.skew = session.skew;

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Call cards, on the bench</title><link rel="icon" href="data:,">
+<link rel="stylesheet" href="../src/ui/ui.css">
+<!-- The call cards (src/party/calls.js) without the train. The bodies are copied from real engine output (tools/engine-play.mjs --json).
+  ?kind=brake&ttl=12   fire one kind on loading: card vigil brake depart hornreq ticket person react pour treat announce flag rail
+                       (brake: ttl = seconds until the ring meets the mark)      &v=…  a variant: card id, fault id, station, item …
+  ?hold=1              calls are not answered by the fake server: use the result buttons       &lag=80  its delay in ms
+  ?role=driver         the rider's role (the pad stays)      ?bare=1  no bench controls      ?dock=0  no stand-in for the shell's dock
+  ?real=1&role=tt      a real solo session with the real engine; a hand goes up for the role
+  window.LAB: fire(kind, over) result(id, over) sent[] real session calls -->
+<style>
+ html{background:#05080d} body{background:#173247}
+ #bench{position:absolute;left:0;right:0;top:0;padding:8px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:auto}
+ #ui #bench button{min-height:32px;padding:2px 10px 0;border-radius:6px;background:#0b1d2a;font-size:13px}
+ #say{position:absolute;left:10px;right:10px;top:150px;font-size:13px;color:#94a5b0;white-space:pre-wrap;max-height:120px;overflow:hidden}
+ #foot{position:absolute;left:0;right:0;bottom:0}
+ #dock{height:60px;margin-top:8px;background:var(--sea);display:flex;align-items:center;justify-content:center;color:var(--ink3);font-size:13px}
+</style></head>
+<body><div id="ui" class="ready"><div id="bench"></div><p id="say"></p><div id="foot"><div id="dock">the shell's dock</div></div></div>
+<script type="module">
+import { makeCalls } from '../src/party/calls.js';
+import { scheduleOf } from '../src/party/engine.js';
+import { approachLines, TICKETS, DRIVER } from '../src/party/content.js';
+const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id), sounds = [], acts = [];
+const host = { sound: k => sounds.push(k), view() { }, toast() { } }, stage = { act: (k, seat) => acts.push([k, seat]) };
+
+// ---- a session that only pretends
+function fakeSession() {
+  const L = new Map(), t0 = Date.now() / 1000, D = 86400, day = Math.floor((t0 + 19800) / D) * D - 19800, dep = day + 18 * 3600, tr = scheduleOf(dep), at = tr.stops[6].arr + 200; // the 6 pm, 200 s after the stop at Surat
+  const skew = at - t0, st = { status: 'aboard', mode: 'solo', dep, dir: tr.dir, arr: tr.arr, calls: new Map(), log: [], orders: [], menu: null,
+    you: { seat: 2, name: { title: 'samosa-officer', tag: 'BEL' }, wallet: 50, role: Q.get('role') || null, queue: null, offer: null, ticket: null, stamps: [], tasted: [], lock: {} },
+    seats: [{ seat: 1, name: { title: 'window-champion', tag: 'ASH' }, role: 'tt' }, { seat: 2, name: { title: 'samosa-officer', tag: 'BEL' } }, { seat: 4, name: { title: 'chai-inspector', tag: 'DEV' } }, { seat: 5, sim: true, bot: 'snorer' }],
+    roles: null, phase: { p: 'running', i: 7, last: 'surat', next: 'bharuch', brake: tr.stops[7].brake, arr: tr.stops[7].arr } };
+  const S = { state: st, now: () => Date.now() / 1000 + skew, on(t, f) { (L.get(t) || L.set(t, new Set()).get(t)).add(f); return () => L.get(t).delete(f); }, sent: [], reply: null, down: false,
+    send(ev) { if (S.down) return false; S.sent.push({ ...ev, at: S.now() }); if (ev.t === 'answer') S.reply?.(ev); return true; },
+    hear(m) { if (m.t === 'call') st.calls.set(m.id, m); if (m.t === 'result' && m.call) st.calls.delete(m.call); if (m.t === 'ticket') st.you.ticket = m.tk ? m : null; if (m.t === 'wallet') st.you.wallet = m.v; for (const k of [m.t, '*', 'change']) for (const f of [...(L.get(k) || [])]) f(m); } };
+  return S;
+}
+function fakeLab(S) {
+  let n = 100; const st = S.state, dep = st.dep, open = new Map();
+  const tk = (o = {}) => ({ kind: 'ticket', from: 'bkc', to: 'vadodara', train: dep, seat: 44, cls: 'seat', ...o });
+  const FAULTY = { passed: [tk({ to: 'boisar' }), { station: 'boisar' }], 'wrong-way': [tk({ from: 'surat', to: 'thane' }), { station: 'thane' }], 'other-train': [tk({ train: dep - 21600 }), { time: dep - 21600 }], yesterday: [tk({ train: dep - 86400 }), {}], tomorrow: [tk({ train: dep + 86400 }), {}], 'no-train': [tk({ train: dep - 5400 }), { time: dep - 5400 }], seat: [tk({ seat: 63 }), { n: 63 }], berth: [tk({ cls: 'berth', seat: 12 }), {}], 'not-yet': [tk({ from: 'ahmedabad', to: 'sabarmati' }), { station: 'ahmedabad' }], same: [tk({ from: 'vadodara' }), { station: 'vadodara' }], 'off-line': [tk({ to: 'Nashik' }), {}], platform: [tk({ kind: 'platform' }), {}], souvenir: [tk({ kind: 'souvenir' }), {}] };
+  const v = (o, d) => o.v ?? d;
+  const BODY = {
+    card: o => ({ kind: 'card', ttl: 4, card: v(o, 'a-caution'), v: { station: 'surat', bridge: 'Daman Ganga' } }), vigil: () => ({ kind: 'vigil', ttl: 4 }),
+    brake: o => ({ kind: 'brake', ttl: (o.ttl ?? 12) + 2.5, station: v(o, 'surat'), target: S.now() + (o.ttl ?? 12) }), depart: o => ({ kind: 'depart', ttl: 3, station: v(o, 'ahmedabad') }), hornreq: () => ({ kind: 'hornreq', ttl: 6, seat: 4 }),
+    ticket: o => ({ kind: 'ticket', ttl: 8, tk: FAULTY[o.v]?.[0] || tk() , f: FAULTY[o.v] ? o.v : null, fv: FAULTY[o.v]?.[1] || {} }), person: o => ({ kind: 'ticket', ttl: 8, seat: 4, name: { title: 'chai-inspector', tag: 'DEV' }, react: v(o, 'pockets') }),
+    react: o => ({ kind: 'react', ttl: 8, reactions: ['calm', 'pockets', 'asleep'], tt: o.sim ? null : 1 }),
+    pour: o => ({ kind: 'pour', ttl: 20, order: 25, item: v(o, 'cutting-chai'), n: 1, seat: o.seat ?? 5, c: .78, hw: .05, sim: true, line: o.line ?? 'order-6' }), treat: o => ({ kind: 'pour', ttl: 20, order: 26, item: v(o, 'cutting-chai'), n: 6, seat: 4, c: .84, hw: .05 }),
+    announce: o => ({ kind: 'announce', ttl: 10, station: v(o, 'surat'), lines: approachLines(v(o, 'surat')).map(x => x.id) }), flag: o => ({ kind: 'flag', ttl: 5, station: v(o, 'thane') }),
+  };
+  function fire(kind, o = {}) {
+    if (kind === 'rail') return ['cutting-chai', 'samosa', 'umbadiyu', 'tomato-soup'].map((item, i) => fire('pour', { v: item, seat: i + 3, line: `order-${i + 5}`, ttl: 14 + i * 2 }));
+    if (kind === 'react' && !st.you.ticket) deal(o.fault === undefined ? 'yesterday' : o.fault);
+    const { f, fv, ...b } = BODY[kind](o); if (o.ttl && kind !== 'brake') b.ttl = +o.ttl;
+    const m = { t: 'call', id: ++n, at: S.now(), ...b }; open.set(m.id, { m, f, fv }); S.hear(m);
+    setTimeout(() => { if (st.calls.has(m.id) && !hold) result(m.id, { missed: true }); }, m.ttl * 1000 + lag); return m.id;
+  }
+  function deal(f) { const [t, val] = FAULTY[f] || [tk({ seat: 16 }), {}]; S.hear({ t: 'ticket', n: 1, no: 'T100037', ok: !f, fault: f || null, tk: t, v: val }); }
+  const L = (src, id) => ({ src, id });
+  // Every shape of result the engine has, worked out by its own rules
+  function result(id, o = {}) {
+    const e = open.get(id); if (!e) return; const { m, f, fv } = e, base = { t: 'result', call: id }, pick = o.pick, val = { seat: m.tk?.seat ?? 4, sim: !!m.tk, km0: 265, km1: 270, station: 'bharuch' }; let r;
+    if (o.void) r = { ...base, ok: false, pay: 0, line: L('LOG', 'withdrawn'), void: true };
+    else if (o.missed) r = { ...base, ok: m.kind === 'ticket' && !m.tk ? null : false, pay: 0, why: 'missed', line: /card|vigil|depart/.test(m.kind) ? L('DRIVER.fail', 'fail-2') : m.tk ? L('TICKETS.results.missed', 'missed-2') : null, ...(m.tk ? { fault: f, fv, v: val } : {}) };
+    else switch (m.kind) {
+      case 'card': { const ok = o.ok ?? pick === DRIVER.calls.find(c => c.id === m.card).answer; r = { ...base, ok, pay: ok ? 3 : 0, line: ok ? L('DRIVER.success', 'ok-1') : L('DRIVER.fail', 'fail-7') }; break; }
+      case 'vigil': case 'depart': r = { ...base, ok: true, pay: 3, line: L('DRIVER.success', 'ok-10') }; break;
+      case 'brake': { const x = Math.round(Math.min(9.9, Math.abs(o.ms ?? 200) * .004) * 10) / 10; r = { ...base, ok: true, pay: Math.max(0, 5 - Math.round(x)), line: null, m: x, sign: (o.ms ?? 200) < 0 ? -1 : 1 }; break; }
+      case 'hornreq': r = { ...base, ok: true, pay: 1, line: null }; break;
+      case 'ticket': if (!m.tk) { const bad = o.fault ?? 'yesterday'; r = pick === 'wave' && !o.truth ? { ...base, ok: null, pay: 0, line: null, why: 'later', until: S.now() + 2 } : { ...base, ok: pick === 'check', pay: pick === 'check' ? 3 : 0, line: pick === 'check' ? L('TICKETS.results.catch', 'catch-2') : L('TICKETS.results.bluff', 'bluff-2'), fault: bad, fv: {}, tk: FAULTY[bad][0], v: { ...val, name: m.name } }; }
+        else { const check = pick === 'check', ok = check === !!f; r = { ...base, ok, pay: check ? (f ? 3 : -2) : f ? 0 : 1, line: L('TICKETS.results.' + (check ? (f ? 'catch' : 'falseCatch') : f ? 'bluff' : 'wave'), check ? (f ? 'catch-3' : 'false-6') : f ? 'bluff-5' : 'wave-6'), fault: f, fv, v: val }; } break;
+      case 'pour': { const d = (pick ?? .78) - m.c, a = Math.abs(d), g = o.grade || (a <= m.hw ? 'perfect' : a > .25 ? 'off' : d < 0 ? 'short' : 'over'); r = { ...base, ok: g === 'perfect', pay: g === 'perfect' ? 2 : g === 'off' ? 0 : 1, line: L('PANTRY.pours.' + g, { perfect: 'perfect-2', short: 'low-4', over: 'over-1', off: 'off-2' }[g]), grade: g }; break; }
+      case 'react': r = { ...base, ok: true, pay: 0, line: null }; break; case 'announce': r = { ...base, ok: true, pay: 1, line: null }; break;
+      case 'flag': r = o.late ? { ...base, ok: false, pay: 0, line: null, why: 'late' } : { ...base, ok: true, pay: 2, line: null }; break;
+    }
+    S.hear(r); if (r.pay) S.hear({ t: 'wallet', v: st.you.wallet + r.pay, d: r.pay, why: 'call' });
+    if (o.late) S.hear({ t: 'fx', kind: 'flag', seat: 4 }); if (r.why !== 'later') open.delete(id); else if (!hold) setTimeout(() => result(id, { pick: 'wave', truth: true }), 2500);
+    return r;
+  }
+  const outcome = how => { S.hear({ t: 'result', ticket: 1, how, pay: { caught: -5, sorry: 3, bluff: 4, waved: 0 }[how] }); const p = { caught: ['catch', 'catch-1'], sorry: ['falseCatch', 'false-1'], bluff: ['bluff', 'bluff-1'] }[how]; if (p) S.hear({ t: 'log', at: S.now(), src: 'TICKETS.results.' + p[0], id: p[1], v: { seat: 2, name: st.you.name, km0: 212, km1: 224, station: 'bharuch' } }); };
+  const hold = Q.get('hold') === '1', lag = +(Q.get('lag') ?? 60);
+  S.reply = ev => { if (!hold) setTimeout(() => result(ev.call, { pick: ev.pick, ms: ev.ms }), lag); };
+  const role = r => { st.you.role = r; S.hear({ t: 'shift', role: r, ev: r ? 'up' : 'over' }); };
+  const B = $('bench'), btn = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; B.append(b); };
+  if (!Q.get('bare')) { for (const k of [...Object.keys(BODY), 'rail']) btn(k, () => fire(k, k === 'ticket' ? { v: [null, ...TICKETS.faults.map(f => f.id)][Math.floor(Math.random() * 14)] } : {})); btn('ten at once', () => { for (let i = 0; i < 10; i++) setTimeout(fire, i * 90, ['flag', 'announce', 'pour', 'ticket', 'react'][i % 5]); }); btn('driver on/off', () => role(st.you.role ? null : 'driver')); for (const w of ['caught', 'sorry', 'bluff', 'waved']) btn(w, () => { if (!st.you.ticket) deal('yesterday'); outcome(w); }); for (const w of ['void', 'missed', 'late']) btn(w, () => { const id = [...st.calls.keys()][0]; if (id) result(id, { [w]: true }); }); btn('line down/up', () => { S.down = !S.down; }); }
+  return { fire, result, deal, outcome, role, FAULTS: Object.keys(FAULTY), sent: S.sent };
+}
+
+let S, lab = {}; const real = Q.get('real') === '1';
+if (real) {
+  const [{ makeSession }, { makeTimetable }, { ROUTE }] = await Promise.all([import('../src/party/session.js'), import('../src/core/timetable.js'), import('../src/party/route.js')]);
+  S = makeSession({ table: makeTimetable(ROUTE.stations) }); const send = S.send; lab.sent = []; S.send = ev => { lab.sent.push({ ...ev, at: S.now() }); return send(ev); };
+} else { S = fakeSession(); lab = fakeLab(S); }
+if (Q.get('dock') === '0') $('dock').hidden = true;
+const calls = makeCalls({ session: S, host, stage }); $('foot').prepend(calls.root);
+const cost = [], log = []; let last = performance.now(), measure = false;
+(function frame(t) { const a = performance.now(); calls.update((a - last) / 1000); last = a; if (measure) cost.push(performance.now() - a); requestAnimationFrame(frame); })();
+S.on('*', m => { log.push(m); if (!Q.get('bare')) $('say').textContent = `${S.state.you?.wallet} chillar, ${S.state.you?.role || 'no role'}\n` + log.slice(-4).map(m => JSON.stringify(m).slice(0, 110)).join('\n'); });
+window.LAB = Object.assign(lab, { S, calls, sounds, acts, log, real, cost: { start() { cost.length = 0; measure = true; }, stop() { measure = false; const a = [...cost].sort((x, y) => x - y); return { n: a.length, mean: a.reduce((x, y) => x + y, 0) / a.length, p95: a[Math.floor(a.length * .95)], max: a.at(-1) }; } } });
+if (real) { await S.join({ kind: 'solo', name: { title: 'chai-inspector', tag: 'LAB' } }); if (Q.get('role')) S.send({ t: 'hand', role: Q.get('role') }); }
+else if (Q.get('kind')) lab.fire(Q.get('kind'), { v: Q.get('v') ?? undefined, ttl: Q.get('ttl') ? +Q.get('ttl') : undefined });
+document.fonts.ready.then(() => { window.LAB.ready = true; });
+</script></body></html>

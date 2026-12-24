@@ -9,15 +9,17 @@ export const STATUS = ['planned', 'piers', 'viaduct', 'track', 'electrified'];
 export const COLORS = { planned: 0xff9d1c, piers: 0xffc14d, viaduct: 0xffffff, track: 0x3fe0c0, electrified: 0x3fe0c0 };
 
 // "Light" look: one glowing front surface (a depth-only twin is drawn first, so layers never pile up), rim, contour lines, a slow sweep.
+// From a seat inside the train the walls of a deck that is not built yet would hide the country: close to the eye they fade to a trace.
+const holoNear = { value: 1 };
 export function holoMaterial(color = 0xff9a1f, gain = 1) {
-  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthFunc: THREE.LessEqualDepth, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide, uniforms: { uTime: uniforms.uTime, uNight: uniforms.uNight, uSunDir: uniforms.uSunDir, uC: { value: new THREE.Color(color) }, uGain: { value: gain } },
-    vertexShader: HOLO_V, fragmentShader: `uniform float uTime, uNight, uGain; uniform vec3 uC, uSunDir; varying vec3 vN, vV, vP, vW; varying float vD;
+  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthFunc: THREE.LessEqualDepth, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide, uniforms: { uTime: uniforms.uTime, uNight: uniforms.uNight, uSunDir: uniforms.uSunDir, uC: { value: new THREE.Color(color) }, uGain: { value: gain }, uNear: holoNear },
+    vertexShader: HOLO_V, fragmentShader: `uniform float uTime, uNight, uGain, uNear; uniform vec3 uC, uSunDir; varying vec3 vN, vV, vP, vW; varying float vD;
 void main() { vec3 n = normalize( vN ); float f = 1.0 - abs( dot( n, normalize( vV ) ) ), rim = pow( f, 3.0 ), lam = 0.5 + 0.5 * abs( vW.y ) ;
  vec3 q = vP * vec3( 0.5, 1.0, 0.5 ), w = fwidth( q ); vec3 g = 1.0 - min( abs( fract( q - 0.5 ) - 0.5 ) / max( w, 1e-4 ), 1.0 ); vec3 aw = abs( vW ); float near = 1.0 - smoothstep( 80.0, 420.0, vD );
  float grid = max( g.y * ( 1.0 - aw.y ), max( g.x * ( 1.0 - aw.x ), g.z * ( 1.0 - aw.z ) ) * smoothstep( 0.5, 0.9, aw.y ) ) * near;
  float sweep = pow( 0.5 + 0.5 * sin( ( vP.x + vP.z ) * 0.010 - uTime * 1.3 ), 30.0 );
  float l = ( 0.20 * lam + rim * 0.9 + grid * 0.55 + sweep * 0.14 ) * uGain * mix( 1.6, 0.75, uNight ); float a = clamp( 0.34 + rim * 0.4 + grid * 0.3, 0.0, 0.85 ) * min( uGain, 1.0 );
- gl_FragColor = vec4( mix( uC, vec3( 1.0, 0.86, 0.6 ), clamp( rim * 0.6 + sweep * 0.25, 0.0, 0.8 ) ) * l, a * mix( 0.75, 0.5, uNight ) ); }` });
+ gl_FragColor = vec4( mix( uC, vec3( 1.0, 0.86, 0.6 ), clamp( rim * 0.6 + sweep * 0.25, 0.0, 0.8 ) ) * l, a * mix( 0.75, 0.5, uNight ) ) * mix( uNear, 1.0, smoothstep( 20.0, 160.0, vD ) ); }` });
 }
 const HOLO_V = `#include <common>
 varying vec3 vN, vV, vP, vW; varying float vD;
@@ -116,7 +118,7 @@ void main() { float e = abs( vE ), core = 1.0 - smoothstep( 0.26, 0.42, e ), glo
   const col = STATUS.map(k => new THREE.Color(COLORS[k])); let rDate = -1;
   function recolor(d) { rDate = d; for (let i = 0; i < NR; i++) { const st = statusAt(ctx.build.bayOf(i * RS * line.step), d), c = col[st]; for (const e of [0, 1]) rc.set([c.r, c.g, c.b, st > 0 ? 1 : .2], (i * 2 + e) * 4); } rg.attributes.aC.needsUpdate = true; }
   if (!ctx.staged) await models();
-  return { group, models, update() { { const e = ctx.env, g = Math.min(1, (1.6 + 1.2 * (e.night || 0)) / (e.exposure || 1.6)); holo.uniforms.uGain.value = g; holoT.uniforms.uGain.value = .42 * g; } // the light keeps its brightness on screen at any exposure
+  return { group, models, update() { { const e = ctx.env, g = Math.min(1, (1.6 + 1.2 * (e.night || 0)) / (e.exposure || 1.6)); holo.uniforms.uGain.value = g; holoT.uniforms.uGain.value = .42 * g; holo.uniforms.uNear.value = holoT.uniforms.uNear.value = ctx.director.mode === 'window' ? .1 : 1; } // the light keeps its brightness on screen at any exposure
    
     const D = ctx.director, d = ctx.clock.date, alt = D.alt; rib.position.set(-origin.x, 0, -origin.z); const op = clamp((Math.log(alt) - Math.log(900)) / (Math.log(5000) - Math.log(900)), 0, 1); rib.visible = op > 0; ribMat.uniforms.uOp.value = op; ribMat.uniforms.uW.value = alt > 1e5 ? 9 : 7; if (rib.visible && Math.abs(d - rDate) > .003) recolor(d);
     const show = alt < 14000; group.visible = show; if (!show) return; const c = ctx.camera, s = ctx.train && D.mode !== 'orbit' ? D.f?.s ?? ctx.train.s : D.s /* where the riding camera is, which is not always where the train is */, near = line.nearest(c.position.x + origin.x, c.position.z + origin.z).s, sc = D.mode === 'orbit' ? near : s, lk = line.kindAt(sc), un = D.mode !== 'orbit' && lk === 'tunnel'; ctx.under = un || !!D.under; if (!stocked) return;

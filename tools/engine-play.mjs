@@ -16,7 +16,7 @@
 // The cast (seat = the order they board):
 //   1  drives: raises a hand for the cab at once, knows most cards, brakes within a few tenths of a second
 //   2  rides, then examines: a passenger at first, raises a hand for TT twenty seconds after the departure, orders chai now and then
-//   3  pantry: pours carefully; steps out of the door for half a minute in the fifth minute (the role waits 10 s, then moves on)
+//   3  pantry: pours carefully; the connection drops for half a minute in the fifth minute (the role waits 10 s, then moves on)
 //   4  boards a minute late, wants to drive too (so the chart has a queue), asks for the horn, treats the bay once
 //   5, 6  passengers who talk, order and wave the green flag
 // Lines starting with `>` are what the watched seat itself does.
@@ -67,7 +67,7 @@ function doubtful(tk, phase) {
 // ---------------------------------------------------------------- telling it
 const clock = t => { const d = t - DEP, a = Math.abs(d), m = Math.floor(a / 60), s = a - m * 60; return `${d < 0 ? '-' : '+'}${String(m).padStart(2, '0')}:${s.toFixed(1).padStart(4, '0')}`; };
 const rel = t => t === null || t === undefined ? '?' : clock(t).replace(/\.\d$/, '');
-const station = id => E.textOf('LOG', 'arrived', { station: id }).replace(/^Arrived at (.*?)\. .*$/, '$1') || id;   // the name the engine's helper gives a station
+const station = id => C.stationName(id) || id;                      // a ticket may name a place that is no station of this line
 const person = (seat, name) => seat === 0 ? 'somebody down the coach' : seat === null || seat === undefined ? 'the computer' : name ? `seat ${seat} (${E.textOf('LOG', 'boarded', { name }).replace(/ boarded$/, '')})` : `seat ${seat}`;
 const item = id => { const x = [...C.MENU.staples, ...C.MENU.regional, ...C.MENU.specials].find(x => x.id === id); return x ? x.name : id; };
 const roleName = r => (C.ROLES.find(x => x.id === r) || { label: r }).label;
@@ -109,7 +109,7 @@ function sentence(m) {
     case 'stamp': return `STAMP  ${station(m.station)} (+${m.pay} for everybody aboard)`;
     case 'wallet': return `wallet ${m.v} (${m.d > 0 ? '+' : ''}${m.d}, ${WHY[m.why] || m.why})`;
     case 'offer': return m.ttl ? `OFFER  your turn as ${roleName(m.role)}: accept before ${rel(m.until)}` : `the offer of ${roleName(m.role)} is withdrawn`;
-    case 'shift': return `CHART  ${roleName(m.role)}: ` + ({ up: `you are up, till ${rel(m.ends)}`, renewed: `nobody waits, you carry on till ${rel(m.ends)}`, over: 'your shift is over', queued: 'your hand is up', passed: 'you missed your turn, back of the queue', lapsed: 'offer missed, your hand is lowered', relieved: `two calls missed: relieved, locked out till ${rel(m.until)}` }[m.ev] || m.ev);
+    case 'shift': return `CHART  ${roleName(m.role)}: ${E.textOf('WELCOME.shift', m.ev, { role: m.role }) || m.ev}${m.ends ? ` (till ${rel(m.ends)})` : ''}${m.until ? ` (locked out till ${rel(m.until)})` : ''}`;   // the words are content's
     case 'ticket': return m.tk ? `TICKET  yours, hidden from the others: ${ticketText(m.tk)}. ${m.fault ? E.textOf('TICKETS.faults.deal', m.fault, m.v) : C.TICKETS.valid.deal}` : 'your ticket is collected';
     case 'call': {
       const head = `CALL #${m.id} (${m.ttl} s)  `;
@@ -127,13 +127,13 @@ function sentence(m) {
     }
     case 'result': {
       if (m.order !== undefined) return `SERVED  ${item(m.item)}${m.n > 1 ? ' x' + m.n : ''}${m.treat ? ` (a treat from seat ${m.treat})` : ''} by ${m.by ? 'seat ' + m.by : 'the simulated pantry'}: ${m.grade}. "${m.line ? E.textOf(m.line.src, m.line.id, {}) : ''}"`;
-      if (m.ticket !== undefined) return 'YOUR TICKET  ' + ({ caught: `checked and caught: ${m.pay}`, sorry: `checked, and it was good: +${m.pay} with apologies`, waved: 'waved on (the truth comes out when the TT\'s shift ends)', bluff: `the shift is over and nobody caught you: +${m.pay}` }[m.how] || m.how);
+      if (m.ticket !== undefined) return 'YOUR TICKET  ' + ({ caught: `checked and caught: ${m.pay}`, sorry: `checked, and it was good: +${m.pay} with apologies`, waved: `waved on (the TT hears the truth at ${rel(m.until)})`, bluff: `the bluff held: +${m.pay}` }[m.how] || m.how);
       const k = open.get(m.call), what = k ? k.kind : 'call';
       const tail = (m.pay ? ` ${m.pay > 0 ? '+' : ''}${m.pay}.` : '') + (m.line ? ` "${E.textOf(m.line.src, m.line.id, m.v || {})}"` : '') + (m.fault ? ` [${E.textOf('TICKETS.faults.tell', m.fault, m.fv)}]` : '');
       if (m.void) return `call #${m.call} (${what}) is withdrawn`;
       if (m.why === 'missed') return `MISSED  #${m.call} (${what}).` + tail;
       if (m.why === 'late') return `#${m.call}: somebody else waved the flag first`;
-      if (m.why === 'later') return `#${m.call}: waved on. Whether that was right comes out at the end of the shift`;
+      if (m.why === 'later') return `#${m.call}: waved on. Whether that was right comes out at ${rel(m.until)}`;
       if (m.m !== undefined) return `STOP  ${m.m.toFixed(1)} m ${m.m < .5 ? 'on the mark' : m.sign < 0 ? 'short' : 'past'}.` + tail;
       if (m.grade) return `POURED  #${m.call}: ${m.grade}.` + tail;
       return `#${m.call} (${what}): ${m.ok ? 'right.' : 'wrong.'}` + tail;

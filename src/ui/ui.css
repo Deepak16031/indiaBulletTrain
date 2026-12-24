@@ -486,3 +486,6 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;background:#fff;borde
 #ui .door:focus-visible{outline-offset:-2px}
 @media (hover:hover){.door:hover img{transform:scale(1.06)}}
 .wide .rail{gap:10px}#ui.wide .door{flex:1 1 0;min-width:150px;max-width:214px;height:112px}
+
+/* aboard the party train: the party's own interface (src/party) takes the place of the site's controls */
+.partying :is(.tabs,.utils,.dock,.labels,.leave,.sheet,.datechip,.now){visibility:hidden!important;pointer-events:none!important}.partying .brand{visibility:hidden}

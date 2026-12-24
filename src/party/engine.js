@@ -51,7 +51,8 @@
 // ===================================================================================================== messages out
 // Lines of text never travel. A line is { src, id }: `src` is a path into content.js ('DRIVER.fail', 'TICKETS.results.catch',
 // 'LOG', 'BOTS', 'SAY', 'ANNOUNCE', 'PANTRY.pours.perfect' ...) and `id` the entry there; textOf(src, id, values) resolves it.
-// A person in `v` (values) is `seat` plus `name` ({ title, tag, text? }) or `bot` (content BOTS id); a station is its id.
+// A person in `v` (values) is `seat` plus `name` ({ title, tag, text? }) or `bot` (content BOTS id); a station is its id
+// (content STATION_NAMES has the name to show; textOf fills it in).
 //
 // ---- to one player
 //   welcome   the snapshot, = view(). Always the first thing a `join` is answered with (after `moved`); what the arrival
@@ -66,33 +67,42 @@
 //               orders: [{ id, seat, sim?, item, n, treat?, at }],                               open orders, oldest first. seat 0: somebody further down the coach
 //               log:    [{ at, src, id, v }],                                                    the last LOG_MAX lines
 //               phase:  see `phase` }
-//   call      { t, id, kind, at, ttl, ... }  answer before at + ttl with { t: 'answer', call: id, pick, ms }. One result follows. Kinds:
+//   call      { t, id, kind, at, ttl, ... }  answer before at + ttl with { t: 'answer', call: id, pick, ms }. One result follows (two for a human
+//             passenger the TT waves on: see `result`). Kinds:
 //               card      driver   { card, v: { station?, bridge? } }   content DRIVER.calls id. pick: a control id. ms: your reaction time (optional)
 //               vigil     driver   {}                                   pick: any control id
 //               brake     driver   { station, target }                  tap when the ring closes at `target` (epoch s). ms: signed error, minus = early
 //               depart    driver   { station }                          pick: anything, within ttl
 //               hornreq   driver   { seat }                             pick: 'horn' (or send { t: 'horn' })
 //               ticket    tt       { tk: <ticket fields> }  or  { seat, name, react }   pick: 'wave' | 'check'
-//               pour      pantry   { order, item, n, seat, sim?, c, hw }  pick: fill level 0..1, the band is c ± hw
+//               pour      pantry   { order, item, n, seat, sim?, c, hw }  pick: fill level 0..1, the band is c ± hw. Pay: the tip (TIP: 2 in the band,
+//                                  1 within BAND_NEAR, else 0) for a simulated order (sim); for a person's order half of what they paid, rounded up,
+//                                  plus the tip, and never more than they paid
 //               react     anybody  { reactions: [id], tt: seat | null }  pick: a content TICKETS.reactions id (default: the first)
 //               announce  anybody  { station, lines: [ANNOUNCE id] }     pick: one of the lines
 //               flag      many     { station }                           pick: anything. The first answer in the coach wins
-//   result    { t, call, ok, pay, line, v?, why?, void?, fault?, fv?, tk?, m?, sign?, grade? }   the end of a call you were sent.
+//   result    { t, call, ok, pay, line, v?, why?, until?, void?, fault?, fv?, tk?, m?, sign?, grade? }   the end of a call you were sent.
 //               line: { src, id } or null, with v = its values. why: 'missed' (time ran out) | 'late' (flag: somebody was faster) | 'later'.
-//               void: the call was withdrawn (the shift ended, the train arrived), nothing counted.
+//               void: the call was withdrawn (the shift ended, the train arrived), nothing counted; line is then content LOG.withdrawn.
 //               brake: m = metres from the mark, sign -1 short / +1 past. pour: grade 'perfect' | 'short' | 'over' | 'off'.
 //               ticket: fault = content TICKETS.faults id or null (the truth), fv = the values of the fault's `tell` text,
-//               tk = the ticket fields of a human passenger who was checked.
-//               ok null + why 'later': a human passenger was waved on, the truth comes at the end of the TT's shift
+//               tk = the ticket fields of a human passenger, once the truth is out.
+//               ok null + why 'later' + until: a human passenger was waved on. Nothing moves and nobody is told anything yet. The truth
+//               comes REVEAL s later (at `until`), or sooner if the TT's round ends first, as a SECOND result with the same `call`:
+//               ok true (the ticket was good: pay PAY_WAVE) or false (a bluff: pay 0), with line, v, fault, fv and tk. It is also logged.
 //             { t, order, item, n, by: seat | null, grade, line, treat?: seat }   your order (or somebody's treat) was served: add item to the thali
-//             { t, ticket: n, how: 'caught' | 'sorry' | 'waved' | 'bluff', pay }  what happened to your hidden ticket
+//             { t, ticket: n, how: 'caught' | 'sorry' | 'waved' | 'bluff', pay, until? }  what happened to your hidden ticket. 'waved' carries
+//               `until`, the moment the TT is told; a faulty ticket that was waved on earns 'bluff' (+PAY_BLUFF) at that moment
 //   wallet    { t, v, d, why }             your wallet is now v (changed by d). why: 'stamp' 'stop' 'call' 'fine' 'sorry' 'bluff' 'wave' 'order' 'horn' 'flag' 'announce' 'pour'
-//   offer     { t, role, ttl, until }      your turn: { t: 'accept' } before `until`
+//   offer     { t, role, ttl, until }      your turn: { t: 'accept' } before `until` (OFFER_TTL s). ttl 0: the offer is withdrawn
 //   shift     { t, role, ev, ends?, until? }  news about YOUR place on the chart. ev (the keys of content WELCOME.shift where one exists):
 //               'up' you hold the role now · 'renewed' nobody waited · 'over' the shift ended or you dropped it · 'queued' your hand is up
 //               'passed' offer missed, back of the queue · 'lapsed' hand lowered: the second offer missed in a row, or one missed while
 //               the role stood empty (simulated staff carry on; raise the hand again and the role is yours at once)
-//               'relieved' MISSES calls missed in a row, locked out of that role until `until`
+//               'relieved' MISSES calls missed in a row, locked out of that role until `until` (LOCKOUT s)
+//             The cab does not change hands between the approach mark and the next departure: a driver's shift that would end in that
+//             time (or less than OFFER_TTL s before it) is stretched to the departure, and the offer goes out then. There is no `shift`
+//             message for it: `roles.driver.ends` carries the new end. Dropping the role, leaving or missing calls still ends it at once.
 //   ticket    { t, n, no, ok, fault, tk, v }   your hidden ticket for TT shift n. fault: content TICKETS.faults id or null. { t, tk: null }: no ticket now
 //             tk (ticket fields): { kind: 'ticket' | 'platform' | 'souvenir', from, to, train: epoch s of the departure printed on it, seat, cls: 'seat' | 'berth' }
 //   rtc       { t, from: seat, data }
@@ -121,7 +131,9 @@
 //   said      { t, seat, line, src, sim?, bot?, pa? }   a canned line. pa: over the speakers (the announcer). sim + bot: a simulated passenger
 //   voice     { t, seat, on }
 //   muted     { t, seat }                  the coach muted this seat's voice for the trip
-//   log       { t, at, src, id, v }        one line for the coach log: textOf(src, id, v). v by line: { seat, name } the person it is about
+//   log       { t, at, src, id, v }        one line for the coach log: textOf(src, id, v). Besides the pools, content LOG: roleTaken, roleSim,
+//                                          relieved (holder lost the job), guard / guardSim (the flag), stopBonus ({ station, n }), stationPay,
+//                                          treat, announcer, horn, arrived. v by line: { seat, name } the person it is about
 //                                          (sim: true and no name: a simulated passenger, seat = the seat printed on the ticket; no seat: the
 //                                          computer) · station · role · item, n · m (metres, one decimal, text), time (epoch s), bonus ·
 //                                          km0, km1 (where the ticket was dealt, where we are now), fault

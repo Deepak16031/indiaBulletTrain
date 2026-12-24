@@ -6,8 +6,9 @@ export function makeCards(ctx, api, now, puzzle) {
   const card = (id, title, sub, go, live) => { const t = h('b', { text: title }), s = h('span', { text: sub }), el = h('button', { type: 'button', class: `door c-${id}`, onclick: go },
     !ctx.query.has('live') && h('img', { src: `public/home/${id}.webp`, alt: '', width: 432, height: 288, decoding: 'async', draggable: 'false', onerror: e => e.currentTarget.remove() /* the words stand on the dark card */ }), live && h('i', { class: 'pulse', 'aria-hidden': true }), h('span', { class: 'door-t' }, t, s)); return { el, t, s }; };
   const film = card('film', 'The film', '508 km in 90 seconds', () => api.film()), train = card('today', 'Today’s train', 'Simulated', () => api.join(), true), cab = card('cab', 'Driver’s seat', 'Find the surprises', () => api.mode('cab')),
+    party = card('party', 'Ride together', 'Friends, voice, chai', () => api.party(), true),
     first = card('first', '', 'to first trains (target)', e => api.panel('first', e.currentTarget)), quiz = card('puzzle', 'Daily puzzle', 'Where on the line is this?', () => puzzle.start());
-  const place = (id, title, sub) => card(id, title, sub, () => api.place(id)), list = [film, train, cab, first, quiz, place('gantry', 'The gantry', '970 tonnes at a time'), place('surat', 'Surat station', 'Fly around it'), place('thane-creek', 'Under the creek', 'The tunnel, cut open')];
+  const place = (id, title, sub) => card(id, title, sub, () => api.place(id)), list = [party, film, train, cab, first, quiz, place('gantry', 'The gantry', '970 tonnes at a time'), place('surat', 'Surat station', 'Fly around it'), place('thane-creek', 'Under the creek', 'The tunnel, cut open')];
   const root = h('div', { class: 'rail', role: 'group', 'aria-label': 'Things to see and do' }, list.map(c => c.el));
   // a mouse wheel moves the row sideways; a trackpad already does
   root.addEventListener('wheel', e => { if (root.scrollWidth <= root.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return; const was = root.scrollLeft; root.scrollLeft += e.deltaY; if (root.scrollLeft !== was) e.preventDefault(); }, { passive: false });

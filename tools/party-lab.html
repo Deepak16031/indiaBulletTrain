@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>party lab</title><link rel="icon" href="data:,">
+<link rel="stylesheet" href="../src/ui/ui.css">
+<style>body{background:#2a4150}</style>
+</head>
+<body>
+<!-- The party shell on a plain background, with a real session in solo mode and everything else faked. Driven by tools/party-check.mjs, usable by hand.
+     ?screen=boarding|notice|rules|titles|start|link|code|aboard|chart|menu|say|log|you|person|sim|voice|duty-driver|duty-tt|duty-pantry|offer|stamp|summary|trouble   (trouble: &why=moved|version|off|reconnecting|unreachable|full|connecting)
+     ?at=boarding|chart|running|approach|station|end   a moment of the trip     ?time=<seconds>   shift the clock by hand
+     ?kind=pvt   ?fake=6   ?talk=1 (&mic=off|asking|on|held|denied|none|error  &hear=blocked  &failed=2  &listening=0)   ?tags=1 name tags over heads
+     The page keeps what it made in window.lab. -->
+<div id="ui" class="ready"></div>
+<script type="module">
+const q = new URLSearchParams(location.search), g = (k, d) => q.get(k) ?? d, realNow = Date.now.bind(Date); let shift = +g('time', 0);
+Date.now = () => realNow() + shift * 1000;
+const [{ makeSession }, { makeTimetable }, { ROUTE }, E, { TITLES }, { makeParty }, ids] = await Promise.all([import('../src/party/session.js'), import('../src/core/timetable.js'), import('../src/party/route.js'), import('../src/party/engine.js'), import('../src/party/content.js'), import('../src/party/party.js'), import('../src/party/id.js')]);
+const table = makeTimetable(ROUTE.stations), now0 = () => Date.now() / 1000, screen = g('screen', 'boarding'), why = g('why', ''), pvt = g('kind') === 'pvt', CODE = 'K7QP2MXD';
+if (q.has('at')) { const t = E.scheduleOf(Math.floor((now0() + 19800) / 21600) * 21600 - 19800 + 21600), s = t.stops[6]; const to = { boarding: t.dep - 300, chart: t.dep - 63, running: t.stops[5].dep + 240, approach: s.brake + 30, station: s.arr - 4, end: t.arr - 5 }[q.get('at')]; shift += to - now0(); }
+if (!/^(boarding|notice|rules)$/.test(screen)) ids.rider.agreed = 1;
+if (!ids.rider.name) ids.rider.name = { title: 'window-champion', tag: 'DM', text: pvt ? 'Deepa' : '' };
+const session = makeSession({ table }), st = session.state, join = session.join, calls_ = [], log = (n, ...a) => { calls_.push([n, ...a]); };
+const heard = new Map(), on = session.on; session.on = (t, f) => { (heard.get(t) || heard.set(t, new Set()).get(t)).add(f); return on(t, f); }; const emit = (t, m) => { for (const f of heard.get(t) || []) f(m); };
+session.join = o => (log('join', o), why === 'connecting' ? (st.status = 'connecting', Promise.resolve()) : join({ ...o, kind: 'solo' }));
+// invented people in place of the simulated ones
+const N = +g('fake', 0), names = ['', '', 'ASH', 'BEL', 'CHI', 'DEV', 'ESH', 'FAR', 'GIA'], free = ['', '', 'Asha', 'Bela aunty', 'Chirag', 'Dev', 'Esha', 'Farhan', 'Gia'];
+function people() { if (!st.you) return; if (pvt) { st.kind = 'pvt'; st.code = CODE; st.cap = 8; st.voice = true; } if (why) st.why = why; else if (st.mode === 'solo' && !q.has('solo')) st.mode = 'coach', st.kind = pvt ? 'pvt' : 'pub';
+  for (let s = 2; s <= N; s++) { const i = st.seats.findIndex(p => p.seat === s), p = { seat: s, name: { title: TITLES[s * 7].id, tag: names[s], ...(pvt ? { text: free[s] } : {}) }, role: { 3: 'driver', 5: 'pantry' }[s] || null, voice: pvt, muted: false }; if (i < 0) st.seats.push(p); else if (st.seats[i].sim) st.seats[i] = p; }
+  if (N > 4 && st.roles) { const n = session.now(); for (const [r, s, e] of [['driver', 3, 74], ['pantry', 5, 131]]) if (!st.roles[r].seat) st.roles[r] = { seat: s, ends: (people[r] ||= n + e), queue: r === 'driver' ? [2] : [], offer: null }; } }
+session.on('*', people);
+// voice, in the shape of src/party/talk.js
+let talk = null; if (g('talk') === '1') { const L = new Set(), fire = () => L.forEach(f => f()), F = +g('failed', 0); let mic = g('mic', 'off'), hear = g('listening', '0') !== '0' || q.has('mic') || q.has('hear') || q.has('failed'), blocked = g('hear') === 'blocked'; const peers = new Map([2, 3, 4, 5, 6].filter(s => s <= N).map((s, i) => [s, { state: i < F ? 'failed' : 'connected', speaking: s === 4, level: .6, muted: false, hasMic: s % 2 === 0 }]));
+  talk = { can: true, get listening() { return hear; }, get state() { return mic; }, set state(v) { mic = v; fire(); }, get blocked() { return blocked; }, get peers() { return hear ? peers : new Map(); }, get speaking() { return mic === 'on'; }, level: .4, get failed() { return hear ? [...peers.values()].filter(p => p.state === 'failed').length : 0; },
+    async join() { log('talk.join'); hear = true; fire(); return true; }, leave() { log('talk.leave'); hear = false; mic = 'off'; }, unlock() { blocked = false; fire(); }, async toggle() { mic = mic === 'on' ? 'off' : 'on'; fire(); return true; }, mute(s, on) { log('talk.mute', s, on); const p = peers.get(s); if (p) p.muted = on; fire(); }, retry() { for (const p of peers.values()) p.state = 'connected'; fire(); }, on(f) { L.add(f); return () => L.delete(f); },
+    cycle() { const l = ['off', 'asking', 'on', 'held', 'denied', 'none', 'error']; talk.state = l[(l.indexOf(mic) + 1) % l.length]; } }; }
+const host = { view: v => log('view', v), toast: t => log('toast', t), share: o => (log('share', o), Promise.resolve('shared')), souvenir: () => log('souvenir'), sound: k => log('sound', k), narrow: () => innerWidth < 760, aboard: () => q.has('many') ? +q.get('many') : null,
+  train() { const p = table.at(session.now()); return { kmh: Math.round(p.v * 3.6), next: p.next ? { id: p.next, eta: p.eta } : null, dwell: p.dwell }; } };
+const stage = q.has('tags') ? { setPeople() { }, speak() { }, act: (...a) => log('act', ...a), tag(s, o) { o.x = innerWidth * (.1 + s * .13); o.y = innerHeight * (.42 + .05 * (s % 2)); o.visible = true; return o; } } : null;
+let calls = null; if (!q.has('nocalls')) { try { calls = (await import('../src/party/calls.js')).makeCalls({ session, host, stage }); } catch (e) { console.warn('no call cards', e.message); } }
+const party = makeParty({ session, host, stage, talk, mount: document.getElementById('ui'), calls });
+let t0 = performance.now(); (function loop(t) { party.update((t - t0) / 1000); calls?.update?.((t - t0) / 1000); t0 = t; requestAnimationFrame(loop); })(t0);
+window.lab = { emit, session, party, talk, calls, host, log: calls_, shift: s => { shift += s; } };
+const click = s => document.querySelector(s)?.click(), wait = ms => new Promise(r => setTimeout(r, ms)), press = t => [...document.querySelectorAll('.pt button')].find(b => b.textContent.trim() === t && b.offsetParent)?.click();
+party.open(screen === 'link' ? CODE : undefined); await party.ready; await wait(60);
+const main = '.pt-acts .main';
+if (/^(notice|rules)$/.test(screen)) { ids.rider.agreed = 0; click(main); if (screen === 'rules') press('House rules'); }
+else if (screen === 'titles') press('Choose from the list'); else if (screen === 'start') press('Start a private party'); else if (screen === 'code') press('I have a code');
+else if (!/^(boarding|link)$/.test(screen)) { click(main); await wait(why === 'connecting' ? 50 : 400);
+  if (/^(chart|menu|say|log|you|voice)$/.test(screen)) party.show(screen); if (screen === 'person') party.person(2); if (screen === 'sim') party.person(st.seats.find(p => p.sim)?.seat);
+  // moments the engine only reaches by playing: the store is set by hand and the interface hears the message it would have heard
+  if (/^duty-/.test(screen)) session.send({ t: 'hand', role: screen.slice(5) });
+  if (screen === 'offer') { st.you.offer = { role: 'tt', until: session.now() + 18 }; emit('change'); }
+  if (screen === 'stamp') { st.you.stamps.push('surat'); st.you.wallet += 5; emit('stamp', { t: 'stamp', station: 'surat', pay: 5 }); emit('wallet', { v: st.you.wallet, d: 5, why: 'stamp' }); emit('change'); }
+  if (screen === 'summary') { st.summary = { stamps: ['surat', 'bharuch', 'vadodara', 'anand', 'ahmedabad', 'sabarmati'], chillar: 83, shifts: 3, best: { m: .8, station: 'anand' }, caught: 4, bluffs: 1, tasted: ['cutting-chai', 'locho', 'sev-usal'], served: 6, record: null }; st.status = 'ended'; emit('end', {}); emit('status', 'ended'); emit('change'); }
+  if (screen === 'trouble' && /^(moved|version|off|reconnecting)$/.test(why)) { st.status = why; emit('status', why); emit('change'); } }
+window.lab.ready = true;
+</script>
+</body>
+</html>

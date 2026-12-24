@@ -59,6 +59,7 @@ class Coach {
 }
 const eq = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`${what}: expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`); };
 const ok = (x, what) => { if (!x) throw Error(what); };
+const ms3 = x => Math.round(x * 1000) / 1000;
 const near = (a, b, tol, what) => { if (!(Math.abs(a - b) <= tol)) throw Error(`${what}: expected ${b} ± ${tol}, got ${a}`); };
 
 // ------------------------------------------------------------------------------------------------ judging a ticket from what a TT can see
@@ -85,12 +86,12 @@ function fuzzOne(seed, trace) {
   let st = E.create({ seed: seed * 7919 >>> 0, dep, kind, cap, voice });
   const sleepy = R() < .05, mean = pick([1.2, 4, 4, 12, 12, 40, 40, 120]), nPool = 2 + int(kind === 'pub' ? 9 : 12), pool = Array.from({ length: nPool }, (x, i) => pidOf(seed.toString(36) + '-' + i));
   const start = R(); let now = start < .45 ? dep - 60 - R() * 1100 : start < .9 ? dep + R() * tr.arr - R() * dep : tr.arr - 200 + R() * 500; if (!(now > dep - 1200)) now = dep + R() * (tr.arr - dep);
-  const me = new Map(pool.map(p => [p, { on: false, w: null, credit: 0, cap: 0, calls: new Map(), done: new Set(), seen: new Set() }]));
+  const me = new Map(pool.map(p => [p, { on: false, w: null, credit: 0, cap: 0, calls: new Map(), done: new Set(), seen: new Set(), later: new Map() }]));
   const serial = new Map(), paid = new Set(), known = new Set(); // known: the ids that have been aboard this coach
   let clock = 0, phase = null, events = 0, maxSize = 0, maxSteps = 0, wakes = 0, fail = null, lastSize = 0;
   const note = (...a) => { if (trace) console.log((now - dep).toFixed(2), ...a); };
   const bad = msg => { if (!fail) fail = `seed ${seed} at ${(now - dep).toFixed(2)} s, event ${events}: ${msg}`; };
-  const entitle = (u, id, kind, m) => { if (u.seen.has(id)) return; u.seen.add(id); u.cap += kind === 'card' || kind === 'vigil' || kind === 'depart' || kind === 'ticket' ? 3 : kind === 'brake' ? 5 : kind === 'hornreq' ? 1 : kind === 'announce' ? 1 : kind === 'flag' ? 2 : kind === 'pour' ? Math.ceil((PRICE[m.item] || 0) * m.n / 2) + 2 : 0; };
+  const entitle = (u, id, kind, m) => { if (u.seen.has(id)) return; u.seen.add(id); u.cap += kind === 'card' || kind === 'vigil' || kind === 'depart' || kind === 'ticket' ? 3 : kind === 'brake' ? 5 : kind === 'hornreq' ? 1 : kind === 'announce' ? 1 : kind === 'flag' ? 2 : kind === 'pour' ? (m.sim ? 2 : Math.min((PRICE[m.item] || 0) * m.n, Math.ceil((PRICE[m.item] || 0) * m.n / 2) + 2)) : 0; }; // a simulated order pays the tip only, a person's never more than it cost
   function step(ev, t) {
     events++; if (trace) note('>', String(JSON.stringify(ev)).slice(0, 160), t === now ? '' : t);
     let out;
@@ -131,8 +132,11 @@ function fuzzOne(seed, trace) {
         else if (m.t === 'stamp') u.cap += m.pay + 2;
         else if (m.t === 'result' && m.call !== undefined) {
           const k = u.calls.get(m.call);
+          const later = u.later.get(m.call);                       // a human passenger was waved on: the truth follows in a second result
+          if (later !== undefined) { u.later.delete(m.call); if (typeof m.ok !== 'boolean' || m.why === 'later') bad('the second result of a wave must carry the truth: ' + js); if (now > later + .5 && !sleepy) bad(`the truth about a wave came ${(now - later).toFixed(2)} s after the promised time`); if (m.pay > 0) { if (paid.has(m.call)) bad(`call ${m.call} was paid twice`); paid.add(m.call); } continue; }
           if (u.done.has(m.call)) bad(`two results for call ${m.call} to one player`);
           u.done.add(m.call); u.calls.delete(m.call);
+          if (m.why === 'later') { if (m.ok !== null || m.pay !== 0 || !(m.until > now) || m.until - now > 25.001) bad('a wave must be answered with ok null, no pay and the time of the truth: ' + js); u.later.set(m.call, m.until); }
           if (m.pay > 0) { if (paid.has(m.call)) bad(`call ${m.call} was paid twice`); paid.add(m.call); }
           if (k && k.judged !== undefined && m.void !== true && m.why !== 'missed' && m.ok !== (k.judged === k.picked)) bad(`ticket not checkable: a careful TT ${k.judged ? 'checks' : 'waves'} ${JSON.stringify(k.m.tk)} in ${JSON.stringify(k.phase)}, the engine says fault=${m.fault}`);
           if (k && k.m.kind === 'ticket' && k.m.seat !== undefined && k.picked === false && m.void !== true && m.ok !== null) bad('the TT learnt the truth about a human passenger on waving: ' + js);
@@ -156,6 +160,7 @@ function fuzzOne(seed, trace) {
       for (const e of X.q) { if (e.pid === X.pid) bad(`${e.pid} holds ${r} and queues for it`); if (waiting.has(e.pid)) bad(`${e.pid} waits in two queues`); waiting.add(e.pid); }
       if (X.offer && !X.q.some(e => e.pid === X.offer.pid)) bad('an offer to somebody who is not waiting');
     }
+    if (st.R.driver.pid && st.R.driver.offer && (st.ph.p === 'approach' || st.ph.p === 'station')) bad(`the cab is on offer in the ${st.ph.p} phase with a driver in it`);
     if (st.log.length > 30) bad('log longer than 30');
     const d = E.due(st); if (!(d > st.t)) bad(`due ${d} is not after now ${st.t}`);
     if (events - lastSize >= 97) { lastSize = events; const n = JSON.stringify(st).length; maxSize = Math.max(maxSize, n); if (n > 65536) bad(`state is ${n} bytes`); const on = pool.filter(p => me.get(p).on); if (on.length) { const p = pick(on), v = JSON.stringify(E.view(st, p, now)); if (v.includes('Qz')) for (const q of known) if (v.includes(q)) bad('a pid inside view()'); for (const no of v.match(/T1\d{5,}/g) || []) if (serial.get(no) !== p) bad('view() shows somebody else\'s ticket'); } }
@@ -300,21 +305,21 @@ check('boarding: a coach made in the turn-round; platform chai; chart prepared a
 
 check('chart: fewest shifts first, then longest wait; a holder cannot keep the role by raising a hand again', () => {
   const k = new Coach({ at: 100 }); for (const x of 'ABCD') k.join(x); k.busy('A', 'B', 'C', 'D');
-  k.do('A', { t: 'hand', role: 'driver' }); eq(k.role('driver'), 'A', 'vacant: granted at once'); eq(k.st.R.driver.ends, k.T(280), 'shift of 180 s');
-  k.wait(2); eq(k.do('A', { t: 'hand', role: 'driver' })[0], { t: 'err', code: 'holding', role: 'driver' }, 'the holder cannot queue for the own role');
-  k.wait(3); k.do('B', { t: 'hand', role: 'driver' }); k.wait(5); k.do('C', { t: 'hand', role: 'driver' });
-  k.wait(1); k.do('B', { t: 'hand', role: 'driver' }); eq(k.st.R.driver.q.find(e => e.pid === pidOf('B')).at, k.T(105), 'raising a raised hand does not restart or improve the wait');
-  k.go(280); eq(k.last('B', 'offer'), { t: 'offer', role: 'driver', ttl: 10, until: k.T(290) }, 'B waited longest: B gets the offer'); eq(k.role('driver'), 'A', 'A works on while the offer is open');
-  k.wait(2); k.do('B', { t: 'accept' }); eq(k.role('driver'), 'B', 'B drives'); eq(k.last('A', 'shift').ev, 'over', 'A is told'); eq(k.P('A').sh, 1, 'A served one shift');
-  k.wait(1); k.do('A', { t: 'hand', role: 'driver' }); k.wait(20); k.do('D', { t: 'hand', role: 'driver' });        // A waits longer than D but has a shift behind
-  eq(k.last('A', 'roles').roles.driver.queue, [k.seat('C'), k.seat('D'), k.seat('A')], 'the chart: C (0 shifts, first), D (0 shifts), A (1 shift)');
-  eq(k.st.R.driver.ends, k.T(282 + 180), 'B\'s shift'); k.go(462);
-  eq(k.last('C', 'offer').role, 'driver', 'C next'); k.do('C', { t: 'accept' }); k.wait(1); k.do('B', { t: 'hand', role: 'driver' });
-  k.go(k.st.R.driver.ends - k.dep); ok(k.got('D', 'offer').length === 1 && !k.got('A', 'offer').length, 'D (no shift yet) before A, who waited longer'); k.do('D', { t: 'accept' });
-  k.go(k.st.R.driver.ends - k.dep); ok(k.got('A', 'offer').length === 1 && k.got('B', 'offer').length === 1, 'A and B both have one shift: A waited longer'); k.do('A', { t: 'accept' });
+  k.do('A', { t: 'hand', role: 'pantry' }); eq(k.role('pantry'), 'A', 'vacant: granted at once'); eq(k.st.R.pantry.ends, k.T(280), 'shift of 180 s');
+  k.wait(2); eq(k.do('A', { t: 'hand', role: 'pantry' })[0], { t: 'err', code: 'holding', role: 'pantry' }, 'the holder cannot queue for the own role');
+  k.wait(3); k.do('B', { t: 'hand', role: 'pantry' }); k.wait(5); k.do('C', { t: 'hand', role: 'pantry' });
+  k.wait(1); k.do('B', { t: 'hand', role: 'pantry' }); eq(k.st.R.pantry.q.find(e => e.pid === pidOf('B')).at, k.T(105), 'raising a raised hand does not restart or improve the wait');
+  k.go(280); eq(k.last('B', 'offer'), { t: 'offer', role: 'pantry', ttl: 20, until: k.T(300) }, 'B waited longest: B gets the offer, with 20 s to take it'); eq(k.role('pantry'), 'A', 'A works on while the offer is open');
+  k.wait(2); k.do('B', { t: 'accept' }); eq(k.role('pantry'), 'B', 'B has the pantry'); eq(k.last('A', 'shift').ev, 'over', 'A is told'); eq(k.P('A').sh, 1, 'A served one shift');
+  k.wait(1); k.do('A', { t: 'hand', role: 'pantry' }); k.wait(20); k.do('D', { t: 'hand', role: 'pantry' });        // A waits longer than D but has a shift behind
+  eq(k.last('A', 'roles').roles.pantry.queue, [k.seat('C'), k.seat('D'), k.seat('A')], 'the chart: C (0 shifts, first), D (0 shifts), A (1 shift)');
+  eq(k.st.R.pantry.ends, k.T(282 + 180), 'B\'s shift'); k.go(462);
+  eq(k.last('C', 'offer').role, 'pantry', 'C next'); k.do('C', { t: 'accept' }); k.wait(1); k.do('B', { t: 'hand', role: 'pantry' });
+  k.go(k.st.R.pantry.ends - k.dep); ok(k.got('D', 'offer').length === 1 && !k.got('A', 'offer').length, 'D (no shift yet) before A, who waited longer'); k.do('D', { t: 'accept' });
+  k.go(k.st.R.pantry.ends - k.dep); ok(k.got('A', 'offer').length === 1 && k.got('B', 'offer').length === 1, 'A and B both have one shift: A waited longer'); k.do('A', { t: 'accept' });
   eq([k.P('A').sh, k.P('B').sh, k.P('C').sh, k.P('D').sh], [2, 1, 1, 1], 'shifts served');
   // dropping and raising again does not jump the queue either
-  k.wait(11); k.do('A', { t: 'drop' }); eq(k.last('B', 'offer').until, k.now + 10, 'A dropped: B (waiting) is offered the role'); k.wait(1.1); eq(k.do('A', { t: 'hand', role: 'driver' }).find(m => m.t === 'shift').ev, 'queued', 'A is queued behind'); k.do('B', { t: 'accept' }); eq(k.role('driver'), 'B', 'B drives again');
+  k.wait(11); k.do('A', { t: 'drop' }); eq(k.last('B', 'offer').until, k.now + 20, 'A dropped: B (waiting) is offered the role'); k.wait(1.1); eq(k.do('A', { t: 'hand', role: 'pantry' }).find(m => m.t === 'shift').ev, 'queued', 'A is queued behind'); k.do('B', { t: 'accept' }); eq(k.role('pantry'), 'B', 'B has it again');
   return 'A B C D served in the order A, B, C, D, A; re-raising and drop-and-raise gain nothing';
 });
 
@@ -341,21 +346,22 @@ check('chart: a long trip with people coming and going stays fair (no one two sh
   return `8 trips of 7 riders who all want to drive, leave and return; largest lead of a holder over a waiter: ${worst} shift(s)`;
 });
 
-check('chart: renewal when nobody waits; 120 s shifts when three wait; the offer times out after 10 s, twice lowers the hand', () => {
-  const k = new Coach({ at: 100 }); for (const x of 'ABCDE') k.join(x); k.busy('A', 'B', 'C', 'D', 'E');
-  k.do('A', { t: 'hand', role: 'pantry' }); k.go(280.5); eq(k.role('pantry'), 'A', 'A carries on'); eq(k.last('A', 'shift'), { t: 'shift', role: 'pantry', ev: 'renewed', ends: k.T(460) }, 'renewed for 180 s'); eq(k.P('A').sh, 2, 'a renewal is a shift');
+check('chart: renewal when nobody waits; 120 s shifts when three wait; the offer times out after 20 s, twice lowers the hand', () => {
+  const k = new Coach({ at: 700 }); for (const x of 'ABCDE') k.join(x); k.busy('A', 'B', 'C', 'D', 'E');   // from +700 s: well clear of a station (Thane is left at +603, Virar brakes at +1150)
+  k.do('A', { t: 'hand', role: 'pantry' }); k.go(880.5); eq(k.role('pantry'), 'A', 'A carries on'); eq(k.last('A', 'shift'), { t: 'shift', role: 'pantry', ev: 'renewed', ends: k.T(1060) }, 'renewed for 180 s'); eq(k.P('A').sh, 2, 'a renewal is a shift');
   k.do('B', { t: 'hand', role: 'pantry' }); k.wait(1); k.do('C', { t: 'hand', role: 'pantry' }); k.wait(1); k.do('D', { t: 'hand', role: 'pantry' });
-  k.go(460); eq(k.last('B', 'offer').until, k.T(470), 'B offered'); eq(k.st.R.pantry.ends, null, 'no end time while the offer is open'); eq(k.last('A', 'roles').roles.pantry.offer, k.seat('B'), 'the coach sees whose turn it is');
-  k.go(469.9); eq(k.do('C', { t: 'accept' })[0].code, 'nooffer', 'only the one who was offered can accept');
-  k.go(470); eq(k.last('B', 'shift').ev, 'passed', 'B let it pass'); eq(k.last('C', 'offer').until, k.T(480), 'C offered next'); eq(k.last('A', 'roles').roles.pantry.queue, [k.seat('C'), k.seat('D'), k.seat('B')], 'B is at the back'); eq(k.do('B', { t: 'accept' })[0].code, 'nooffer', 'too late for B');
-  k.wait(3); k.do('C', { t: 'accept' }); eq(k.role('pantry'), 'C', 'C took it'); eq(k.st.R.pantry.ends, k.T(473 + 180), 'two wait: 180 s');
+  k.go(1060); eq(k.last('B', 'offer'), { t: 'offer', role: 'pantry', ttl: 20, until: k.T(1080) }, 'B offered, 20 s to accept'); eq(k.st.R.pantry.ends, null, 'no end time while the offer is open'); eq(k.last('A', 'roles').roles.pantry.offer, k.seat('B'), 'the coach sees whose turn it is');
+  k.go(1079.9); eq(k.do('C', { t: 'accept' })[0].code, 'nooffer', 'only the one who was offered can accept'); eq(k.role('pantry'), 'A', 'the holder works on while the offer is open');
+  k.go(1080); eq(k.last('B', 'shift').ev, 'passed', 'B let it pass'); eq(k.last('C', 'offer').until, k.T(1100), 'C offered next'); eq(k.last('A', 'roles').roles.pantry.queue, [k.seat('C'), k.seat('D'), k.seat('B')], 'B is at the back'); eq(k.do('B', { t: 'accept' })[0].code, 'nooffer', 'too late for B');
+  k.wait(3); k.do('C', { t: 'accept' }); eq(k.role('pantry'), 'C', 'C took it'); eq(k.st.R.pantry.ends, k.T(1083 + 180), 'two wait: 180 s');
   k.do('A', { t: 'hand', role: 'pantry' }); k.wait(1.5); k.do('E', { t: 'hand', role: 'pantry' });
-  k.go(653); eq(k.last('D', 'offer').until, k.T(663), 'D offered'); k.do('D', { t: 'accept' }); eq(k.st.R.pantry.ends, k.T(653 + 120), 'three wait when the shift starts: 120 s');
-  k.go(773); eq(k.last('B', 'offer').until, k.T(783), 'B (no shift yet, waiting since the missed offer) is offered again'); k.go(783);
-  eq(k.last('B', 'shift').ev, 'lapsed', 'second miss in a row: the hand comes down'); ok(!k.st.R.pantry.q.some(e => e.pid === pidOf('B')), 'B is off the chart'); eq(k.last('E', 'offer').until, k.T(793), 'E next'); k.do('E', { t: 'accept' });
+  k.go(1263); eq(k.last('D', 'offer').until, k.T(1283), 'D offered'); k.do('D', { t: 'accept' }); eq(k.st.R.pantry.ends, k.T(1263 + 120), 'three wait when the shift starts: 120 s');
+  k.go(1383); eq(k.last('B', 'offer').until, k.T(1403), 'B (no shift yet, waiting since the missed offer) is offered again'); k.go(1403);
+  eq(k.last('B', 'shift').ev, 'lapsed', 'second miss in a row: the hand comes down'); ok(!k.st.R.pantry.q.some(e => e.pid === pidOf('B')), 'B is off the chart'); eq(k.last('E', 'offer').until, k.T(1423), 'E next'); k.do('E', { t: 'accept' });
   // everybody passes: the holder carries on
-  k.go(k.st.R.pantry.ends - k.dep + 10); eq(k.last('A', 'shift').ev, 'passed', 'A (two shifts) is offered last and lets it pass'); eq(k.role('pantry'), 'E', 'E carries on'); eq(k.last('E', 'shift').ev, 'renewed', 'renewed');
-  return 'renewed at +180, 120 s with three waiting, passed at +10 s, lapsed on the second miss';
+  k.go(k.st.R.pantry.ends - k.dep + 20); eq(k.last('A', 'shift').ev, 'passed', 'A (two shifts) is offered last and lets it pass'); eq(k.role('pantry'), 'E', 'E carries on'); eq(k.last('E', 'shift').ev, 'renewed', 'renewed');
+  ok(E.textOf('WELCOME.shift', 'lapsed', {}) && E.textOf('WELCOME.shift', 'passed', {}), 'content has words for both');
+  return 'renewed at +180, 120 s with three waiting, passed at +20 s, lapsed on the second miss';
 });
 
 check('chart: a holder who disconnects keeps the role for 10 s, loses it after, and gets nothing extra on return', () => {
@@ -372,18 +378,49 @@ check('chart: a holder who disconnects keeps the role for 10 s, loses it after, 
   return 'kept for 10 s, same shift end, no extra pay, next in line offered';
 });
 
-check('chart: two missed calls in a row relieve the holder; the lockout lasts 180 s', () => {
+check('chart: three missed calls in a row relieve the holder; the lockout lasts 60 s', () => {
   const k = new Coach({ at: 100 }); for (const x of 'AB') k.join(x);
+  const miss = () => { const c = k.until('A', 'card', 900); k.go(c.at + 4 - k.dep); return c; };
   k.do('A', { t: 'hand', role: 'driver' }); const c1 = k.until('A', 'card', 400); ok(c1 && c1.ttl === 4, 'a card with 4 s'); k.go(c1.at + 4 - k.dep);
   eq(k.last('A', 'result').why, 'missed', 'first miss'); eq(k.role('driver'), 'A', 'one miss is forgiven');
   const c2 = k.until('A', 'card', 400); ok(c2.at - c1.at >= 15 && c2.at - c1.at <= 22, 'the next card 15 to 22 s later'); ok(c2.card !== c1.card, 'never the same card twice in a row');
-  k.do('A', { t: 'answer', call: c2.id, pick: CARD[c2.card], ms: 800 }); eq(k.last('A', 'result').pay, 3, 'right and fast: 2 + 1'); eq(k.st.R.driver.miss, 0, 'an answer clears the count');
-  const c3 = k.until('A', 'card', 400); k.go(c3.at + 4 - k.dep); const c4 = k.until('A', 'card', 400); k.go(c4.at + 4 - k.dep);
-  eq(k.role('driver'), null, 'relieved after two in a row'); const sh = k.last('A', 'shift'); eq([sh.ev, sh.until], ['relieved', c4.at + 4 + 180], 'told, with the end of the lockout');
+  k.go(c2.at + 4 - k.dep); eq(k.role('driver'), 'A', 'two misses in a row are forgiven too'); eq(k.st.R.driver.miss, 2, 'two counted');
+  const c3 = k.until('A', 'card', 400); k.do('A', { t: 'answer', call: c3.id, pick: CARD[c3.card], ms: 800 }); eq(k.last('A', 'result').pay, 3, 'right and fast: 2 + 1'); eq(k.st.R.driver.miss, 0, 'an answer clears the count');
+  miss(); miss(); eq(k.role('driver'), 'A', 'still in the cab after two'); const n = k.all.length, c6 = miss();
+  eq(k.role('driver'), null, 'relieved after three in a row'); const sh = k.last('A', 'shift'); eq([sh.ev, sh.until], ['relieved', c6.at + 4 + 60], 'told, with the end of the lockout');
+  const logs = k.all.slice(n).filter(o => o.m.t === 'log' && o.m.src === 'LOG').map(o => [o.m.id, o.m.v.seat, o.m.v.role]); eq(logs, [['relieved', k.seat('A'), 'driver'], ['roleSim', undefined, 'driver']], 'the coach log says who was relieved, then that simulated staff took over');
+  ok(/three calls/i.test(E.textOf('LOG', 'relieved', { seat: 1, name: k.P('A').nm, role: 'driver' })) && /Three calls.*a minute/.test(E.textOf('WELCOME.shift', 'relieved', {})), 'the words match the numbers');
   eq(k.do('A', { t: 'hand', role: 'driver' })[0].code, 'locked', 'locked out'); eq(k.do('A', { t: 'hand', role: 'tt' }).find(m => m.t === 'shift').ev, 'up', 'other roles are open'); k.do('A', { t: 'drop' });
-  k.go(c4.at + 4 + 179.9 - k.dep); eq(k.do('A', { t: 'hand', role: 'driver' })[0].code, 'locked', 'still locked at 179.9 s');
-  k.go(c4.at + 4 + 180.1 - k.dep); eq(k.do('A', { t: 'hand', role: 'driver' }).find(m => m.t === 'shift').ev, 'up', 'free again after 180 s');
-  return 'missed, answered, missed, missed: relieved; hand refused for 180 s';
+  k.go(c6.at + 4 + 59.9 - k.dep); eq(k.do('A', { t: 'hand', role: 'driver' })[0].code, 'locked', 'still locked at 59.9 s');
+  k.go(c6.at + 4 + 60.1 - k.dep); eq(k.do('A', { t: 'hand', role: 'driver' }).find(m => m.t === 'shift').ev, 'up', 'free again after 60 s');
+  return 'missed twice, answered, missed three times: relieved; hand refused for 60 s';
+});
+
+// The cab does not change hands between the approach mark and the next departure.
+check('chart: a driver\'s shift never ends between the approach and the next departure; the offer is made at that departure', () => {
+  const run = (takeAt) => { const k = new Coach({ at: takeAt - 10, seed: 9 }); for (const x of 'AB') k.join(x); k.busy('A', 'B'); k.go(takeAt); k.do('A', { t: 'hand', role: 'driver' }); k.wait(5); k.do('B', { t: 'hand', role: 'driver' }); return k; };
+  const th = E.scheduleOf(DEP_N).stops[1], brake = th.brake - DEP_N, arr = th.arr - DEP_N, dep = th.dep - DEP_N;   // Thane: braking from +417.3, stop at +543.1, away at +603.1
+  // the shift would end at +430, in the middle of the braking
+  let k = run(250); eq(k.st.R.driver.ends, k.T(430), 'A\'s 180 s'); k.go(431);
+  eq(k.got('B', 'offer').length, 0, 'no offer while the train brakes'); eq(k.role('driver'), 'A', 'A drives on'); eq(k.last('B', 'roles').roles.driver, { seat: k.seat('A'), ends: th.dep, queue: [k.seat('B')], offer: null }, 'the coach sees the shift stretched to the departure from Thane');
+  const bc = k.until('A', 'brake', arr); ok(bc && bc.target === th.arr, 'the brake call for Thane goes to A'); k.go(arr - .2); k.do('A', { t: 'answer', call: bc.id, ms: -200 }); eq(k.last('A', 'result').m, .8, 'A makes the stop');
+  k.go(dep - 1); const dc = k.got('A', 'call').find(m => m.kind === 'depart'); ok(dc && dc.station === 'thane' && k.got('A', 'result').some(r => r.call === dc.id && r.ok), 'and A gets the right-away'); eq(k.got('B', 'offer').length, 0, 'still no offer at the platform');
+  k.go(dep); eq(k.last('B', 'offer'), { t: 'offer', role: 'driver', ttl: 20, until: ms3(th.dep + 20) }, 'the offer comes with the departure'); eq(k.role('driver'), 'A', 'A works on until B takes it'); k.wait(2); k.do('B', { t: 'accept' });
+  eq([k.role('driver'), k.last('A', 'shift').ev, k.P('A').sh, k.P('B').sh], ['B', 'over', 1, 1], 'B drives the next leg; the stretch was not a second shift for A');
+  // an offer round of 20 s must fit in before the approach: a shift ending 17 s before it is stretched, one ending 22 s before it is not
+  k = run(brake - 17 - 180); k.go(brake - 16); eq(k.got('B', 'offer').length, 0, '17 s before the braking: held'); eq(k.st.R.driver.ends, th.dep, 'till the departure');
+  k = run(brake - 22 - 180); k.go(brake - 21); eq(k.got('B', 'offer').length, 1, '22 s before the braking: offered'); ok(k.last('B', 'offer').until < th.brake, 'and the offer runs out before the braking starts');
+  k.go(brake + 1); eq(k.last('B', 'shift').ev, 'passed', 'B let it pass'); eq(k.role('driver'), 'A', 'A carries on'); eq(k.last('A', 'shift').ev, 'renewed', 'with a new shift');
+  // while the train stands: the same
+  k = run(arr + 10 - 180); k.go(arr + 11); eq([k.got('B', 'offer').length, k.st.R.driver.ends], [0, th.dep], 'a shift that would end at the platform lasts till the departure');
+  // nobody waits: nothing to hold, the shift renews as ever
+  k = new Coach({ at: 240, seed: 9 }); k.join('A'); k.busy('A'); k.go(250); k.do('A', { t: 'hand', role: 'driver' }); k.go(431); eq(k.last('A', 'shift'), { t: 'shift', role: 'driver', ev: 'renewed', ends: k.T(610) }, 'alone: renewed at +430');
+  // the last stop: the driver of the last leg makes the last stop
+  const tr = E.scheduleOf(DEP_N), end = tr.stops[11], e0 = end.arr - DEP_N; k = run(e0 - 60 - 180); k.go(e0 - 59); eq(k.got('B', 'offer').length, 0, 'no offer on the last approach');
+  const lb = k.until('A', 'brake', e0); ok(lb && lb.station === 'sabarmati', 'A gets the last brake call'); k.go(e0 + .1); k.do('A', { t: 'answer', call: lb.id, ms: 100 }); eq(k.last('A', 'end').summary.best, { m: .4, station: 'sabarmati' }, 'and the stop is A\'s');
+  // dropping the cab, leaving or missing calls still ends a shift at any time
+  k = run(250); k.go(brake + 30); k.do('A', { t: 'drop' }); eq(k.last('B', 'offer').until, k.now + 20, 'a driver who steps down during the braking is replaced at once');
+  return `held from 20 s before the braking (+${(brake - 20).toFixed(0)} s) to the departure (+${dep.toFixed(0)} s) at Thane; offered at the departure; last stop; drop still works`;
 });
 
 check('driver: card pay, wrong control, vigilance at a station, horn and "Horn please"', () => {
@@ -457,7 +494,7 @@ check('brake call: opens 12 s before the timetable\'s stop, metres = |ms| x 0.00
   return `${i} stops in both directions incl. the short leg; early, late, capped, lying and missed`;
 });
 
-check('TT: each outcome for simulated and human passengers; the truth about a wave only at the end of the shift', () => {
+check('TT: each outcome for simulated and human passengers; the truth about a wave comes 25 s later, to both sides', () => {
   // simulated passengers: +1 right wave, +3 right catch, -2 false catch, 0 missed fault
   const k = new Coach({ at: 400, seed: 31 }); for (const x of 'TP') k.join(x);
   k.do('T', { t: 'hand', role: 'tt' }); const seen = {};
@@ -469,23 +506,33 @@ check('TT: each outcome for simulated and human passengers; the truth about a wa
   }
   eq(seen, { 'wave+valid': 1, 'check+valid': -2, 'wave+fault': 0, 'check+fault': 3 }, 'pay per outcome (simulated passengers)');
   // human passengers: the four outcomes. The ticket is set by hand right after the deal.
-  const outcome = (fault, pick) => {
+  const outcome = (fault, pick, how = 'wait') => {
     const k = new Coach({ at: 400, seed: 40 }); for (const x of 'TP') k.join(x); k.manual = true; k.busy('T');
     k.do('T', { t: 'hand', role: 'tt' }); const deal = k.last('P', 'ticket'); ok(deal && deal.no && typeof deal.ok === 'boolean', 'P is dealt a ticket when the TT\'s shift starts'); ok(k.P('T').tk === null && k.last('T', 'ticket').tk === null, 'the TT holds no ticket');
     k.P('P').tk.f = fault;
     const rc = k.until('P', 'react', 580); ok(rc && rc.ttl === 8 && rc.reactions.length === 3 && rc.tt === k.seat('T'), 'P is asked for a reaction, once in the shift');
     k.wait(2); k.do('P', { t: 'answer', call: rc.id, pick: 'pockets' }); const card = k.last('T', 'call');
     eq(card, { t: 'call', id: card.id, kind: 'ticket', at: k.now, ttl: 8, seat: k.seat('P'), name: k.P('P').nm, react: 'pockets' }, 'the TT sees seat, name and reaction, nothing else');
-    const n = k.all.length; k.wait(1); k.P('T').w = 20; k.P('P').w = 20; const r = pick ? k.do('T', { t: 'answer', call: card.id, pick }).find(m => m.t === 'result') : (k.wait(7), k.last('T', 'result'));
-    const mid = { tt: k.wallet('T') - 20, p: k.wallet('P') - 20, r: [r.ok, r.pay], said: k.all.slice(n).filter(o => o.to !== pidOf('P')).map(o => JSON.stringify(o.m)).join(' ') };
-    k.go(k.st.R.tt.ends - k.dep + 11); // to the end of the shift (nobody waits: it renews, and the round is settled)
-    return { ...mid, tt2: k.got('T', 'wallet').filter(m => m.why === 'wave').length, p2: k.got('P', 'wallet').filter(m => m.why === 'bluff').reduce((a, m) => a + m.d, 0), log: k.all.slice(n).filter(o => o.m.t === 'log' && /TICKETS/.test(o.m.src)).map(o => o.m.src.split('.')[2]) };
+    const n = k.all.length; k.wait(1); k.P('T').w = 20; k.P('P').w = 20; const r = pick ? k.do('T', { t: 'answer', call: card.id, pick }).find(m => m.t === 'result') : (k.wait(7), k.last('T', 'result')), tw = k.now;
+    const aboutP = o => (o.m.t === 'log' && /TICKETS/.test(o.m.src) && o.m.v.seat === k.seat('P') && !o.m.v.sim) || (o.m.t === 'result' && o.m.call === card.id) || JSON.stringify(o.m).includes(deal.no);
+    const o = { tt: k.wallet('T') - 20, p: k.wallet('P') - 20, r: [r.ok, r.pay], why: r.why, wait: r.until === undefined ? null : ms3(r.until - tw), pWait: ms3(((k.last('P', 'result') || {}).until || NaN) - tw), log: k.all.slice(n).filter(o => o.m.t === 'log' && /TICKETS/.test(o.m.src) && !o.m.v.sim).map(o => o.m.src.split('.')[2]) };
+    if (pick === 'check') return o;
+    // the wave: what happens before the truth is due, and at the moment it is
+    const m0 = k.all.length, got = () => [k.all.slice(m0).filter(x => x.to === pidOf('T') && x.m.t === 'wallet' && x.m.why === 'wave').reduce((a, x) => a + x.m.d, 0), k.all.slice(m0).filter(x => x.to === pidOf('P') && x.m.t === 'wallet' && x.m.why === 'bluff').reduce((a, x) => a + x.m.d, 0)]; // what the wave paid: the TT, the passenger
+    if (how === 'drop') { k.wait(5); k.do('T', { t: 'drop' }); } else if (how === 'job') { k.wait(5); k.do('P', { t: 'hand', role: 'pantry' }); } else { k.go(tw + 24.99 - k.dep); o.before = k.all.slice(m0).filter(x => x.to !== pidOf('P') && aboutP(x)).length; o.moved = got(); k.go(tw + 25 - k.dep); }
+    const after = k.all.slice(m0).filter(aboutP);
+    return { ...o, at: after.length ? ms3(after[0].at - tw) : null, tt2: after.filter(x => x.to === pidOf('T') && x.m.t === 'result').map(x => [x.m.call === card.id, x.m.ok, x.m.pay, x.m.line.src.split('.')[2], x.m.fault])[0] || null, p2: k.got('P', 'result').filter(m => m.how === 'bluff').map(m => m.pay), wallets: got(), log2: after.filter(x => x.m.t === 'log').map(x => x.m.src.split('.')[2]) };
   };
-  let o = outcome('yesterday', 'check'); eq([o.tt, o.p, o.r], [3, -5, [true, 3]], 'caught: TT +3, passenger -5'); eq(o.log[0], 'catch', 'log');
-  o = outcome(null, 'check'); eq([o.tt, o.p, o.r], [-2, 3, [false, -2]], 'honest passenger checked: TT -2, passenger +3'); eq(o.log[0], 'falseCatch', 'log');
-  o = outcome('souvenir', 'wave'); eq([o.tt, o.p, o.r], [0, 0, [null, 0]], 'waved: nothing moves yet'); ok(!/souvenir|fault|bluff/.test(o.said), 'nothing about the ticket reaches anybody else at the wave'); eq([o.p2, o.tt2], [4, 0], 'bluff: +4 at the end of the shift, nothing for the TT'); eq(o.log.filter(x => x === 'bluff').length, 1, 'the reveal in the log');
-  o = outcome(null, 'wave'); eq([o.tt, o.p, o.r, o.p2], [0, 0, [null, 0], 0], 'valid and waved: nothing yet'); eq(o.tt2, 1, 'the TT\'s +1 comes at the end of the shift');
-  o = outcome('seat', null); eq([o.r, o.p2], [[null, 0], 4], 'the TT did not answer: the passenger walks, +4 at the end');
+  let o = outcome('yesterday', 'check'); eq([o.tt, o.p, o.r], [3, -5, [true, 3]], 'caught: TT +3, passenger -5, at once'); eq(o.log[0], 'catch', 'log');
+  o = outcome(null, 'check'); eq([o.tt, o.p, o.r], [-2, 3, [false, -2]], 'honest passenger checked: TT -2, passenger +3, at once'); eq(o.log[0], 'falseCatch', 'log');
+  o = outcome('souvenir', 'wave'); eq([o.tt, o.p, o.r, o.why, o.wait, o.pWait, o.log], [0, 0, [null, 0], 'later', 25, 25, []], 'waved: nothing moves, both sides are told the truth comes in 25 s');
+  eq([o.before, o.moved], [0, [0, 0]], 'for 24.99 s nothing about the ticket reaches the TT or the coach, no wallet moves'); eq([o.at, o.tt2, o.p2, o.wallets, o.log2], [25, [true, false, 0, 'bluff', 'souvenir'], [4], [0, 4], ['bluff']], 'at 25 s: the TT hears it was a bluff, the passenger gets +4, the coach log says so');
+  o = outcome(null, 'wave'); eq([o.r, o.why, o.before, o.moved], [[null, 0], 'later', 0, [0, 0]], 'valid and waved: nothing yet'); eq([o.at, o.tt2, o.p2, o.wallets, o.log2], [25, [true, true, 1, 'wave', null], [], [1, 0], ['wave']], 'at 25 s: the TT\'s +1 and the word that the nod was right');
+  o = outcome('seat', null); eq([o.r, o.why, o.pWait], [[null, 0], 'missed', 25], 'the TT did not answer: the passenger walks'); eq([o.at, o.tt2, o.p2, o.wallets], [25, null, [4], [0, 4]], '+4 for the bluff 25 s later, nothing more for the TT');
+  o = outcome('seat', 'wave', 'drop'); eq([o.at, o.tt2, o.p2, o.wallets, o.log2], [5, [true, false, 0, 'bluff', 'seat'], [4], [0, 4], ['bluff']], 'the TT\'s round ends 5 s after the wave: the truth comes then, not later');
+  o = outcome(null, 'wave', 'drop'); eq([o.at, o.tt2, o.wallets], [5, [true, true, 1, 'wave', null], [1, 0]], 'and an honest wave is paid when the round ends early');
+  o = outcome(null, 'wave', 'job'); eq([o.at, o.tt2, o.wallets], [5, [true, true, 1, 'wave', null], [1, 0]], 'the passenger takes a job 5 s after the wave and hands the ticket in: the TT is told and paid then');
+  o = outcome('berth', 'wave', 'job'); eq([o.at, o.tt2, o.p2, o.wallets], [5, [true, false, 0, 'bluff', 'berth'], [4], [0, 4]], 'and a bluffer who takes a job keeps the +4');
   // floors: a fine never takes a wallet below zero
   const k3 = new Coach({ at: 400, seed: 40 }); for (const x of 'TP') k3.join(x); k3.manual = true; k3.busy('T'); k3.do('T', { t: 'hand', role: 'tt' }); k3.P('P').tk.f = 'berth'; k3.P('P').w = 3;
   const rc = k3.until('P', 'react', 580); k3.do('P', { t: 'answer', call: rc.id, pick: 'calm' }); k3.do('T', { t: 'answer', call: k3.last('T', 'call').id, pick: 'check' }); eq(k3.wallet('P'), 0, 'fined 5 with 3 in the wallet: 0'); eq(k3.last('P', 'wallet'), { t: 'wallet', v: 0, d: -3, why: 'fine' }, 'the wallet message says what really moved');
@@ -493,37 +540,56 @@ check('TT: each outcome for simulated and human passengers; the truth about a wa
   let checked = { calm: 0, asleep: 0 }, total = { calm: 0, asleep: 0 };
   for (let seed = 1; seed <= 60; seed++) for (const react of ['calm', 'asleep']) { const k = new Coach({ at: 400, seed }); k.join('P'); const c = k.until('P', 'react', 400 + 180); ok(c && c.tt === null, 'the simulated TT reaches a lone passenger within its shift'); k.do('P', { t: 'answer', call: c.id, pick: react }); const r = k.last('P', 'result'); total[react]++; if (r.how !== 'waved') checked[react]++; ok(['waved', 'caught', 'sorry'].includes(r.how), 'outcome ' + r.how); }
   ok(checked.calm / total.calm < .35 && checked.asleep / total.asleep > .3, `a simulated TT checks the sleepers more often (${checked.calm}/${total.calm} calm, ${checked.asleep}/${total.asleep} asleep)`);
-  return 'sim: +1 / +3 / -2 / 0; human: caught, falsely checked, bluff, honest wave, unanswered';
+  return 'sim: +1 / +3 / -2 / 0; human: caught, falsely checked, bluff and honest wave revealed after 25 s (or when the round ends), unanswered';
 });
 
-check('hidden tickets: changing one passenger\'s ticket changes nothing anybody else receives before the reveal', () => {
-  let n = 0, cmp = 0;
-  for (let seed = 1; seed <= 40; seed++) {
+check('hidden tickets: changing one passenger\'s ticket changes nothing anybody else receives before the reveal, the 25 s after a wave included', () => {
+  let n = 0, cmp = 0, waves = 0, inDelay = 0, onTime = 0, early = 0, never = 0;
+  for (let seed = 1; seed <= 120; seed++) {
     const base = new Coach({ at: 300, seed, kind: seed % 2 ? 'pvt' : 'pub' }); for (const x of 'TPQR') base.join(x);
     if (seed % 3) base.do('T', { t: 'hand', role: 'tt' }); else base.wait(181);                // a human TT, or the simulated one's next round
     const P = base.P('P'); if (!P.tk) continue;
     const twin = st => { const k = new Coach({ at: 300, seed, kind: seed % 2 ? 'pvt' : 'pub' }); k.st = JSON.parse(JSON.stringify(st)); k.now = base.now; k.on = new Set(base.on); return k; };
     const a = twin(base.st), b = twin(base.st); b.P('P').tk.f = a.P('P').tk.f ? null : 'platform'; b.P('P').tk.d = { ...b.P('P').tk.d, kind: a.P('P').tk.f ? 'ticket' : 'platform' };
-    const R = mulberry(seed), end = base.now + 178; let revealed = false;
-    while (a.now < end && !revealed) {
+    const R = mulberry(seed), end = base.now + 178; let revealed = false, waveAt = null, due = null, byHuman = false;
+    while ((a.now < end || (waveAt !== null && a.now < due + 1)) && !revealed) {   // a wave near the end is followed to its truth
       const t = Math.min(E.due(a.st), a.now + 1 + R() * 4), x = R(); let ev = { t: 'tick' };
       const open = a.st.calls[0];
-      if (open && x < .6) ev = { t: 'answer', pid: open.pid || open.pids[0], call: open.id, pick: open.k === 'react' ? ['calm', 'pockets', 'asleep'][Math.floor(R() * 3)] : open.k === 'ticket' ? (R() < .5 ? 'wave' : 'check') : open.k === 'announce' ? open.m.lines[0] : 'x' };
+      if (open && x < .6) ev = { t: 'answer', pid: open.pid || open.pids[0], call: open.id, pick: open.k === 'react' ? ['calm', 'pockets', 'asleep'][Math.floor(R() * 3)] : open.k === 'ticket' ? (R() < .6 ? 'wave' : 'check') : open.k === 'announce' ? open.m.lines[0] : 'x' };
       else if (x < .7) ev = { t: 'say', pid: pidOf('Q'), line: 'tt-coming' }; else if (x < .75) ev = { t: 'order', pid: pidOf('R'), item: 'samosa' };
       const oa = a.apply(ev, t), ob = b.apply(ev, t);
       const others = o => JSON.stringify(o.filter(m => m.to !== pidOf('P')));
       const shown = o => o.some(m => m.to !== pidOf('P') && m.m.t === 'log' && /TICKETS\.results\.(catch|falseCatch|bluff|wave)/.test(m.m.src) && m.m.v.seat === a.seat('P') && !m.m.v.sim);
-      if (shown(oa) || shown(ob)) { revealed = true; break; }                // the truth is out: from here on the two coaches may differ
+      if (shown(oa) || shown(ob)) {                                          // the truth is out: from here on the two coaches may differ
+        revealed = true;
+        if (waveAt !== null) {                                               // it follows a wave: 25 s after it to the millisecond, or sooner because the TT's round ended
+          if (a.now > due + 1e-6) throw Error(`seed ${seed}: the truth about a wave came ${(a.now - due).toFixed(3)} s late`);
+          if (Math.abs(a.now - due) < 1e-6) onTime++; else early++;
+          if (byHuman && !(shown(oa) && shown(ob))) throw Error(`seed ${seed}: with a human TT both coaches must show the truth in the same moment`);
+          const told = o => o.filter(m => m.to === pidOf('T') && m.m.t === 'result' && typeof m.m.ok === 'boolean' && m.m.tk && m.m.v.seat === a.seat('P')).length;
+          if (byHuman && (told(oa) !== 1 || told(ob) !== 1)) throw Error(`seed ${seed}: the TT gets the truth once, in both coaches`);
+        }
+        break;
+      }
       cmp++; if (others(oa) !== others(ob)) throw Error(`seed ${seed} at ${(a.now - a.dep).toFixed(1)}: others received different messages before the reveal:\n  ${others(oa).slice(0, 400)}\n  ${others(ob).slice(0, 400)}`);
       for (const x of 'TQR') { const va = JSON.stringify(E.view(a.st, pidOf(x), t)), vb = JSON.stringify(E.view(b.st, pidOf(x), t)); if (va !== vb) throw Error(`seed ${seed}: view() of ${x} depends on P's hidden ticket`); }
+      if (E.due(a.st) !== E.due(b.st)) throw Error(`seed ${seed}: the next wake-up depends on P's hidden ticket`);   // not even the timing of what follows
+      if (a.st.rng !== b.st.rng) throw Error(`seed ${seed}: the generator moved differently, so later draws would tell`);
+      const ta = a.P('P').tk, tb = b.P('P').tk;
+      if (waveAt !== null) inDelay++;                                        // this event fell between the wave and the truth, and told nobody anything
+      else if (ta && ta.st === 3) {
+        waveAt = a.now; due = ta.rev; byHuman = !!ta.by; waves++;
+        if (!tb || tb.st !== 3 || tb.rev !== due || !!tb.by !== byHuman) throw Error(`seed ${seed}: the twin was not waved on in the same way`);
+        if (Math.abs(due - waveAt - 25) > .001) throw Error(`seed ${seed}: the truth is due ${(due - waveAt).toFixed(3)} s after the wave, not 25`);
+      }
     }
+    if (waveAt !== null && !revealed) never++;                               // cannot be: one of the twins always carries a faulty ticket, and that one is told on
     n++;
   }
-  ok(n >= 30, 'too few coaches with a dealt ticket');
-  return `${n} pairs of coaches that differ only in one hidden ticket, ${cmp} event outputs and 3 views each compared`;
+  ok(n >= 90, 'too few coaches with a dealt ticket'); eq(never, 0, 'every wave was followed by the truth'); ok(waves >= 30 && onTime >= 15 && inDelay >= 100, `too few waves to speak of the delay (${waves} waves, ${onTime} on time, ${inDelay} events in between)`);
+  return `${n} pairs of coaches that differ only in one hidden ticket, ${cmp} event outputs, 3 views, the next wake-up and the generator compared each time; ${waves} waves: ${inDelay} events between wave and truth told nobody anything, the truth came at 25.000 s in ${onTime} and with the end of the round in ${early}`;
 });
-
-check('pantry: pour pay and tips, the order book, treat pricing, stock, the holder cannot order', () => {
+check('pantry: pour pay and tips (the tip only for simulated orders, never more than a person paid), the order book, treat pricing, stock', () => {
   const k = new Coach({ at: 100, seed: 5 }); for (const x of 'ABC') k.join(x);
   eq(k.last('A', 'welcome').menu.items.map(i => [i.id, i.price, i.stock]), [['cutting-chai', 2, undefined], ['samosa', 4, undefined], ['vada-pav', 5, undefined], ['tomato-soup', 8, 6]], 'the menu after Mumbai');
   // simulated pantry: served 12 to 20 s after the order
@@ -547,7 +613,16 @@ check('pantry: pour pay and tips, the order book, treat pricing, stock, the hold
   k.go(k.tr.stops[1].arr - k.dep); const menu = k.last('C', 'menu').menu; eq([menu.at, menu.items[3].id, menu.items[3].stock], ['thane', 'misal-pav', 6], 'the next station\'s special, restocked');
   // ordering and leaving: the money is gone, nothing comes back, nothing is minted
   const k2 = new Coach({ at: 100 }); k2.join('A'); k2.join('B'); k2.do('B', { t: 'order', item: 'samosa' }); k2.gone('B'); k2.wait(60); k2.join('B'); eq(k2.last('B', 'welcome').you.wallet, 46, 'ordered, left, came back: 46'); eq(k2.last('B', 'welcome').you.tasted, ['samosa'], 'the samosa was served meanwhile');
-  return 'tips 2 / 1 / 0, treat 6 heads, three open orders, stock 6 and restock, no refund';
+  // a friend who orders the cheapest item cannot make the pantry rich: the pay is never more than the order cost (a coach of its own, so the stock above is not touched)
+  { const k = new Coach({ at: 100, seed: 6 }); for (const x of 'AB') k.join(x); k.do('A', { t: 'hand', role: 'pantry' });
+    const pour = (item, d) => { k.wait(.5); k.do('B', { t: 'order', item }); const c = k.got('A', 'call').filter(m => m.kind === 'pour' && !m.sim).pop(), w = k.wallet('A'); k.do('A', { t: 'answer', call: c.id, pick: c.c + d }); return k.wallet('A') - w; };
+    { const both = k.wallet('A') + k.wallet('B'); eq(pour('cutting-chai', 0), 2, 'a 2-chillar chai, poured perfectly: half of 2 plus tip 2 would be 3, capped at the 2 it cost'); eq(k.wallet('A') + k.wallet('B'), both, 'buyer and pantry together are no richer'); }
+    for (const it of k.last('A', 'welcome').menu.items) { k.P('B').w = 50; const both = k.wallet('A') + k.wallet('B'), got = pour(it.id, 0); eq(got, Math.min(it.price, Math.ceil(it.price / 2) + 2), `${it.id}: half the price rounded up plus the tip, at most the price`); ok(got <= it.price && k.wallet('A') + k.wallet('B') <= both, `${it.id}: the pair gains nothing`); }
+    for (const it of [...C.MENU.staples, ...C.MENU.regional, ...C.MENU.specials]) ok(Number.isInteger(it.price) && it.price >= 1 && Math.min(it.price, Math.ceil(it.price / 2) + 2) <= it.price, `${it.id}: the rule holds for every price on the menu`);
+    // simulated passengers pay from thin air, so their orders pay the tip only: 2 in the band, 1 within .10, 0 otherwise, whatever the item costs
+    const seenSim = new Set(), simPour = d => { const c = k.until('A', 'pour', 900, q => q.m.sim && !seenSim.has(q.id)); seenSim.add(c.id); const w = k.wallet('A'), r = k.do('A', { t: 'answer', call: c.id, pick: c.c + d }).find(m => m.t === 'result' && m.call === c.id); return [k.wallet('A') - w, r.pay, r.grade]; };
+    eq(simPour(.03), [2, 2, 'perfect'], 'simulated order, in the band: tip 2 and nothing else'); eq(simPour(.08), [1, 1, 'over'], 'within .10: tip 1'); eq(simPour(-.2), [0, 0, 'short'], 'further off: nothing'); }
+  return 'tips 2 / 1 / 0, a person\'s order pays half its price plus the tip and never more than the price, a simulated order the tip only; treat 6 heads, three open orders, stock 6 and restock, no refund';
 });
 
 check('money: no path mints chillar (replays, other people\'s calls, two tabs, rejoining, folded records)', () => {
@@ -611,10 +686,11 @@ check('voice signalling: only between two seats with voice on, under 8 KB, no vi
 });
 
 check('words: every line the engine sends exists in content.js and every placeholder in it has a value', () => {
-  const used = new Map(), bad = [], calls = new Map();
+  const used = new Map(), bad = [], calls = new Map(), seenLog = new Set(); let seenVoid = 0;
   const say = (src, id, v, what) => { const text = E.textOf(src, id, v); used.set(src, (used.get(src) || 0) + 1); if (!text || /[{}]|undefined|NaN|\[object/.test(text)) bad.push(`${what} ${src} ${id} ${JSON.stringify(v)} -> ${JSON.stringify(text)}`); return text; };
   const tap = m => {
-    if (m.t === 'log') say(m.src, m.id, m.v, 'log');
+    if (m.t === 'log') { say(m.src, m.id, m.v, 'log'); if (m.src === 'LOG') seenLog.add(m.id); }
+    if (m.t === 'result' && m.void) { if (!m.line || m.line.id !== 'withdrawn') bad.push('a withdrawn call without its line: ' + JSON.stringify(m)); else seenVoid++; }
     if (m.t === 'said') say(m.src, m.line, {}, 'said');
     if (m.t === 'welcome') for (const e of m.log) say(e.src, e.id, e.v, 'welcome.log');
     if (m.t === 'call') { calls.set(m.id, m); if (m.kind === 'card') say('DRIVER.calls', m.card, m.v, 'card'); if (m.kind === 'pour' && m.line) say('PANTRY.orders', m.line, m, 'pour'); if (m.kind === 'announce') for (const l of m.lines) say('ANNOUNCE', l, m, 'announce'); if (m.kind === 'ticket' && m.react) say('TICKETS.reactions.tt', m.react, m, 'reaction'); if (m.kind === 'react') for (const r of m.reactions) say('TICKETS.reactions', r, {}, 'reaction label'); }
@@ -635,6 +711,8 @@ check('words: every line the engine sends exists in content.js and every placeho
   for (const id of Object.keys(C.LOG)) say('LOG', id, person, 'pool');
   if (bad.length) throw Error(`${bad.length} line(s) do not resolve, first:\n          ` + bad.slice(0, 4).join('\n          '));
   eq(E.textOf('LOG', 'roleTaken', person), `${C.nameOf(C.TITLES[0].id, 'DM')} is now TT`, 'a person and a role in words'); eq(E.textOf('DRIVER', 'record', person), `Best stop at Surat today: 0.8 m, ${clockText(DEP_N)}`, 'a station and a time in words');
+  eq(ROUTE.stations.map(x => E.textOf('LOG', 'arrived', { station: x.id }).split('.')[0]), ROUTE.stations.map(x => 'Arrived at ' + C.STATION_NAMES[x.id]), 'every station is shown by its name from content'); eq(C.stationName('bkc'), 'Mumbai', 'Mumbai for bkc');
+  for (const id of ['guardSim', 'stopBonus']) ok(used.get('LOG') && seenLog.has(id), `the coach log line ${id} was never sent in five trips`); ok(seenVoid > 0, 'no withdrawn call carried the line for it');
   eq(E.textOf('LOG', 'no-such-line', {}), '', 'a line content does not have is an empty text, not a crash'); eq(E.textOf('NO.SUCH.PLACE', 'x'), '', 'nor is an unknown pool');
   return `${[...used.values()].reduce((a, b) => a + b, 0)} lines from ${used.size} pools, five trips`;
 });
@@ -726,6 +804,41 @@ check('solo: one human who does nothing still sees a living coach', () => {
   eq(k.wallet('A'), 50 + 55 + 4 * k.P('A').bl + 3 * box.filter(m => m.t === 'result' && m.how === 'sorry').length - box.filter(m => m.t === 'wallet' && m.why === 'fine').reduce((a, m) => a - m.d, 0), 'wallet = 50 + stamps + what the hidden tickets did');
   const per = (k.tr.close + 400 - k.dep) / k.ticks; ok(per >= 5, `a tick every ${per.toFixed(1)} s on average`);
   return `${k.ticks} ticks in ${hours.toFixed(2)} h = one per ${per.toFixed(1)} s; ${box.length} messages, ${n('log')} log lines, wallet ${k.wallet('A')}`;
+});
+
+// Three people hold the three jobs for a whole trip and play them well: what does a minute of each pay?
+// Well = 92 % of the cards and tickets right, a reaction of 0.7 to 2.1 s, the brake within 0.35 s, the pour within .07 of the line.
+function earnings(seed, dep) {
+  const k = new Coach({ at: -100, seed, dep, kind: 'pub' }), R = mulberry(seed * 31 + 7), plan = new Map(), wrong = ans => C.DRIVER.controls.map(x => x.id).find(x => x !== ans);
+  for (const x of 'DTPX') k.join(x); k.do('D', { t: 'hand', role: 'driver' }); k.do('T', { t: 'hand', role: 'tt' }); k.do('P', { t: 'hand', role: 'pantry' });
+  const decide = c => {
+    const pid = c.pid || c.pids[0], d = .7 + R() * 1.4, ans = (pick, delay = d, ms) => ({ id: c.id, at: c.at + delay, ev: { t: 'answer', pid, call: c.id, pick, ...(ms === undefined ? {} : { ms }) } });
+    if (c.k === 'card') return ans(R() < .92 ? c.ans : wrong(c.ans), d, d * 1000);
+    if (c.k === 'vigil' || c.k === 'depart' || c.k === 'hornreq') return ans(c.k === 'hornreq' ? 'horn' : 'power');
+    if (c.k === 'brake') { const e = (R() - .5) * .7; return { id: c.id, at: c.m.target + e, ev: { t: 'answer', pid, call: c.id, ms: e * 1000 } }; }
+    if (c.k === 'ticket') return ans(c.human ? (c.m.react === 'calm' || R() < .5 ? 'wave' : 'check') : (!!c.f === (R() < .92) ? 'check' : 'wave'), 2 + R() * 3);
+    if (c.k === 'pour') return ans(c.m.c + (R() * 2 - 1) * .07, 2 + R() * 4);
+    if (c.k === 'react') return ans(c.m.reactions[Math.floor(R() * c.m.reactions.length)], 1 + R() * 3);
+    return ans(c.k === 'announce' ? c.m.lines[0] : 'x', 1 + R() * 2);
+  };
+  for (;;) {
+    for (const c of k.st.calls) if (!plan.has(c.id)) plan.set(c.id, decide(c));
+    for (const id of [...plan.keys()]) if (!k.st.calls.some(c => c.id === id)) plan.delete(id);
+    let first = null; for (const x of plan.values()) if (!x.sent && (!first || x.at < first.at)) first = x;
+    const d = E.due(k.st), t = Math.min(d, first ? first.at : Infinity);
+    if (!(t < k.tr.arr + 5)) break;
+    if (first && first.at <= d) { first.sent = true; k.apply(first.ev, Math.max(first.at, k.now)); } else k.apply({ t: 'tick' }, Math.max(d, k.now));
+  }
+  const min = (k.tr.arr - k.dep) / 60, sum = (x, whys) => k.all.filter(o => o.to === pidOf(x) && o.m.t === 'wallet' && whys.includes(o.m.why) && o.at >= k.dep).reduce((a, o) => a + o.m.d, 0) / min;
+  for (const x of 'DTP') { const sh = k.got(x, 'shift'); if (sh.filter(m => m.ev === 'up').length !== 1 || sh.some(m => m.ev === 'relieved' || m.ev === 'over')) throw Error(`${x} did not hold the job for the whole trip: ${sh.map(m => m.ev).join(' ')}`); }
+  return { driver: sum('D', ['call']), tt: sum('T', ['call', 'wave']), pantry: sum('P', ['pour']), min };
+}
+check('earnings: a minute of each job pays about the same when it is played well (6 to 9 chillar)', () => {
+  const runs = [[3, DEP_N], [4, DEP_S], [5, DEPS[2]], [6, DEPS[7]]].map(([seed, dep]) => earnings(seed, dep)), avg = j => runs.reduce((a, r) => a + r[j], 0) / runs.length, jobs = ['driver', 'tt', 'pantry'], rate = jobs.map(avg);
+  for (const r of runs) for (const j of jobs) ok(r[j] >= 5.5 && r[j] <= 9.5, `${j} earned ${r[j].toFixed(1)} a minute in one of the trips`);
+  jobs.forEach((j, i) => ok(rate[i] >= 6 && rate[i] <= 9, `${j}: ${rate[i].toFixed(2)} chillar a minute, outside 6 to 9`));
+  ok(Math.max(...rate) / Math.min(...rate) <= 1.3, `the best job pays ${(Math.max(...rate) / Math.min(...rate)).toFixed(2)} times the worst`);
+  return `chillar a minute, played well, over ${runs.length} whole trips: driver ${rate[0].toFixed(1)} · TT ${rate[1].toFixed(1)} · pantry ${rate[2].toFixed(1)}  (single trips: ${runs.map(r => jobs.map(j => r[j].toFixed(1)).join('/')).join(', ')})`;
 });
 
 check('laziness: wake-ups per hour', () => {

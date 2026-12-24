@@ -16,7 +16,7 @@ export const HELLO = 15;                       // s a socket may stay without `h
 export const MSG_MAX = 16384, KILL_MAX = 65536; // bytes: a message that is refused, a message that closes the socket
 export const STRIKES = 5;                      // messages no honest client sends, before the socket is closed
 export const BUCKET = [150, 50], DROPS = [300, 5]; // per socket: [burst, per second] of messages let through; of messages dropped before it is closed
-export const SAVE = 25;                        // s at least between two writes of a coach's state to storage
+export const SAVE = 50;                        // s at least between two writes of a coach's state to storage
 export const SOCKETS_SPARE = 4;                // sockets a coach takes beyond its seats (a second tab on its way in, a socket yet to say hello)
 export const ADDR_UPGRADES = [120, 2];         // per address and Worker isolate: [burst, per second] of coach sockets and seat requests
 export const ADDR_BOARDS = [40, 600];          // per address and train: boardings, in how many seconds
