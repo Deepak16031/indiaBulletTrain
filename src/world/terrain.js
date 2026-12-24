@@ -134,11 +134,12 @@ vec3 normal = normalize( ( viewMatrix * vec4( nW, 0.0 ) ).xyz ); vec3 nonPerturb
   const speck = document.createElement('canvas'); speck.width = speck.height = 2;
   const img = (u, half) => blob(u).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...(half ? { resizeWidth: 512, resizeHeight: 512, resizeQuality: 'high' } : {}) }));
   async function load(t) {
-    t.state = 1; loading++;
+    t.state = 1; loading++; const small = ctx.mobile && self.LINE_PACKED && t.k > 0 && t.k < TOP; // a phone takes half-size heights for all but the ground it rides over
     try {
-      const [c, h] = await Promise.all([t.bare ? null : img(`public/tiles/${t.key}.webp`, !(t.sharp ??= !thrifty)), img(`public/tiles/${t.key}.png`)]);
-      await turn(); cx.drawImage(h, 0, 0); const d = cx.getImageData(0, 0, 257, 257).data, H = t.H = new Float32Array(257 * 257); let lo = 1e9, hi = -1e9;
-      for (let i = 0; i < H.length; i++) { const v = H[i] = (d[i * 4] * 256 + d[i * 4 + 1]) / 8 - 100; if (v < lo) lo = v; if (v > hi) hi = v; } h.close();
+      const [c, h] = await Promise.all([t.bare ? null : img(`public/tiles/${t.key}.webp`, !(t.sharp ??= !thrifty)), img(`public/tiles/${t.key}${small ? '.h' : ''}.png`)]);
+      await turn(); cx.drawImage(h, 0, 0); const e = small ? 129 : 257, d = cx.getImageData(0, 0, e, e).data, H = t.H = new Float32Array(257 * 257); let lo = 1e9, hi = -1e9;
+      const m2 = small ? 2 : 1; for (let j = 0; j < e; j++) for (let i = 0; i < e; i++) { const q = (j * e + i) * 4, v = H[j * m2 * 257 + i * m2] = (d[q] * 256 + d[q + 1]) / 8 - 100; if (v < lo) lo = v; if (v > hi) hi = v; } h.close();
+      if (small) { for (let j = 0; j < 257; j += 2) for (let i = 1, r = j * 257; i < 257; i += 2) H[r + i] = (H[r + i - 1] + H[r + i + 1]) / 2; for (let j = 1; j < 257; j += 2) for (let i = 0, r = j * 257; i < 257; i++) H[r + i] = (H[r + i - 257] + H[r + i + 257]) / 2; }
       if (t.k < 2) for (const st of ctx.line.stations) { const p = st.pos ||= ctx.line.at(st.s), c = t.S / 256; if (p.x < t.x - 500 || p.x > t.x + t.S + 500 || p.z < t.z - 500 || p.z > t.z + t.S + 500) continue; // level the ground under a station
         for (let j = 0; j < 257; j++) for (let i = 0; i < 257; i++) { const dx = t.x + i * c - p.x, dz = t.z + j * c - p.z, u = Math.abs(dx * p.tx + dz * p.tz), v = Math.abs(dx * p.nx + dz * p.nz); if (u > 420 || v > 300) continue; const f = Math.max(0, 1 - Math.max(0, u - 270) / 150) * Math.max(0, 1 - Math.max(0, v - 120) / 180), q = j * 257 + i; H[q] += ((p.y - (st.id === 'bkc' ? -25 : 16)) - .12 - H[q]) * f * f * (3 - 2 * f); } }
       t.lo = lo - 2; t.hi = hi + 2; await turn();
