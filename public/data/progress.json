@@ -1,0 +1,2304 @@
+{
+ "meta": {
+  "project": "Mumbai-Ahmedabad High Speed Rail (MAHSR)",
+  "compiled": "2026-12-24",
+  "rules": "null = not found, never estimated. derived=true marks arithmetic on sourced figures. NHSRCL press releases have no stable per-item URL since the site redesign, so source is the list page and sourceDetail gives date and title.",
+  "unitNotes": "Track km = 2 x route km."
+ },
+ "headline": {
+  "viaductKm": {
+   "value": 378,
+   "total": null,
+   "unit": "km",
+   "asOf": "2026-12-23",
+   "source": "https://deshgujarat.com/2026/12/24/surat-vapi-bullet-train-section-completes-civil-works-80-track-laying-done/",
+   "sourceDetail": "DeshGujarat 24 Dec 2026, reporting the Lok Sabha reply by Railway Minister Ashwini Vaishnaw",
+   "note": "NHSRCL and Parliament quote this against the 508 km corridor. 508 km is not the viaduct scope: it includes a 21 km tunnel, about 6.4 km of mountain tunnels and earthworks, so do not present value/508 as \"% of viaduct\". Total viaduct scope was not found as one figure.",
+   "quotedAgainstCorridorKm": 508,
+   "label": "Reported as \"girders\" (Parliament) and as \"viaduct\" by ANI",
+   "alternatives": [
+    {
+     "value": 376,
+     "total": null,
+     "unit": "km",
+     "asOf": "2026-11-30",
+     "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-project-376-km-of-viaduct-completed-track-linking-work-progresses-to-116-km",
+     "sourceDetail": "Swarajya 18 Dec 2026, reporting NHSRCL monthly update for end-November 2026",
+     "note": "NHSRCL monthly figure, one month earlier"
+    }
+   ],
+   "alsoReportedBy": [
+    "https://newsable.asianetnews.com/india/india-s-bullet-train-project-shows-steady-progress-minister-confirms-articleshow-h16t6v5"
+   ]
+  },
+  "girderKm": {
+   "value": 378,
+   "total": null,
+   "unit": "km",
+   "asOf": "2026-12-23",
+   "source": "https://deshgujarat.com/2026/12/24/surat-vapi-bullet-train-section-completes-civil-works-80-track-laying-done/",
+   "sourceDetail": "DeshGujarat 24 Dec 2026, reporting the Lok Sabha reply by Railway Minister Ashwini Vaishnaw",
+   "note": "Same quantity as viaductKm. Do not add the two or show them as separate progress.",
+   "quotedAgainstCorridorKm": 508
+  },
+  "pierKm": {
+   "value": 461,
+   "total": null,
+   "unit": "km",
+   "asOf": "2026-12-23",
+   "source": "https://deshgujarat.com/2026/12/24/surat-vapi-bullet-train-section-completes-civil-works-80-track-laying-done/",
+   "sourceDetail": "DeshGujarat 24 Dec 2026, reporting the Lok Sabha reply by Railway Minister Ashwini Vaishnaw",
+   "quotedAgainstCorridorKm": 508,
+   "alternatives": [
+    {
+     "value": 460,
+     "total": null,
+     "unit": "km",
+     "asOf": "2026-11-30",
+     "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-project-376-km-of-viaduct-completed-track-linking-work-progresses-to-116-km",
+     "sourceDetail": "Swarajya 18 Dec 2026, reporting NHSRCL monthly update for end-November 2026"
+    }
+   ]
+  },
+  "foundationKm": {
+   "value": 436,
+   "total": null,
+   "unit": "km",
+   "asOf": "2026-03-13",
+   "source": "https://swarajyamag.com/infrastructure/mumbaiahmedabad-bullet-train-427-km-of-piers-built-336-km-of-girder-launching-completed-across-indias-first-high-speed-rail-corridor",
+   "sourceDetail": "Swarajya 13 Mar 2026, reporting a Rajya Sabha reply",
+   "note": "Derived: Gujarat 352 + Maharashtra 84, as stated in the reply. No later whole-project figure found; stale against the December pier figure, so do not show it beside December numbers without its date.",
+   "derived": true
+  },
+  "trackBedKm": {
+   "value": 255,
+   "total": null,
+   "unit": "route km",
+   "asOf": "2026-12-23",
+   "source": "https://deshgujarat.com/2026/12/24/surat-vapi-bullet-train-section-completes-civil-works-80-track-laying-done/",
+   "sourceDetail": "DeshGujarat 24 Dec 2026, reporting the Lok Sabha reply by Railway Minister Ashwini Vaishnaw",
+   "note": "Unit printed only as \"km\". Read as route km because it continues the 2026 route-km series.",
+   "quotedAgainstCorridorKm": 508
+  },
+  "trackLinkingKm": {
+   "value": 116,
+   "total": null,
+   "unit": "km",
+   "asOf": "2026-11-30",
+   "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-project-376-km-of-viaduct-completed-track-linking-work-progresses-to-116-km",
+   "sourceDetail": "Swarajya 18 Dec 2026, reporting NHSRCL monthly update for end-November 2026",
+   "note": "Source does not say whether route or track km."
+  },
+  "oheKm": {
+   "value": 223,
+   "total": null,
+   "unit": "km",
+   "asOf": "2026-12-23",
+   "source": "https://deshgujarat.com/2026/12/24/surat-vapi-bullet-train-section-completes-civil-works-80-track-laying-done/",
+   "sourceDetail": "DeshGujarat 24 Dec 2026, reporting the Lok Sabha reply by Railway Minister Ashwini Vaishnaw",
+   "quotedAgainstCorridorKm": 508
+  },
+  "oheMasts": {
+   "value": 9900,
+   "total": 22000,
+   "unit": "masts (more than)",
+   "asOf": "2026-11-30",
+   "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-project-376-km-of-viaduct-completed-track-linking-work-progresses-to-116-km",
+   "sourceDetail": "Swarajya 18 Dec 2026, reporting NHSRCL monthly update for end-November 2026",
+   "note": "Total is \"nearly 22,000\" including depots (NHSRCL, 22 Jul 2026). NHSRCL overview and PIB (Jun 2026) say \"more than 20,000\".",
+   "totalSource": {
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2026-07-22: \"Powering India's First Bullet Train: Electrification Works Gain Pace\""
+   }
+  },
+  "noiseBarriersKm": {
+   "value": 303,
+   "total": null,
+   "unit": "km",
+   "asOf": "2026-11-30",
+   "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-project-376-km-of-viaduct-completed-track-linking-work-progresses-to-116-km",
+   "sourceDetail": "Swarajya 18 Dec 2026, reporting NHSRCL monthly update for end-November 2026",
+   "note": "Whole-project total length not found."
+  },
+  "riverBridges": {
+   "value": 19,
+   "total": 25,
+   "unit": "bridges",
+   "asOf": "2026-12-23",
+   "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-80-per-cent-track-laying-completed-on-97-km-surat-vapi-section-ahead-of-2027-launch",
+   "sourceDetail": "Swarajya 23 Dec 2026, reporting the Lok Sabha reply",
+   "note": "The 19th bridge is not named in any source found.",
+   "alternatives": [
+    {
+     "value": 18,
+     "total": 25,
+     "unit": "bridges",
+     "asOf": "2026-11-30",
+     "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-project-376-km-of-viaduct-completed-track-linking-work-progresses-to-116-km",
+     "sourceDetail": "Swarajya 18 Dec 2026, reporting NHSRCL monthly update for end-November 2026"
+    }
+   ]
+  },
+  "steelBridges": {
+   "value": 16,
+   "total": 28,
+   "unit": "bridges",
+   "asOf": "2026-11-30",
+   "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-project-376-km-of-viaduct-completed-track-linking-work-progresses-to-116-km",
+   "sourceDetail": "Swarajya 18 Dec 2026, reporting NHSRCL monthly update for end-November 2026"
+  },
+  "pscBridges": {
+   "value": 5,
+   "total": null,
+   "unit": "bridges",
+   "asOf": "2026-03-29",
+   "source": "https://newsable.asianetnews.com/business/mumbaiahmedabad-bullet-train-343-km-viaduct-434-km-pier-work-done-articleshow-zeig8gp",
+   "sourceDetail": "Asianet Newsable 2 Apr 2026, NHSRCL figures",
+   "note": "Total planned not found."
+  },
+  "mountainTunnels": {
+   "value": 4,
+   "total": 8,
+   "unit": "tunnels excavated",
+   "asOf": "2026-12-23",
+   "source": "https://newsable.asianetnews.com/india/india-s-bullet-train-project-shows-steady-progress-minister-confirms-articleshow-h16t6v5",
+   "sourceDetail": "ANI via Asianet Newsable, 24 Dec 2026",
+   "note": "7 in Palghar (Maharashtra) and 1 in Valsad (Gujarat). Excavated means breakthrough, not fitted out."
+  },
+  "natmTunnelKm": {
+   "value": 4.881,
+   "total": 4.881,
+   "unit": "km",
+   "asOf": "2025-09-20",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2025-09-20: \"5 km Tunnel Completed Between Ghansoli and Shilphata\"",
+   "note": "Rounded to 5 km by NHSRCL and 4.8 km by Parliament. Excavation complete; lining under way (2 Apr 2026)."
+  },
+  "tbmLaunched": {
+   "value": 2,
+   "total": 2,
+   "unit": "TBMs",
+   "asOf": "2026-07-18",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2026-07-18: \"Second Tunnel Boring Machine Starts to Excavate\"",
+   "note": "Earlier releases (2022-2024) planned three TBMs."
+  },
+  "tbmBoredMetres": {
+   "value": null,
+   "total": 16000,
+   "unit": "m",
+   "asOf": "2026-12-24",
+   "source": null,
+   "note": "NOT FOUND. No source gives metres bored or rings built. 16 km is the TBM scope; 6 km and 10 km are drive lengths, not progress.",
+   "totalSource": {
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2026-07-18: \"Second Tunnel Boring Machine Starts to Excavate\""
+   }
+  },
+  "physicalProgressPct": {
+   "value": 62.16,
+   "total": 100,
+   "unit": "%",
+   "asOf": "2026-07-31",
+   "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-indias-first-high-speed-rail-project-achieves-6216-per-cent-physical-progress-rs-90967-crore-spent-so-far",
+   "sourceDetail": "Swarajya 11 Sep 2026, reporting MoSPI flash report for July 2026",
+   "note": "Latest found. Nothing later found in MoSPI or PIB material."
+  },
+  "financialSpentCrore": {
+   "value": 90967,
+   "total": 108000,
+   "unit": "Rs crore",
+   "asOf": "2026-07-31",
+   "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-indias-first-high-speed-rail-project-achieves-6216-per-cent-physical-progress-rs-90967-crore-spent-so-far",
+   "sourceDetail": "Swarajya 11 Sep 2026, reporting MoSPI flash report for July 2026",
+   "note": "Total is the sanctioned cost, not the likely final cost."
+  },
+  "costSanctionedCrore": {
+   "value": 108000,
+   "total": null,
+   "unit": "Rs crore",
+   "asOf": "2026-07-31",
+   "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-indias-first-high-speed-rail-project-achieves-6216-per-cent-physical-progress-rs-90967-crore-spent-so-far",
+   "sourceDetail": "Swarajya 11 Sep 2026, reporting MoSPI flash report for July 2026"
+  },
+  "costRevisedEstimateCrore": {
+   "value": 198000,
+   "total": null,
+   "unit": "Rs crore",
+   "asOf": "2026-01-03",
+   "source": "https://www.deccanherald.com/india/mumbai-ahmedabad-bullet-train-cost-may-rise-to-rs-198-lakh-crore-due-to-delays-3850615",
+   "sourceDetail": "Deccan Herald 3 Jan 2026, quoting a top railway official",
+   "note": "Estimate quoted by a railway official (\"likely to touch\"), not an approved cost. On 23 Dec 2026 the Ministry said final cost can only be ascertained after associated works are complete."
+  },
+  "landAcquiredHa": {
+   "value": 1389.5,
+   "total": 1389.5,
+   "unit": "ha",
+   "asOf": "2026-12-24",
+   "source": "https://newsable.asianetnews.com/india/india-s-bullet-train-project-shows-steady-progress-minister-confirms-articleshow-h16t6v5",
+   "sourceDetail": "ANI via Asianet Newsable, 24 Dec 2026"
+  }
+ },
+ "timeSeries": {
+  "note": "Points mix two publishers (NHSRCL and Parliament). Track bed is split into trackBedTrackKm and trackBedRouteKm; do not plot them on one line. Many values are stated as \"over X\".",
+  "points": [
+   {
+    "asOf": "2021-07-31",
+    "viaductKm": null,
+    "pierKm": null,
+    "milestone": "first pier",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2021-07-31: \"NHSRCL casts first full height pier on MAHSR corridor\"",
+    "note": "First full-height pier cast (chainage 167, near Vapi). Milestone, no km figure."
+   },
+   {
+    "asOf": "2021-11-25",
+    "viaductKm": null,
+    "pierKm": null,
+    "milestone": "first girder",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2021-11-25: \"NHSRCL Erects First Full Span 40 mtrs Box Girder\"",
+    "note": "First 40 m girder erected (chainage 238). Milestone, no km figure."
+   },
+   {
+    "asOf": "2022-02-17",
+    "viaductKm": null,
+    "pierKm": 20,
+    "foundationKm": 30,
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2022-02-17: \"Smt. Darshana Jardosh inspects MAHSR construction activity between Surat & Vapi\""
+   },
+   {
+    "asOf": "2022-06-30",
+    "viaductKm": 1,
+    "pierKm": null,
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2023-11-23: \"100 km of viaducts are ready; 250 km of Pier Work is also Completed\""
+   },
+   {
+    "asOf": "2022-07-12",
+    "viaductKm": null,
+    "pierKm": 75.1,
+    "foundationKm": 88.4,
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2022-07-12: \"Completion of 75 Kms of Pier Work\""
+   },
+   {
+    "asOf": "2022-10-31",
+    "viaductKm": 9.2,
+    "pierKm": 100,
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2022-10-31: \"Completion of 100 Kms of Pier Work\""
+   },
+   {
+    "asOf": "2023-04-22",
+    "viaductKm": 50,
+    "pierKm": null,
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2023-11-23: \"100 km of viaducts are ready; 250 km of Pier Work is also Completed\""
+   },
+   {
+    "asOf": "2023-11-23",
+    "viaductKm": 100,
+    "pierKm": 250,
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2023-11-23: \"100 km of viaducts are ready; 250 km of Pier Work is also Completed\"",
+    "note": "Date is the publication date."
+   },
+   {
+    "asOf": "2024-01-08",
+    "viaductKm": 120.4,
+    "pierKm": 271,
+    "foundationKm": 294.5,
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2024-01-08: \"Completion of 100% Land Acquisition for MAHSR Corridor\""
+   },
+   {
+    "asOf": "2024-09-20",
+    "viaductKm": 213,
+    "pierKm": null,
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2024-09-20: \"Casting of 1000 Full Span Box Girders\"",
+    "note": "Stated for Gujarat; Maharashtra had no launched viaduct yet."
+   },
+   {
+    "asOf": "2024-12-23",
+    "viaductKm": 243,
+    "pierKm": 352,
+    "foundationKm": 362,
+    "noiseBarriersKm": 103,
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2024-12-23: \"200,000 Noise Barriers Installed along the 100 km Viaduct\"",
+    "note": "Viaduct stated as \"over 243\"."
+   },
+   {
+    "asOf": "2025-01-13",
+    "viaductKm": 253,
+    "pierKm": 358,
+    "noiseBarriersKm": 112,
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2025-01-13: \"Another 210 m long bridge crossing NH-48 completed\""
+   },
+   {
+    "asOf": "2025-01-21",
+    "viaductKm": 255,
+    "pierKm": null,
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2025-01-21: \"First Full Span 40 Mtrs Box Girder cast for the Maharashtra section\""
+   },
+   {
+    "asOf": "2025-02-13",
+    "viaductKm": 260,
+    "pierKm": 360,
+    "noiseBarriersKm": 100,
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2025-02-13: \"9th Foundation Day\"",
+    "note": "Both stated as \"more than\". Noise barrier figure lower than 13 Jan (112) because it is a rounded \"over 100 km\"."
+   },
+   {
+    "asOf": "2025-04-21",
+    "viaductKm": 293,
+    "pierKm": 375,
+    "foundationKm": 394,
+    "noiseBarriersKm": 150,
+    "trackBedTrackKm": 143,
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2025-04-21: \"Mumbai-Ahmedabad Bullet Train Project\""
+   },
+   {
+    "asOf": "2025-05-20",
+    "viaductKm": 300,
+    "pierKm": 383,
+    "foundationKm": 401,
+    "trackBedTrackKm": 157,
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2025-05-20: \"300 km of Viaducts Completed\""
+   },
+   {
+    "asOf": "2025-06-03",
+    "viaductKm": 304,
+    "pierKm": 388,
+    "trackBedTrackKm": 163,
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2025-06-03: \"Vapi Bullet Train Station\""
+   },
+   {
+    "asOf": "2025-08-27",
+    "viaductKm": 317,
+    "pierKm": 396,
+    "foundationKm": 407,
+    "noiseBarriersKm": 195,
+    "trackBedTrackKm": 198,
+    "oheKm": 40,
+    "oheMasts": 1600,
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2025-08-27: \"Mumbai-Ahmedabad Bullet Train Project Status\""
+   },
+   {
+    "asOf": "2025-09-20",
+    "viaductKm": 321,
+    "pierKm": 398,
+    "noiseBarriersKm": 206,
+    "trackBedTrackKm": 206,
+    "oheKm": 48,
+    "oheMasts": 2000,
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2025-09-20: \"5 km Tunnel Completed Between Ghansoli and Shilphata\""
+   },
+   {
+    "asOf": "2025-09-27",
+    "viaductKm": 323,
+    "pierKm": 399,
+    "noiseBarriersKm": 210,
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2025-09-27: \"Surat Bullet Train station to redefine passenger comfort\""
+   },
+   {
+    "asOf": "2025-10-10",
+    "viaductKm": 325,
+    "pierKm": 400,
+    "noiseBarriersKm": 216,
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2025-10-13: \"Ashwini Vaishnaw visits Bilimora Bullet Train station (as on 10 Oct 2025)\""
+   },
+   {
+    "asOf": "2025-11-16",
+    "viaductKm": 326,
+    "pierKm": null,
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2025-11-16: \"Prime Minister visits under-construction Surat station\""
+   },
+   {
+    "asOf": "2025-12-19",
+    "viaductKm": 332,
+    "pierKm": 409,
+    "foundationKm": 416,
+    "trackBedRouteKm": 132,
+    "oheKm": 88,
+    "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-project-indias-first-high-speed-rail-corridor-advances-with-409-km-piers-and-132-km-track-bed-construction",
+    "sourceDetail": "Swarajya 20 Dec 2025, Rajya Sabha reply",
+    "note": "Parliament figure (\"girder launching\"); 1 km above the Ministry figure for 21 Dec."
+   },
+   {
+    "asOf": "2025-12-21",
+    "viaductKm": 331,
+    "pierKm": 410,
+    "trackBedTrackKm": 272,
+    "trackBedRouteKm": 136,
+    "trackBedRouteKmDerived": true,
+    "oheMasts": 4100,
+    "source": "https://swarajyamag.com/infrastructure/mumbaiahmedabad-bullet-train-project-331-km-of-viaduct-410-km-of-pier-work-completed",
+    "sourceDetail": "Swarajya 31 Dec 2025, quoting Railways Ministry",
+    "note": "Ministry figure; differs from Parliament two days earlier by 1 km each way. For a monotonic line use one of the two."
+   },
+   {
+    "asOf": "2026-01-11",
+    "viaductKm": 332,
+    "pierKm": 415,
+    "noiseBarriersKm": 245,
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2026-01-13: \"\"Gold Rating\" by IGBC for Sabarmati Hub (progress as on 11 Jan 2026)\""
+   },
+   {
+    "asOf": "2026-02-11",
+    "viaductKm": 334,
+    "pierKm": 417,
+    "derived": true,
+    "source": "https://pib.gov.in/PressReleasePage.aspx?PRID=2226597",
+    "sourceDetail": "PIB, Lok Sabha reply 11 Feb 2026",
+    "note": "Derived: Gujarat 331/352 + Maharashtra 3/65 as listed in the reply."
+   },
+   {
+    "asOf": "2026-03-13",
+    "viaductKm": 336,
+    "pierKm": 427,
+    "foundationKm": 436,
+    "foundationDerived": true,
+    "trackBedRouteKm": 152,
+    "oheKm": 121,
+    "source": "https://swarajyamag.com/infrastructure/mumbaiahmedabad-bullet-train-427-km-of-piers-built-336-km-of-girder-launching-completed-across-indias-first-high-speed-rail-corridor",
+    "sourceDetail": "Swarajya 13 Mar 2026, reporting a Rajya Sabha reply"
+   },
+   {
+    "asOf": "2026-03-25",
+    "viaductKm": 341,
+    "pierKm": 430,
+    "trackBedRouteKm": 174,
+    "oheKm": 153,
+    "source": "https://deshgujarat.com/2026/03/26/mumbai-ahmedabad-bullet-train-project-430-km-piers-341-km-girder-work-completed-centre/",
+    "sourceDetail": "DeshGujarat 26 Mar 2026, reporting a parliamentary reply",
+    "note": "Date of the reply (reported 25-26 Mar)."
+   },
+   {
+    "asOf": "2026-03-29",
+    "viaductKm": 343,
+    "pierKm": 434,
+    "noiseBarriersKm": 280,
+    "trackBedTrackKm": 360,
+    "trackBedRouteKm": 180,
+    "oheKm": 159,
+    "oheMasts": 6900,
+    "source": "https://newsable.asianetnews.com/business/mumbaiahmedabad-bullet-train-343-km-viaduct-434-km-pier-work-done-articleshow-zeig8gp",
+    "sourceDetail": "Asianet Newsable 2 Apr 2026, NHSRCL figures"
+   },
+   {
+    "asOf": "2026-05-31",
+    "viaductKm": 352,
+    "pierKm": 446,
+    "noiseBarriersKm": 291,
+    "trackBedRouteKm": 193,
+    "trackSlabCamKm": 78,
+    "oheKm": 185,
+    "oheMasts": 8200,
+    "source": "https://swarajyamag.com/infrastructure/indias-first-bullet-train-project-352-km-viaducts-446-km-pier-work-completed-on-mumbai-ahmedabad-high-speed-rail-corridor",
+    "sourceDetail": "Swarajya 11 Jun 2026, NHSRCL update"
+   },
+   {
+    "asOf": "2026-07-22",
+    "viaductKm": 356,
+    "pierKm": 452,
+    "trackBedRouteKm": 209,
+    "oheKm": 190,
+    "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-209-km-track-bed-ready-190-km-ohe-masts-installed",
+    "sourceDetail": "Swarajya 22 Jul 2026, Lok Sabha reply"
+   },
+   {
+    "asOf": "2026-07-31",
+    "viaductKm": 359,
+    "pierKm": 453,
+    "noiseBarriersKm": 297,
+    "trackBedRouteKm": 215,
+    "trackSlabCamKm": 91,
+    "oheKm": 200,
+    "oheMasts": 9000,
+    "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-indias-first-high-speed-rail-corridor-advances-with-359-km-viaducts-453-km-pier-work-completed",
+    "sourceDetail": "Swarajya 19 Aug 2026, NHSRCL update"
+   },
+   {
+    "asOf": "2026-08-31",
+    "viaductKm": 365,
+    "pierKm": 455,
+    "noiseBarriersKm": 299,
+    "trackBedRouteKm": 222,
+    "trackSlabCamKm": 98,
+    "oheKm": 203,
+    "oheMasts": 9100,
+    "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-365-km-viaduct-completed-over-9100-ohe-masts-installed",
+    "sourceDetail": "Swarajya 17 Sep 2026, NHSRCL update"
+   },
+   {
+    "asOf": "2026-09-30",
+    "viaductKm": 371,
+    "pierKm": 456,
+    "noiseBarriersKm": 301,
+    "trackLinkingKm": 98,
+    "oheKm": 206,
+    "oheMasts": 9300,
+    "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-project-371-km-of-viaduct-completed-over-9300-ohe-masts-installed",
+    "sourceDetail": "Swarajya 15 Oct 2026, NHSRCL update"
+   },
+   {
+    "asOf": "2026-10-31",
+    "viaductKm": 375,
+    "pierKm": 458,
+    "noiseBarriersKm": 302,
+    "trackLinkingKm": 105,
+    "oheKm": 216,
+    "oheMasts": 9700,
+    "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-project-375-km-of-viaduct-458-km-of-pier-work-and-105-km-of-track-linking-completed",
+    "sourceDetail": "Swarajya late Nov 2026, NHSRCL update for October 2026"
+   },
+   {
+    "asOf": "2026-11-30",
+    "viaductKm": 376,
+    "pierKm": 460,
+    "noiseBarriersKm": 303,
+    "trackLinkingKm": 116,
+    "oheKm": 221,
+    "oheMasts": 9900,
+    "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-project-376-km-of-viaduct-completed-track-linking-work-progresses-to-116-km",
+    "sourceDetail": "Swarajya 18 Dec 2026, reporting NHSRCL monthly update for end-November 2026"
+   },
+   {
+    "asOf": "2026-12-23",
+    "viaductKm": 378,
+    "pierKm": 461,
+    "trackBedRouteKm": 255,
+    "oheKm": 223,
+    "source": "https://deshgujarat.com/2026/12/24/surat-vapi-bullet-train-section-completes-civil-works-80-track-laying-done/",
+    "sourceDetail": "DeshGujarat 24 Dec 2026, reporting the Lok Sabha reply by Railway Minister Ashwini Vaishnaw"
+   }
+  ],
+  "financial": [
+   {
+    "asOf": "2025-06-30",
+    "physicalPct": null,
+    "spentCrore": 78839,
+    "source": "https://pib.gov.in/PressReleasePage.aspx?PRID=2153369",
+    "sourceDetail": "PIB, Lok Sabha reply"
+   },
+   {
+    "asOf": "2025-10-31",
+    "physicalPct": 55,
+    "spentCrore": 82968,
+    "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-55-per-cent-physical-progress-achieved-nearly-rs-83000-crore-spent-on-indias-first-high-speed-rail-project",
+    "sourceDetail": "Swarajya 27 Nov 2025"
+   },
+   {
+    "asOf": "2025-11-30",
+    "physicalPct": 56.6,
+    "spentCrore": 85801,
+    "source": "https://www.deccanherald.com/india/mumbai-ahmedabad-bullet-train-cost-may-rise-to-rs-198-lakh-crore-due-to-delays-3850615",
+    "sourceDetail": "Deccan Herald 3 Jan 2026, quoting a top railway official"
+   },
+   {
+    "asOf": "2025-12-31",
+    "physicalPct": null,
+    "spentCrore": 86939,
+    "source": "https://pib.gov.in/PressReleasePage.aspx?PRID=2226597",
+    "sourceDetail": "PIB, Lok Sabha reply 11 Feb 2026"
+   },
+   {
+    "asOf": "2026-01-31",
+    "physicalPct": 57,
+    "spentCrore": 86793,
+    "source": "https://swarajyamag.com/infrastructure/mumbaiahmedabad-bullet-train-project-crosses-57-per-cent-physical-progress-with-rs-86793-crore-spent-so-far",
+    "sourceDetail": "Swarajya 5 Mar 2026"
+   },
+   {
+    "asOf": "2026-03-31",
+    "physicalPct": 59.1,
+    "spentCrore": 90396,
+    "source": "https://swarajyamag.com/infrastructure/mumbaiahmedabad-bullet-train-project-at-591-per-cent-progress-over-rs-90300-crore-spent-on-indias-first-high-speed-rail-corridor",
+    "sourceDetail": "Swarajya 24 Apr 2026"
+   },
+   {
+    "asOf": "2026-06-30",
+    "physicalPct": 61,
+    "spentCrore": 90966.89,
+    "source": "https://swarajyamag.com/infrastructure/mumbaiahmedabad-bullet-train-indias-first-high-speed-rail-corridor-reaches-61-per-cent-physical-progress-rs-90966-crore-spent-so-far",
+    "sourceDetail": "Swarajya 29 Jul 2026"
+   },
+   {
+    "asOf": "2026-07-31",
+    "physicalPct": 62.16,
+    "spentCrore": 90967,
+    "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-indias-first-high-speed-rail-project-achieves-6216-per-cent-physical-progress-rs-90967-crore-spent-so-far",
+    "sourceDetail": "Swarajya 11 Sep 2026, reporting MoSPI flash report for July 2026"
+   }
+  ]
+ },
+ "stations": [
+  {
+   "name": "Mumbai (BKC)",
+   "state": "Maharashtra",
+   "chainageKm": 0.0,
+   "chainageBasis": "DERIVED by projecting the KMZ station label onto the official centreline (200 m ticks); accuracy about +/-0.1 km. Not an officially stated station chainage.",
+   "lat": 19.066923,
+   "lon": 72.864973,
+   "locationAsOf": "2021-08-03",
+   "locationSource": "https://www.nhsrcl.in/Uploads/TechnicalDetails/EN/KMZ-MAHSR(centre_line_,_station_,_maintenance_depot_,_depot)_20210803_Horizontal_alignment_data200m06.kmz",
+   "designTheme": "Clouds and crashing tides of the Arabian Sea (entry structure)",
+   "designThemeAsOf": "2026-12-24",
+   "designThemeSource": "https://www.nhsrcl.in/station-details.aspx?id=25",
+   "status": "Under construction. Foundation nearing completion; base slab work taken up.",
+   "asOf": "2026-12-23",
+   "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-80-per-cent-track-laying-completed-on-97-km-surat-vapi-section-ahead-of-2027-launch",
+   "sourceDetail": "Swarajya 23 Dec 2026, reporting the Lok Sabha reply",
+   "underground": true,
+   "facts": [
+    {
+     "value": 26,
+     "total": null,
+     "unit": "m platform depth",
+     "asOf": "2025-05-03",
+     "source": "https://www.nhsrcl.in/press-release",
+     "sourceDetail": "NHSRCL press release, 2025-05-03: \"Mumbai Bullet Train Station\"",
+     "note": "4 Dec 2024 release says about 24 m. Preferred: 26 m (later)."
+    },
+    {
+     "value": 32,
+     "total": null,
+     "unit": "m excavation depth",
+     "asOf": "2025-05-03",
+     "source": "https://www.nhsrcl.in/press-release",
+     "sourceDetail": "NHSRCL press release, 2025-05-03: \"Mumbai Bullet Train Station\""
+    },
+    {
+     "value": 6,
+     "total": null,
+     "unit": "platforms, about 415 m long",
+     "asOf": "2025-05-03",
+     "source": "https://www.nhsrcl.in/press-release",
+     "sourceDetail": "NHSRCL press release, 2025-05-03: \"Mumbai Bullet Train Station\""
+    }
+   ]
+  },
+  {
+   "name": "Thane",
+   "state": "Maharashtra",
+   "chainageKm": 27.945,
+   "chainageBasis": "DERIVED by projecting the KMZ station label onto the official centreline (200 m ticks); accuracy about +/-0.1 km. Not an officially stated station chainage.",
+   "lat": 19.195776,
+   "lon": 73.0601,
+   "locationAsOf": "2021-08-03",
+   "locationSource": "https://www.nhsrcl.in/Uploads/TechnicalDetails/EN/KMZ-MAHSR(centre_line_,_station_,_maintenance_depot_,_depot)_20210803_Horizontal_alignment_data200m06.kmz",
+   "designTheme": "Waves of the Ulhas River (roof)",
+   "designThemeAsOf": "2024-11-16",
+   "designThemeSource": "https://www.nativeplanet.com/news/mumbai-ahmedabad-bullet-train-project-know-the-unique-themes-of-all-12-stations-see-pics-014325.html",
+   "status": "Under construction. Not complete.",
+   "asOf": "2026-08-25",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2026-08-25: \"Bharat's Bullet Train Takes Shape Across the Scenic Terrains of Thane and Palghar\"",
+   "themeNote": "Secondary source only; NHSRCL station page gives no theme.",
+   "facts": [
+    {
+     "value": 12,
+     "total": null,
+     "unit": "m concourse above ground (approx.)",
+     "asOf": "2026-08-25",
+     "source": "https://www.nhsrcl.in/press-release",
+     "sourceDetail": "NHSRCL press release, 2026-08-25: \"Bharat's Bullet Train Takes Shape Across the Scenic Terrains of Thane and Palghar\""
+    }
+   ]
+  },
+  {
+   "name": "Virar",
+   "state": "Maharashtra",
+   "chainageKm": 65.064,
+   "chainageBasis": "DERIVED by projecting the KMZ station label onto the official centreline (200 m ticks); accuracy about +/-0.1 km. Not an officially stated station chainage.",
+   "lat": 19.436441,
+   "lon": 72.838533,
+   "locationAsOf": "2021-08-03",
+   "locationSource": "https://www.nhsrcl.in/Uploads/TechnicalDetails/EN/KMZ-MAHSR(centre_line_,_station_,_maintenance_depot_,_depot)_20210803_Horizontal_alignment_data200m06.kmz",
+   "designTheme": "Winds from the mountain (station sits on a hill)",
+   "designThemeAsOf": "2025-05-29",
+   "designThemeSource": "https://www.nhsrcl.in/press-release",
+   "status": "Under construction. Not complete.",
+   "asOf": "2026-08-25",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2026-08-25: \"Bharat's Bullet Train Takes Shape Across the Scenic Terrains of Thane and Palghar\"",
+   "themeSourceDetail": "NHSRCL press release, 2025-05-29: \"Slab casting started for Virar Bullet Train Station\"",
+   "facts": [
+    {
+     "value": 425,
+     "total": null,
+     "unit": "m station length",
+     "asOf": "2025-05-29",
+     "source": "https://www.nhsrcl.in/press-release",
+     "sourceDetail": "NHSRCL press release, 2025-05-29: \"Slab casting started for Virar Bullet Train Station\""
+    }
+   ]
+  },
+  {
+   "name": "Boisar",
+   "state": "Maharashtra",
+   "chainageKm": 104.791,
+   "chainageBasis": "DERIVED by projecting the KMZ station label onto the official centreline (200 m ticks); accuracy about +/-0.1 km. Not an officially stated station chainage.",
+   "lat": 19.788457,
+   "lon": 72.793617,
+   "locationAsOf": "2021-08-03",
+   "locationSource": "https://www.nhsrcl.in/Uploads/TechnicalDetails/EN/KMZ-MAHSR(centre_line_,_station_,_maintenance_depot_,_depot)_20210803_Horizontal_alignment_data200m06.kmz",
+   "designTheme": "Fishing nets of the Konkani fishermen",
+   "designThemeAsOf": "2026-12-24",
+   "designThemeSource": "https://www.nhsrcl.in/station-details.aspx?id=22",
+   "status": "Under construction. Foundation at an advanced stage and structural work started (Mar 2026); still under construction Aug 2026.",
+   "asOf": "2026-08-25",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2026-08-25: \"Bharat's Bullet Train Takes Shape Across the Scenic Terrains of Thane and Palghar\"",
+   "statusDetailSource": "https://deshgujarat.com/2026/03/26/mumbai-ahmedabad-bullet-train-project-430-km-piers-341-km-girder-work-completed-centre/"
+  },
+  {
+   "name": "Vapi",
+   "state": "Gujarat",
+   "chainageKm": 167.941,
+   "chainageBasis": "DERIVED by projecting the KMZ station label onto the official centreline (200 m ticks); accuracy about +/-0.1 km. Not an officially stated station chainage.",
+   "lat": 20.327483,
+   "lon": 72.949249,
+   "locationAsOf": "2021-08-03",
+   "locationSource": "https://www.nhsrcl.in/Uploads/TechnicalDetails/EN/KMZ-MAHSR(centre_line_,_station_,_maintenance_depot_,_depot)_20210803_Horizontal_alignment_data200m06.kmz",
+   "designTheme": "Speed",
+   "designThemeAsOf": "2026-12-24",
+   "designThemeSource": "https://www.nhsrcl.in/station-details.aspx?id=21",
+   "status": "Foundation and structural works complete; finishing works under way.",
+   "asOf": "2026-12-23",
+   "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-80-per-cent-track-laying-completed-on-97-km-surat-vapi-section-ahead-of-2027-launch",
+   "sourceDetail": "Swarajya 23 Dec 2026, reporting the Lok Sabha reply",
+   "detail": {
+    "status": "Rail and platform slabs and structural steel complete; electrical work in progress.",
+    "asOf": "2026-03-17",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2026-03-17: \"Bullet Train stations Set to Integrate into the City's Transport Ecosystem\""
+   }
+  },
+  {
+   "name": "Bilimora",
+   "state": "Gujarat",
+   "chainageKm": 218.525,
+   "chainageBasis": "DERIVED by projecting the KMZ station label onto the official centreline (200 m ticks); accuracy about +/-0.1 km. Not an officially stated station chainage.",
+   "lat": 20.779087,
+   "lon": 73.010914,
+   "locationAsOf": "2021-08-03",
+   "locationSource": "https://www.nhsrcl.in/Uploads/TechnicalDetails/EN/KMZ-MAHSR(centre_line_,_station_,_maintenance_depot_,_depot)_20210803_Horizontal_alignment_data200m06.kmz",
+   "designTheme": "Mango orchards",
+   "designThemeAsOf": "2026-12-24",
+   "designThemeSource": "https://www.nhsrcl.in/station-details.aspx?id=20",
+   "status": "Foundation and structural works complete; finishing works under way.",
+   "asOf": "2026-12-23",
+   "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-80-per-cent-track-laying-completed-on-97-km-surat-vapi-section-ahead-of-2027-launch",
+   "sourceDetail": "Swarajya 23 Dec 2026, reporting the Lok Sabha reply",
+   "detail": {
+    "status": "Slabs and structural steel complete; architectural finishing and MEP in progress.",
+    "asOf": "2026-03-17",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2026-03-17: \"Bullet Train stations Set to Integrate into the City's Transport Ecosystem\""
+   }
+  },
+  {
+   "name": "Surat",
+   "state": "Gujarat",
+   "chainageKm": 264.581,
+   "chainageBasis": "DERIVED by projecting the KMZ station label onto the official centreline (200 m ticks); accuracy about +/-0.1 km. Not an officially stated station chainage.",
+   "lat": 21.178773,
+   "lon": 72.932413,
+   "locationAsOf": "2021-08-03",
+   "locationSource": "https://www.nhsrcl.in/Uploads/TechnicalDetails/EN/KMZ-MAHSR(centre_line_,_station_,_maintenance_depot_,_depot)_20210803_Horizontal_alignment_data200m06.kmz",
+   "designTheme": "Diamond facet",
+   "designThemeAsOf": "2026-12-24",
+   "designThemeSource": "https://www.nhsrcl.in/station-details.aspx?id=19",
+   "status": "Foundation and structural works complete; finishing works under way.",
+   "asOf": "2026-12-23",
+   "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-80-per-cent-track-laying-completed-on-97-km-surat-vapi-section-ahead-of-2027-launch",
+   "sourceDetail": "Swarajya 23 Dec 2026, reporting the Lok Sabha reply",
+   "detail": {
+    "status": "Structural steel and roof sheeting complete; finishing and track work in progress.",
+    "asOf": "2026-03-17",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2026-03-17: \"Bullet Train stations Set to Integrate into the City's Transport Ecosystem\""
+   }
+  },
+  {
+   "name": "Bharuch",
+   "state": "Gujarat",
+   "chainageKm": 323.111,
+   "chainageBasis": "DERIVED by projecting the KMZ station label onto the official centreline (200 m ticks); accuracy about +/-0.1 km. Not an officially stated station chainage.",
+   "lat": 21.695146,
+   "lon": 72.952031,
+   "locationAsOf": "2021-08-03",
+   "locationSource": "https://www.nhsrcl.in/Uploads/TechnicalDetails/EN/KMZ-MAHSR(centre_line_,_station_,_maintenance_depot_,_depot)_20210803_Horizontal_alignment_data200m06.kmz",
+   "designTheme": "Cotton weaving",
+   "designThemeAsOf": "2026-12-24",
+   "designThemeSource": "https://www.nhsrcl.in/station-details.aspx?id=18",
+   "status": "Foundation and structural works complete; finishing works under way.",
+   "asOf": "2026-12-23",
+   "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-80-per-cent-track-laying-completed-on-97-km-surat-vapi-section-ahead-of-2027-launch",
+   "sourceDetail": "Swarajya 23 Dec 2026, reporting the Lok Sabha reply",
+   "detail": {
+    "status": "Slabs, structural steel and roof sheeting complete; facade and flooring in progress.",
+    "asOf": "2026-07-27",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2026-07-27: \"Bharuch Bullet Train Station\""
+   }
+  },
+  {
+   "name": "Vadodara",
+   "state": "Gujarat",
+   "chainageKm": 397.871,
+   "chainageBasis": "DERIVED by projecting the KMZ station label onto the official centreline (200 m ticks); accuracy about +/-0.1 km. Not an officially stated station chainage.",
+   "lat": 22.317999,
+   "lon": 73.179513,
+   "locationAsOf": "2021-08-03",
+   "locationSource": "https://www.nhsrcl.in/Uploads/TechnicalDetails/EN/KMZ-MAHSR(centre_line_,_station_,_maintenance_depot_,_depot)_20210803_Horizontal_alignment_data200m06.kmz",
+   "designTheme": "Banyan tree",
+   "designThemeAsOf": "2026-12-24",
+   "designThemeSource": "https://www.nhsrcl.in/station-details.aspx?id=17",
+   "status": "Foundation and structural works complete; finishing works under way.",
+   "asOf": "2026-12-23",
+   "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-80-per-cent-track-laying-completed-on-97-km-surat-vapi-section-ahead-of-2027-launch",
+   "sourceDetail": "Swarajya 23 Dec 2026, reporting the Lok Sabha reply",
+   "detail": {
+    "status": "Concourse, track and platform slabs complete; structural steel erection still in progress. This is less advanced than the parliamentary wording suggests.",
+    "asOf": "2026-08-04",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2026-08-04: \"Vadodara Bullet Train Station\""
+   }
+  },
+  {
+   "name": "Anand/Nadiad",
+   "state": "Gujarat",
+   "chainageKm": 448.087,
+   "chainageBasis": "DERIVED by projecting the KMZ station label onto the official centreline (200 m ticks); accuracy about +/-0.1 km. Not an officially stated station chainage.",
+   "lat": 22.652156,
+   "lon": 72.884177,
+   "locationAsOf": "2021-08-03",
+   "locationSource": "https://www.nhsrcl.in/Uploads/TechnicalDetails/EN/KMZ-MAHSR(centre_line_,_station_,_maintenance_depot_,_depot)_20210803_Horizontal_alignment_data200m06.kmz",
+   "designTheme": "Milk droplets",
+   "designThemeAsOf": "2026-12-24",
+   "designThemeSource": "https://www.nhsrcl.in/station-details.aspx?id=16",
+   "status": "Foundation and structural works complete; finishing works under way.",
+   "asOf": "2026-12-23",
+   "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-80-per-cent-track-laying-completed-on-97-km-surat-vapi-section-ahead-of-2027-launch",
+   "sourceDetail": "Swarajya 23 Dec 2026, reporting the Lok Sabha reply",
+   "detail": {
+    "status": "Slabs, roof steel and sheeting complete; flooring in progress.",
+    "asOf": "2026-04-13",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2026-04-13: \"Anand Bullet Train Station\""
+   },
+   "facts": [
+    {
+     "value": 415,
+     "total": null,
+     "unit": "m platform length",
+     "asOf": "2026-04-13",
+     "source": "https://www.nhsrcl.in/press-release",
+     "sourceDetail": "NHSRCL press release, 2026-04-13: \"Anand Bullet Train Station\""
+    },
+    {
+     "value": 25.6,
+     "total": null,
+     "unit": "m station height",
+     "asOf": "2026-04-13",
+     "source": "https://www.nhsrcl.in/press-release",
+     "sourceDetail": "NHSRCL press release, 2026-04-13: \"Anand Bullet Train Station\""
+    }
+   ]
+  },
+  {
+   "name": "Ahmedabad",
+   "state": "Gujarat",
+   "chainageKm": 499.834,
+   "chainageBasis": "DERIVED by projecting the KMZ station label onto the official centreline (200 m ticks); accuracy about +/-0.1 km. Not an officially stated station chainage.",
+   "lat": 23.024204,
+   "lon": 72.603224,
+   "locationAsOf": "2021-08-03",
+   "locationSource": "https://www.nhsrcl.in/Uploads/TechnicalDetails/EN/KMZ-MAHSR(centre_line_,_station_,_maintenance_depot_,_depot)_20210803_Horizontal_alignment_data200m06.kmz",
+   "designTheme": "Kites and the Sidi Saiyyed jaali lattice",
+   "designThemeAsOf": "2026-12-24",
+   "designThemeSource": "https://www.nhsrcl.in/station-details.aspx?id=15",
+   "status": "Foundation and structural works complete; finishing works under way.",
+   "asOf": "2026-12-23",
+   "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-80-per-cent-track-laying-completed-on-97-km-surat-vapi-section-ahead-of-2027-launch",
+   "sourceDetail": "Swarajya 23 Dec 2026, reporting the Lok Sabha reply",
+   "themeNote": "Sources disagree on which part is which: station page says kites on the roof and jaali on the facade; Business Today (9 Dec 2026, citing the Ministry) says kites on the facade and jaali on the roof canopy.",
+   "facts": [
+    {
+     "value": 33.73,
+     "total": null,
+     "unit": "m station height",
+     "asOf": "2024-02-02",
+     "source": "https://www.nhsrcl.in/press-release",
+     "sourceDetail": "NHSRCL press release, 2024-02-02: \"Ahmedabad is Getting a New Dimension in Transport Connectivity\""
+    }
+   ]
+  },
+  {
+   "name": "Sabarmati",
+   "state": "Gujarat",
+   "chainageKm": 505.804,
+   "chainageBasis": "DERIVED by projecting the KMZ station label onto the official centreline (200 m ticks); accuracy about +/-0.1 km. Not an officially stated station chainage.",
+   "lat": 23.075573,
+   "lon": 72.588627,
+   "locationAsOf": "2021-08-03",
+   "locationSource": "https://www.nhsrcl.in/Uploads/TechnicalDetails/EN/KMZ-MAHSR(centre_line_,_station_,_maintenance_depot_,_depot)_20210803_Horizontal_alignment_data200m06.kmz",
+   "designTheme": "Mahatma Gandhi's charkha",
+   "designThemeAsOf": "2026-12-24",
+   "designThemeSource": "https://www.nhsrcl.in/station-details.aspx?id=14",
+   "status": "Foundation and structural works complete; finishing works under way.",
+   "asOf": "2026-12-23",
+   "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-80-per-cent-track-laying-completed-on-97-km-surat-vapi-section-ahead-of-2027-launch",
+   "sourceDetail": "Swarajya 23 Dec 2026, reporting the Lok Sabha reply",
+   "facts": [
+    {
+     "value": 44,
+     "total": null,
+     "unit": "m station height",
+     "asOf": "2024-02-02",
+     "source": "https://www.nhsrcl.in/press-release",
+     "sourceDetail": "NHSRCL press release, 2024-02-02: \"Ahmedabad is Getting a New Dimension in Transport Connectivity\""
+    },
+    {
+     "value": 4,
+     "total": null,
+     "unit": "platforms",
+     "asOf": "2024-02-02",
+     "source": "https://www.nhsrcl.in/press-release",
+     "sourceDetail": "NHSRCL press release, 2024-02-02: \"Ahmedabad is Getting a New Dimension in Transport Connectivity\""
+    }
+   ]
+  }
+ ],
+ "riverBridges": [
+  {
+   "name": "Ulhas",
+   "lengthM": 460,
+   "location": "Thane district, Maharashtra (Shilphata-Zaroli section)",
+   "chainageKm": null,
+   "status": "under construction",
+   "completionDate": null,
+   "asOf": "2026-08-25",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2026-08-25: \"Bharat's Bullet Train Takes Shape Across the Scenic Terrains of Thane and Palghar\"",
+   "isAlsoSteelBridge": true,
+   "conflict": "Parliament reply, Mar 2026, lists Ulhas River (branch) as 120 m. Preferred: 460 m for the main steel crossing (NHSRCL, Aug 2024 and Aug 2026). They may be two different crossings."
+  },
+  {
+   "name": "Desai Khadi",
+   "lengthM": 400,
+   "location": "Maharashtra",
+   "chainageKm": null,
+   "status": "design phase; geotechnical investigation complete",
+   "completionDate": null,
+   "asOf": "2026-03-25",
+   "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-project-17-river-bridges-completed-work-underway-on-eight-more",
+   "sourceDetail": "Swarajya 25 Mar 2026, reporting a parliamentary reply"
+  },
+  {
+   "name": "Vaitarna",
+   "lengthM": 2320,
+   "location": "Palghar district, Maharashtra",
+   "chainageKm": null,
+   "status": "under construction (Mar 2026: 12 pile caps, 11 of 58 piers); pier and girder work under way Dec 2026",
+   "completionDate": null,
+   "asOf": "2026-12-23",
+   "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-80-per-cent-track-laying-completed-on-97-km-surat-vapi-section-ahead-of-2027-launch",
+   "sourceDetail": "Swarajya 23 Dec 2026, reporting the Lok Sabha reply",
+   "detailSource": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-project-17-river-bridges-completed-work-underway-on-eight-more",
+   "note": "Longest river bridge of the project."
+  },
+  {
+   "name": "Jagani",
+   "lengthM": 510,
+   "location": "Palghar district, Maharashtra",
+   "chainageKm": null,
+   "status": "under construction; foundation complete (Mar 2026)",
+   "completionDate": null,
+   "asOf": "2026-08-25",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2026-08-25: \"Bharat's Bullet Train Takes Shape Across the Scenic Terrains of Thane and Palghar\"",
+   "detailSource": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-project-17-river-bridges-completed-work-underway-on-eight-more",
+   "conflict": "Parliament reply, Mar 2026, says 360 m. Preferred: 510 m (NHSRCL, later), low confidence."
+  },
+  {
+   "name": "Darotha",
+   "lengthM": 80,
+   "location": "Valsad district; between Boisar and Vapi",
+   "chainageKm": null,
+   "status": "complete",
+   "completionDate": "2025-06-21",
+   "asOf": "2025-06-21",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2025-06-21: \"Completion of River Bridge on Darotha River\"",
+   "completionDateNote": "Announcement date."
+  },
+  {
+   "name": "Daman Ganga",
+   "lengthM": 360,
+   "location": "Valsad district; about 1 km from Vapi and 61 km from Boisar station",
+   "chainageKm": null,
+   "status": "complete",
+   "completionDate": "2025-07-08",
+   "asOf": "2025-07-08",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2025-07-08: \"Completion of River Bridge on Daman Ganga River\"",
+   "completionDateNote": "Announcement date.",
+   "pierHeightM": "19-29"
+  },
+  {
+   "name": "Kolak",
+   "lengthM": 160,
+   "location": "Valsad district; 7 km from Vapi, 43 km from Bilimora station",
+   "chainageKm": null,
+   "status": "complete",
+   "completionDate": "2024-07-16",
+   "asOf": "2024-07-16",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2024-07-16: \"Completion of River Bridge on Kolak River\"",
+   "completionDateNote": "Announcement date.",
+   "pierHeightM": "14-23"
+  },
+  {
+   "name": "Par",
+   "lengthM": 320,
+   "location": "Valsad district; between Vapi and Bilimora",
+   "chainageKm": null,
+   "status": "complete",
+   "completionDate": null,
+   "asOf": "2023-11-23",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2023-11-23: \"100 km of viaducts are ready; 250 km of Pier Work is also Completed\"",
+   "completionDateNote": "Exact date not found; listed complete by 23 Nov 2023 (NHSRCL)."
+  },
+  {
+   "name": "Auranga",
+   "lengthM": 320,
+   "location": "Valsad district; between Vapi and Bilimora",
+   "chainageKm": null,
+   "status": "complete",
+   "completionDate": null,
+   "asOf": "2023-11-23",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2023-11-23: \"100 km of viaducts are ready; 250 km of Pier Work is also Completed\"",
+   "completionDateNote": "Exact date not found; listed complete by 23 Nov 2023 (NHSRCL)."
+  },
+  {
+   "name": "Kharera",
+   "lengthM": 120,
+   "location": "Navsari district; 45 km from Vapi, 6 km from Bilimora station",
+   "chainageKm": null,
+   "status": "complete",
+   "completionDate": "2024-10-29",
+   "asOf": "2024-10-29",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2024-11-03: \"All Nine (9) River Bridges Completed Between Vapi And Surat\"",
+   "pierHeightM": "14.5-19"
+  },
+  {
+   "name": "Kaveri",
+   "lengthM": 120,
+   "location": "Navsari district; 46 km from Vapi, 4 km from Bilimora station",
+   "chainageKm": null,
+   "status": "complete",
+   "completionDate": "2024-08-25",
+   "asOf": "2024-08-25",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2024-09-05: \"Completion of Bridge on Kaveri River\"",
+   "pierHeightM": "13-21"
+  },
+  {
+   "name": "Ambika",
+   "lengthM": 200,
+   "location": "Navsari district; between Bilimora and Surat",
+   "chainageKm": null,
+   "status": "complete",
+   "completionDate": "2023-06",
+   "asOf": "2023-07-02",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2023-07-02: \"NHSRCL Constructs Three River Bridges in Last One Month\"",
+   "completionDateNote": "Month only: finished within the month before 2 Jul 2023.",
+   "pierHeightM": "12.6-23.4"
+  },
+  {
+   "name": "Venganiya",
+   "lengthM": 200,
+   "location": "Navsari district; between Bilimora and Surat",
+   "chainageKm": null,
+   "status": "complete",
+   "completionDate": null,
+   "asOf": "2023-11-23",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2023-11-23: \"100 km of viaducts are ready; 250 km of Pier Work is also Completed\"",
+   "completionDateNote": "Exact date not found; listed complete by 23 Nov 2023 (NHSRCL)."
+  },
+  {
+   "name": "Purna",
+   "lengthM": 360,
+   "location": "Navsari district; between Bilimora and Surat",
+   "chainageKm": null,
+   "status": "complete",
+   "completionDate": "2023-06",
+   "asOf": "2023-07-02",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2023-07-02: \"NHSRCL Constructs Three River Bridges in Last One Month\"",
+   "completionDateNote": "Month only: finished within the month before 2 Jul 2023.",
+   "pierHeightM": "10-20"
+  },
+  {
+   "name": "Mindhola",
+   "lengthM": 240,
+   "location": "Navsari district; between Bilimora and Surat",
+   "chainageKm": null,
+   "status": "complete",
+   "completionDate": "2023-06",
+   "asOf": "2023-07-02",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2023-07-02: \"NHSRCL Constructs Three River Bridges in Last One Month\"",
+   "completionDateNote": "Month only: finished within the month before 2 Jul 2023.",
+   "pierHeightM": "10-15"
+  },
+  {
+   "name": "Tapi",
+   "lengthM": 720,
+   "location": "Surat district; between Surat and Bharuch",
+   "chainageKm": null,
+   "status": "under construction at last report: 9 of 13 pier caps complete",
+   "completionDate": null,
+   "asOf": "2026-07-29",
+   "source": "https://deshgujarat.com/2026/07/29/civil-works-complete-on-97-km-surat-vapi-section-of-mumbai-ahmedabad-bullet-train-project-centre/",
+   "sourceDetail": "DeshGujarat 29 Jul 2026, reporting a Rajya Sabha reply",
+   "note": "Status after July 2026 not found. The Dec 2026 reports do not name Tapi among remaining bridges, but nothing states it is complete."
+  },
+  {
+   "name": "Kim",
+   "lengthM": 120,
+   "location": "Surat district; about 30 km from both Surat and Bharuch stations",
+   "chainageKm": null,
+   "status": "complete",
+   "completionDate": "2025-03-15",
+   "asOf": "2025-04-04",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2025-04-04: \"Completion of River Bridge on Kim River\"",
+   "pierHeightM": "12-15"
+  },
+  {
+   "name": "Narmada",
+   "lengthM": 1366,
+   "location": "Bharuch district; between Surat and Bharuch",
+   "chainageKm": null,
+   "status": "under construction (Jul 2026: 21 of 25 wells, 6 of 24 spans); still under way Dec 2026",
+   "completionDate": null,
+   "asOf": "2026-12-23",
+   "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-80-per-cent-track-laying-completed-on-97-km-surat-vapi-section-ahead-of-2027-launch",
+   "sourceDetail": "Swarajya 23 Dec 2026, reporting the Lok Sabha reply",
+   "detailSource": "https://deshgujarat.com/2026/07/29/civil-works-complete-on-97-km-surat-vapi-section-of-mumbai-ahmedabad-bullet-train-project-centre/",
+   "pierHeightM": "14-18",
+   "pierHeightSource": {
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2024-08-23: \"The bridge over the Narmada River in Gujarat is making swift progress\""
+   },
+   "note": "NHSRCL rounds the length to 1.4 km."
+  },
+  {
+   "name": "Dhadhar",
+   "lengthM": 120,
+   "location": "Vadodara district",
+   "chainageKm": null,
+   "status": "complete",
+   "completionDate": null,
+   "asOf": "2024-08-23",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2024-08-23: \"The bridge over the Narmada River in Gujarat is making swift progress\"",
+   "completionDateNote": "Exact date not found; between 8 Jan 2024 (not in the completed list) and 23 Aug 2024."
+  },
+  {
+   "name": "Vishwamitri",
+   "lengthM": 80,
+   "location": "Vadodara district; about 3 km from Vadodara station",
+   "chainageKm": null,
+   "status": "complete",
+   "completionDate": "2025-08-06",
+   "asOf": "2025-08-06",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2025-08-06: \"Completion of River Bridge on Vishwamitri River\"",
+   "completionDateNote": "Announcement date.",
+   "pierHeightM": "26-29.5"
+  },
+  {
+   "name": "Mahi",
+   "lengthM": 720,
+   "location": "Gujarat; listed between the Mohar and Vishwamitri bridges in the parliamentary table, i.e. north of Vadodara",
+   "chainageKm": null,
+   "status": "under construction: foundation complete (Jul 2026); piers and girder launching under way Dec 2026",
+   "completionDate": null,
+   "asOf": "2026-12-23",
+   "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-80-per-cent-track-laying-completed-on-97-km-surat-vapi-section-ahead-of-2027-launch",
+   "sourceDetail": "Swarajya 23 Dec 2026, reporting the Lok Sabha reply",
+   "detailSource": "https://deshgujarat.com/2026/07/29/civil-works-complete-on-97-km-surat-vapi-section-of-mumbai-ahmedabad-bullet-train-project-centre/"
+  },
+  {
+   "name": "Mohar (Shedhi)",
+   "lengthM": 160,
+   "location": "Kheda district; between Anand and Ahmedabad",
+   "chainageKm": null,
+   "status": "complete",
+   "completionDate": null,
+   "asOf": "2024-08-23",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2024-08-23: \"The bridge over the Narmada River in Gujarat is making swift progress\"",
+   "completionDateNote": "Exact date not found; between 8 Jan 2024 (not in the completed list) and 23 Aug 2024."
+  },
+  {
+   "name": "Vatrak",
+   "lengthM": 280,
+   "location": "Kheda district; 25 km from Anand, 30 km from Ahmedabad station",
+   "chainageKm": null,
+   "status": "complete",
+   "completionDate": "2024-08-20",
+   "asOf": "2024-08-20",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2024-08-21: \"Completion of River Bridge on Vatrak River\"",
+   "pierHeightM": "9-16"
+  },
+  {
+   "name": "Meshwa",
+   "lengthM": 120,
+   "location": "Kheda district; between Anand and Ahmedabad",
+   "chainageKm": null,
+   "status": "complete",
+   "completionDate": null,
+   "asOf": "2025-08-06",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2025-08-06: \"Completion of River Bridge on Vishwamitri River\"",
+   "completionDateNote": "Exact date not found; 12 bridges on 3 Nov 2024, 13 on 13 Jan 2025."
+  },
+  {
+   "name": "Sabarmati",
+   "lengthM": 480,
+   "location": "Ahmedabad; about 1 km from Sabarmati and 4 km from Ahmedabad station",
+   "chainageKm": null,
+   "status": "complete",
+   "completionDate": "2026-10-03",
+   "asOf": "2026-10-03",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2026-10-03: \"Bullet Train Bridge over Sabarmati River is completed\"",
+   "completionDateNote": "Announcement date.",
+   "heightM": 36,
+   "spans": "5 x 76 m + 2 x 50 m"
+  }
+ ],
+ "steelBridges": {
+  "total": 28,
+  "completed": 16,
+  "listed": [
+   {
+    "no": 1,
+    "location": "NH-53, Surat",
+    "spanM": "70",
+    "weightMT": 673,
+    "status": "complete",
+    "date": "2023-10-06",
+    "asOf": "2023-10-06",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2023-10-06: \"NHSRCL Erects First Steel Bridge\""
+   },
+   {
+    "no": 2,
+    "location": "Vadodara-Ahmedabad main line, near Nadiad",
+    "spanM": "100",
+    "weightMT": 1486,
+    "status": "complete",
+    "date": "2024-04-24",
+    "asOf": "2024-04-24",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2024-04-24: \"100 m long steel bridge launches over Indian Railways tracks\"",
+    "note": "Date is the announcement date."
+   },
+   {
+    "no": 3,
+    "location": "Delhi-Mumbai Expressway, near Vadodara",
+    "spanM": "130+100",
+    "weightMT": 4397,
+    "status": "complete",
+    "date": "2024-06-23",
+    "asOf": "2025-12-12",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2025-12-12: \"130 m span of a 230 m long steel bridge launched over NH-64\"",
+    "note": "Date is the launch of the 130 m span."
+   },
+   {
+    "no": 4,
+    "location": "Near Silvassa, Dadra & Nagar Haveli",
+    "spanM": "100",
+    "weightMT": 1464,
+    "status": "complete",
+    "date": "2024-08-26",
+    "asOf": "2024-08-26",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2024-08-26: \"100 m long Steel Bridge Launches in Silvassa\"",
+    "note": "Date is the announcement date."
+   },
+   {
+    "no": 5,
+    "location": "Western Railway, Vadodara",
+    "spanM": "60",
+    "weightMT": 645,
+    "status": "complete",
+    "date": "2024-10-22",
+    "asOf": "2024-10-23",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2024-10-23: \"60 m long steel bridge launches on Vadodara division\""
+   },
+   {
+    "no": 6,
+    "location": "2 DFCC + 2 Western Railway tracks, Surat",
+    "spanM": "100+60",
+    "weightMT": 2040,
+    "status": "complete",
+    "date": "2025-02-05",
+    "asOf": "2025-12-12",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2025-12-12: \"130 m span of a 230 m long steel bridge launched over NH-64\"",
+    "note": "Date is the launch of the 100 m span; listed complete in the Dec 2025 table."
+   },
+   {
+    "no": 7,
+    "location": "DFCC tracks, near Vadodara",
+    "spanM": "70",
+    "weightMT": 674,
+    "status": "complete",
+    "date": "2025-04-08",
+    "asOf": "2025-04-09",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2025-04-09: \"70 m long steel bridge launched over DFCCIL tracks\""
+   },
+   {
+    "no": 8,
+    "location": "DFCC tracks, near Bharuch",
+    "spanM": "100",
+    "weightMT": 1400,
+    "status": "complete",
+    "date": "2025-06-16",
+    "asOf": "2025-06-16",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2025-06-16: \"100 m long steel bridge launched over DFCC tracks\"",
+    "note": "Date is the announcement date."
+   },
+   {
+    "no": 9,
+    "location": "NH-48, near Nadiad",
+    "spanM": "2 x 100",
+    "weightMT": 2884,
+    "status": "complete",
+    "date": "2025-09-03",
+    "asOf": "2025-09-03",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2025-09-03: \"Second 100 m Span over NH-48\"",
+    "note": "Date is the announcement date. Second span; first span Apr 2025."
+   },
+   {
+    "no": 10,
+    "location": "Railway laundry facility, Ahmedabad",
+    "spanM": "60",
+    "weightMT": 485,
+    "status": "complete",
+    "date": "2025-10-11",
+    "asOf": "2025-10-11",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2025-10-11: \"10th Steel Bridge Launched\"",
+    "note": "Date is the announcement date."
+   },
+   {
+    "no": 11,
+    "location": "Cadilla Flyover, Ahmedabad",
+    "spanM": "70",
+    "weightMT": 670,
+    "status": "complete",
+    "date": "2025-11-24",
+    "asOf": "2025-11-24",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2025-11-24: \"11th steel bridge launched\"",
+    "note": "Date is the announcement date."
+   },
+   {
+    "no": 12,
+    "location": "NH-64 and Bharuch-Dahej freight line, Kanthariya, Bharuch",
+    "spanM": "130+100",
+    "weightMT": 2780,
+    "status": "complete",
+    "date": "2025-12-09",
+    "asOf": "2026-01-11",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2026-01-13: \"\"Gold Rating\" by IGBC for Sabarmati Hub (progress as on 11 Jan 2026)\"",
+    "note": "Date and weight are for the 130 m span only. The 100 m span was still in progress on 12 Dec 2025; NHSRCL counted 12 steel bridges complete by 11 Jan 2026.",
+    "detailSource": {
+     "source": "https://www.nhsrcl.in/press-release",
+     "sourceDetail": "NHSRCL press release, 2025-12-12: \"130 m span of a 230 m long steel bridge launched over NH-64\""
+    }
+   },
+   {
+    "no": 13,
+    "location": "Over metro tunnel, Kalupur-Shahpur, Ahmedabad",
+    "spanM": "100",
+    "weightMT": 1098,
+    "status": "complete",
+    "date": "2026-01-29",
+    "asOf": "2026-01-29",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2026-01-29: \"100 m long steel bridge completed in Ahmedabad\"",
+    "note": "Date is the announcement date."
+   },
+   {
+    "no": 14,
+    "location": "DFCC tracks near Tralsi, Bharuch",
+    "spanM": "100+130+100",
+    "weightMT": 6100,
+    "status": "counted complete by NHSRCL; one 100 m span was still to be erected on 20 May 2026",
+    "date": "2026-05-16",
+    "asOf": "2026-05-20",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2026-05-20: \"130 m long span of steel bridge launched over Indian railway tracks\"",
+    "note": "Date is the 130 m span launch. 230 of 330 m was complete then. Completion of the last span not confirmed."
+   },
+   {
+    "no": 15,
+    "location": "Anupam Flyover, Ahmedabad",
+    "spanM": "80",
+    "weightMT": 1004,
+    "status": "complete",
+    "date": "2026-07-17",
+    "asOf": "2026-07-17",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2026-07-17: \"80-meter-long steel bridge launched over Railway Road Over Bridge\"",
+    "note": "Date is the announcement date."
+   },
+   {
+    "no": 16,
+    "location": "NH-3 (Nashik Highway), Dive-Anjur, Bhiwandi, Thane",
+    "spanM": "100",
+    "weightMT": 1405,
+    "status": "complete",
+    "date": "2026-09-28",
+    "asOf": "2026-09-28",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2026-09-28: \"First Steel Bridge Launched in Maharashtra\"",
+    "note": "Date is the announcement date."
+   },
+   {
+    "no": null,
+    "location": "Ulhas River, Maharashtra",
+    "spanM": "100+130+130+100",
+    "weightMT": 9672,
+    "status": "planned / under construction",
+    "date": null,
+    "asOf": "2024-08-29",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2024-08-29: \"Construction on track in Maharashtra\"",
+    "note": "Heaviest steel structure of the project."
+   }
+  ],
+  "unlisted": 11,
+  "unlistedNote": "Location, span and weight not found.",
+  "asOf": "2026-11-30",
+  "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-project-376-km-of-viaduct-completed-track-linking-work-progresses-to-116-km",
+  "sourceDetail": "Swarajya 18 Dec 2026, reporting NHSRCL monthly update for end-November 2026"
+ },
+ "pscBridges": [
+  {
+   "location": "NH-48, Navsari (Surat-Bilimora)",
+   "lengthM": 260,
+   "spans": null,
+   "status": "complete",
+   "completionDate": null,
+   "asOf": "2025-02-24",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2025-02-24: \"5th PSC Bridge Completed\"",
+   "note": "Announced complete 20 Aug 2024; exact date and spans not recorded here."
+  },
+  {
+   "location": "NH-48, Navsari (Surat-Bilimora)",
+   "lengthM": 210,
+   "spans": "40+65+65+40",
+   "status": "complete",
+   "completionDate": "2024-10-01",
+   "asOf": "2025-02-24",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2025-02-24: \"5th PSC Bridge Completed\""
+  },
+  {
+   "location": "NH-48, Vaghaldhara, Valsad (Vapi-Bilimora)",
+   "lengthM": 210,
+   "spans": "40+65+65+40",
+   "status": "complete",
+   "completionDate": "2025-01-02",
+   "asOf": "2025-02-24",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2025-02-24: \"5th PSC Bridge Completed\""
+  },
+  {
+   "location": "NH-48, Dabhan near Nadiad, Kheda (Anand-Ahmedabad)",
+   "lengthM": 210,
+   "spans": "40+65+65+40",
+   "status": "complete",
+   "completionDate": "2025-01-09",
+   "asOf": "2025-02-24",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2025-02-24: \"5th PSC Bridge Completed\""
+  },
+  {
+   "location": "National Expressway 4, Kosamba, Surat (Surat-Bharuch)",
+   "lengthM": 260,
+   "spans": "50+80+80+50",
+   "status": "complete",
+   "completionDate": "2025-02-22",
+   "asOf": "2025-02-24",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2025-02-24: \"5th PSC Bridge Completed\""
+  }
+ ],
+ "mountainTunnels": [
+  {
+   "name": "MT-1",
+   "lengthM": 820,
+   "location": "Palghar district",
+   "chainageKm": null,
+   "status": "excavation in progress",
+   "breakthroughDate": null,
+   "asOf": "2026-06-02",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2026-06-02: \"Breakthrough Achieved in 3rd Mountain Tunnel in Palghar District\"",
+   "progress": "16% on 3 Feb 2026",
+   "progressSource": {
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2026-02-03: \"Second Mountain Tunnel Breakthrough Achieved in Palghar\""
+   }
+  },
+  {
+   "name": "MT-2",
+   "lengthM": 228,
+   "location": "Palghar district",
+   "chainageKm": null,
+   "status": "in progress; no percentage found",
+   "breakthroughDate": null,
+   "asOf": "2026-06-02",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2026-06-02: \"Breakthrough Achieved in 3rd Mountain Tunnel in Palghar District\""
+  },
+  {
+   "name": "MT-3",
+   "lengthM": 1403,
+   "location": "Palghar district",
+   "chainageKm": null,
+   "status": "more than 80% excavated",
+   "breakthroughDate": null,
+   "asOf": "2026-06-02",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2026-06-02: \"Breakthrough Achieved in 3rd Mountain Tunnel in Palghar District\"",
+   "lengthSource": {
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2026-02-03: \"Second Mountain Tunnel Breakthrough Achieved in Palghar\""
+   }
+  },
+  {
+   "name": "MT-4",
+   "lengthM": 1260,
+   "location": "Palghar district",
+   "chainageKm": null,
+   "status": "nearly 60% excavated",
+   "breakthroughDate": null,
+   "asOf": "2026-06-02",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2026-06-02: \"Breakthrough Achieved in 3rd Mountain Tunnel in Palghar District\"",
+   "lengthSource": {
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2026-02-03: \"Second Mountain Tunnel Breakthrough Achieved in Palghar\""
+   },
+   "note": "MT-3 and MT-4 are also quoted together as 2.66 km."
+  },
+  {
+   "name": "MT-5",
+   "lengthM": 1480,
+   "location": "Near Saphale, between Virar and Boisar stations",
+   "chainageKm": null,
+   "status": "excavated",
+   "breakthroughDate": "2026-01-02",
+   "asOf": "2026-01-02",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2026-01-02: \"First Mountain Tunnel Breakthrough Achieved at Palghar\"",
+   "lengthSource": {
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2026-02-03: \"Second Mountain Tunnel Breakthrough Achieved in Palghar\""
+   },
+   "note": "Usually rounded to 1.5 km."
+  },
+  {
+   "name": "MT-6",
+   "lengthM": 454,
+   "location": "Between Boisar and Vapi stations",
+   "chainageKm": null,
+   "status": "excavated",
+   "breakthroughDate": "2026-02-03",
+   "asOf": "2026-02-03",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2026-02-03: \"Second Mountain Tunnel Breakthrough Achieved in Palghar\"",
+   "widthM": 14.4
+  },
+  {
+   "name": "MT-7",
+   "lengthM": 417,
+   "location": "Between Boisar and Vapi stations",
+   "chainageKm": null,
+   "status": "excavated",
+   "breakthroughDate": "2026-06-01",
+   "asOf": "2026-06-02",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2026-06-02: \"Breakthrough Achieved in 3rd Mountain Tunnel in Palghar District\"",
+   "widthM": 14.4
+  },
+  {
+   "name": "MT-8",
+   "lengthM": 350,
+   "location": "Near Zaroli, Valsad district, Gujarat; between Boisar and Vapi stations",
+   "chainageKm": null,
+   "status": "excavated",
+   "breakthroughDate": "2023-10-05",
+   "asOf": "2023-10-05",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2023-10-05: \"Breakthrough of First Mountain Tunnel\"",
+   "diameterM": 12.6,
+   "diameterSource": {
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2024-01-08: \"Completion of 100% Land Acquisition\""
+   }
+  }
+ ],
+ "sections": [
+  {
+   "name": "Surat-Bilimora",
+   "lengthKm": 50,
+   "finished": [
+    "All civil works",
+    "Overhead line energised on both lines, 20 Nov 2026"
+   ],
+   "notFinished": [
+    "Signalling (due Jan 2027)",
+    "Train trials (planned May 2027)",
+    "Station finishing"
+   ],
+   "asOf": "2026-11-24",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2026-11-21: \"Surat-Bilimora Section Energised\"",
+   "otherSources": [
+    "https://swarajyamag.com/news-brief/bullet-train-trials-scheduled-for-may-2027-on-surat-bilimora-section-in-gujarat-minister-confirms",
+    "https://deshgujarat.com/2026/12/24/surat-vapi-bullet-train-section-completes-civil-works-80-track-laying-done/"
+   ]
+  },
+  {
+   "name": "Surat-Vapi",
+   "lengthKm": 97,
+   "finished": [
+    "All civil works including river bridges"
+   ],
+   "notFinished": [
+    "Track: 80% laid",
+    "Overhead line energised only between Surat and Bilimora",
+    "Signalling",
+    "Station finishing"
+   ],
+   "asOf": "2026-12-23",
+   "source": "https://deshgujarat.com/2026/12/24/surat-vapi-bullet-train-section-completes-civil-works-80-track-laying-done/",
+   "sourceDetail": "DeshGujarat 24 Dec 2026, reporting the Lok Sabha reply by Railway Minister Ashwini Vaishnaw",
+   "note": "Includes Surat-Bilimora. In July 2026 the same source chain gave \"86% of track bed laid\": track bed and track are different items."
+  },
+  {
+   "name": "Vapi-Boisar-Virar-Thane-Shilphata",
+   "lengthKm": 135.45,
+   "lengthNote": "C-3 package, Shilphata to Zaroli (state border), not to Vapi station.",
+   "finished": [
+    "3 of 7 mountain tunnels in Maharashtra excavated",
+    "1 steel bridge (NH-3)",
+    "About 74 km of piers ready for girders"
+   ],
+   "notFinished": [
+    "Most of the viaduct deck: girders in Maharashtra were 5 km in Mar 2026",
+    "Ulhas, Vaitarna, Jagani and Desai Khadi river bridges",
+    "4 mountain tunnels",
+    "Thane, Virar and Boisar stations",
+    "Track and overhead line"
+   ],
+   "asOf": "2026-08-25",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2026-08-25: \"Bharat's Bullet Train Takes Shape Across the Scenic Terrains of Thane and Palghar\"",
+   "otherSources": [
+    "https://swarajyamag.com/infrastructure/mumbaiahmedabad-bullet-train-427-km-of-piers-built-336-km-of-girder-launching-completed-across-indias-first-high-speed-rail-corridor",
+    "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-project-17-river-bridges-completed-work-underway-on-eight-more",
+    "https://www.nhsrcl.in/press-release"
+   ],
+   "maharashtraDerived": {
+    "pierKm": 100,
+    "girderKm": 13,
+    "asOf": "2026-07",
+    "derived": true,
+    "method": "Whole project 452/356 (Lok Sabha, 22 Jul 2026) minus Gujarat 352/343 (Rajya Sabha, reported 29 Jul 2026)",
+    "source": [
+     "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-209-km-track-bed-ready-190-km-ohe-masts-installed",
+     "https://deshgujarat.com/2026/07/29/civil-works-complete-on-97-km-surat-vapi-section-of-mumbai-ahmedabad-bullet-train-project-centre/"
+    ]
+   }
+  },
+  {
+   "name": "Shilphata-BKC tunnel",
+   "lengthKm": 21,
+   "finished": [
+    "4.881 km NATM section excavated"
+   ],
+   "notFinished": [
+    "16 km TBM section: both machines launched July 2026, metres bored not published",
+    "BKC station"
+   ],
+   "asOf": "2026-12-23",
+   "source": "https://newsable.asianetnews.com/india/india-s-bullet-train-project-shows-steady-progress-minister-confirms-articleshow-h16t6v5",
+   "sourceDetail": "ANI via Asianet Newsable, 24 Dec 2026",
+   "otherSources": [
+    "https://www.nhsrcl.in/press-release",
+    "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-80-per-cent-track-laying-completed-on-97-km-surat-vapi-section-ahead-of-2027-launch"
+   ]
+  },
+  {
+   "name": "Surat-Vadodara",
+   "lengthKm": null,
+   "finished": [
+    "Kim, Dhadhar and Vishwamitri river bridges",
+    "Bharuch and Vadodara station structures (Parliament)"
+   ],
+   "notFinished": [
+    "Narmada bridge",
+    "Tapi bridge at last report (Jul 2026)"
+   ],
+   "asOf": "2026-12-23",
+   "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-80-per-cent-track-laying-completed-on-97-km-surat-vapi-section-ahead-of-2027-launch",
+   "sourceDetail": "Swarajya 23 Dec 2026, reporting the Lok Sabha reply",
+   "otherSources": [
+    "https://deshgujarat.com/2026/07/29/civil-works-complete-on-97-km-surat-vapi-section-of-mumbai-ahmedabad-bullet-train-project-centre/"
+   ]
+  },
+  {
+   "name": "Vadodara-Sabarmati",
+   "lengthKm": null,
+   "finished": [
+    "Mohar, Vatrak, Meshwa and Sabarmati river bridges",
+    "Portal beams at Vadodara (14) and Ahmedabad (13)",
+    "Station structures (Parliament)"
+   ],
+   "notFinished": [
+    "Mahi bridge",
+    "Station finishing",
+    "Track: done at Mohar bridge, in progress at Vatrak bridge (Jul 2026)"
+   ],
+   "asOf": "2026-12-23",
+   "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-80-per-cent-track-laying-completed-on-97-km-surat-vapi-section-ahead-of-2027-launch",
+   "sourceDetail": "Swarajya 23 Dec 2026, reporting the Lok Sabha reply",
+   "otherSources": [
+    "https://deshgujarat.com/2026/07/29/civil-works-complete-on-97-km-surat-vapi-section-of-mumbai-ahmedabad-bullet-train-project-centre/",
+    "https://www.nhsrcl.in/press-release",
+    "https://www.nhsrcl.in/press-release"
+   ],
+   "otherSourceDetail": "Portal beams: NHSRCL press releases of 12 Oct 2026 (Vadodara) and 10 Jul 2026 (Ahmedabad)"
+  }
+ ],
+ "openingSchedule": [
+  {
+   "asOf": "2025-11",
+   "saidBy": "Ashwini Vaishnaw, Railway Minister",
+   "statement": "The inaugural run in August 2027 will cover 100 km between Surat and Vapi",
+   "verbatimQuote": true,
+   "source": "https://swarajyamag.com/infrastructure/mumbai-ahmedabad-bullet-train-indias-first-high-speed-rail-corridor-advances-with-359-km-viaducts-453-km-pier-work-completed",
+   "sourceDetail": "Swarajya 19 Aug 2026 repeating the earlier statement; original date taken from an earlier report"
+  },
+  {
+   "asOf": "2026-01-01",
+   "saidBy": "Ashwini Vaishnaw, Railway Minister",
+   "statement": "Service starts 15 August 2027 between Surat and Bilimora, then opens in phases.",
+   "verbatimQuote": false,
+   "source": "https://deshgujarat.com/2026/01/01/bullet-train-to-run-on-surat-bilimora-route-from-august-15-2027-ashwini-vaishnaw/",
+   "sourceDetail": "DeshGujarat; also Gulf News https://gulfnews.com/world/asia/india/india-bullet-train-set-for-august-15-2027-debut-with-phased-rollout-1.500395881"
+  },
+  {
+   "asOf": "2026-02-03",
+   "saidBy": "Ashwini Vaishnaw, Railway Minister",
+   "statement": "Gujarat section to begin commercial operations next year; up to Thane by 2028; Mumbai by 2029.",
+   "verbatimQuote": false,
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2026-02-03: \"Second Mountain Tunnel Breakthrough Achieved in Palghar\""
+  },
+  {
+   "asOf": "2026-11-20",
+   "saidBy": "Ashwini Vaishnaw, Railway Minister",
+   "statement": "The first service begins in the last quarter of 2027!",
+   "verbatimQuote": true,
+   "source": "https://www.ap7am.com/en/140005/indias-1st-bullet-train-projects-trials-slated-for-may-2027-on-surat-bilimora-section-vaishnaw",
+   "sourceDetail": "ap7am, 23 Nov 2026"
+  },
+  {
+   "asOf": "2026-11-23",
+   "saidBy": "Ashwini Vaishnaw, Railway Minister",
+   "statement": "Trials on Surat-Bilimora in May 2027; signalling there by January 2027; Ahmedabad-Vapi complete by end 2027; services to Thane by 2029.",
+   "verbatimQuote": false,
+   "source": "https://www.ap7am.com/en/140005/indias-1st-bullet-train-projects-trials-slated-for-may-2027-on-surat-bilimora-section-vaishnaw",
+   "sourceDetail": "ap7am, 23 Nov 2026"
+  },
+  {
+   "asOf": "2026-11-23",
+   "saidBy": "Ashwini Vaishnaw, Railway Minister",
+   "statement": "First operations around mid-2027 (the report says \"50-km stretch between Surat and Vapi\"); full line by the end of 2029.",
+   "verbatimQuote": false,
+   "source": "https://www.businesstoday.in/india/story/bullet-train-to-begin-commercial-operations-by-mid-2027-vaishnaw-569137-2026-11-23",
+   "sourceDetail": "Business Today, 23 Nov 2026"
+  },
+  {
+   "asOf": "2026-12-17",
+   "saidBy": "Ashwini Vaishnaw, Railway Minister",
+   "statement": "Operations expected to begin around August-September 2027.",
+   "verbatimQuote": false,
+   "source": "https://deshgujarat.com/2026/12/18/surat-to-get-first-bullet-train-control-centre-railway-minister-reviews-project-progress/"
+  },
+  {
+   "asOf": "2026-12-23",
+   "saidBy": "Ashwini Vaishnaw, Railway Minister (Lok Sabha reply)",
+   "statement": "No exact operational date given for Surat-Vapi or the full line. Timeline and final cost can be ascertained only after associated works and trainset supply are complete.",
+   "verbatimQuote": false,
+   "source": "https://deshgujarat.com/2026/12/24/surat-vapi-bullet-train-section-completes-civil-works-80-track-laying-done/",
+   "sourceDetail": "DeshGujarat 24 Dec 2026, reporting the Lok Sabha reply by Railway Minister Ashwini Vaishnaw"
+  },
+  {
+   "asOf": "2026-12-24",
+   "saidBy": "DeshGujarat (report text, not a ministry quote)",
+   "statement": "The Surat-Vapi section is targeted to become operational from August 2027.",
+   "verbatimQuote": false,
+   "source": "https://deshgujarat.com/2026/12/24/surat-vapi-bullet-train-section-completes-civil-works-80-track-laying-done/",
+   "sourceDetail": "DeshGujarat 24 Dec 2026, reporting the Lok Sabha reply by Railway Minister Ashwini Vaishnaw"
+  },
+  {
+   "asOf": "2026-12-24",
+   "saidBy": "Free Press Journal (no named speaker)",
+   "statement": "Trial runs May 2027 on Surat-Bilimora; commercial services targeted for August-September 2027.",
+   "verbatimQuote": false,
+   "source": "https://www.freepressjournal.in/mumbai/indias-first-bullet-train-trial-runs-expected-in-may-2027-on-surat-bilimora-stretch-commercial-services-targeted-by-september"
+  }
+ ],
+ "engineering": {
+  "corridorLengthKm": {
+   "value": 508,
+   "total": null,
+   "unit": "km",
+   "asOf": "2026-01-11",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2026-01-13: \"\"Gold Rating\" by IGBC for Sabarmati Hub (progress as on 11 Jan 2026)\"",
+   "note": "Gujarat and DNH 352 km, Maharashtra 156 km. A 2022 release gives 508.17 km."
+  },
+  "pierSpacingTypicalM": {
+   "value": 40,
+   "total": null,
+   "unit": "m",
+   "asOf": "2025-06-20",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2025-06-20: \"First Full Span Box Girder Launched in Maharashtra\"",
+   "note": "Standard full-span girder length, so the usual pier-to-pier spacing. Span-by-span viaduct in Ahmedabad is 30-50 m."
+  },
+  "pierHeightTypicalM": {
+   "value": "12-15",
+   "total": null,
+   "unit": "m",
+   "asOf": "2021-07-31",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2021-07-31: \"NHSRCL casts first full height pier on MAHSR corridor\"",
+   "note": "NHSRCL: \"average height of the pier on this corridor is approximately 12-15 m\". Tallest documented: 31-34 m piers at Sabarmati river."
+  },
+  "fullSpanGirderWeightT": {
+   "value": 970,
+   "total": null,
+   "unit": "t",
+   "asOf": "2025-06-20",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2025-06-20: \"First Full Span Box Girder Launched in Maharashtra\"",
+   "note": "40 m, 390 cubic m concrete, 42 t steel."
+  },
+  "deckWidthM": {
+   "value": null,
+   "total": null,
+   "unit": "m",
+   "asOf": "2026-12-24",
+   "source": null,
+   "note": "As-built viaduct deck width NOT FOUND. See formationWidthPlannedM."
+  },
+  "formationWidthPlannedM": {
+   "value": 11.5,
+   "total": null,
+   "unit": "m",
+   "asOf": "2015-07",
+   "source": "https://www.nhsrcl.in/Uploads/Feasibility/PDF/EN/Vol-I_3.3.5_to_5.4_(excluding_3.6.6).pdf",
+   "sourceDetail": "JICA Joint Feasibility Study final report, July 2015, Table 4.6-6 (PDF page 50); same values in Vol 3, Table 9.14-1",
+   "note": "2015 feasibility-study recommendation, not as-built. Usable as a visual default if labelled."
+  },
+  "trackCentresPlannedM": {
+   "value": 4.5,
+   "total": null,
+   "unit": "m",
+   "asOf": "2015-07",
+   "source": "https://www.nhsrcl.in/Uploads/Feasibility/PDF/EN/Vol-I_3.3.5_to_5.4_(excluding_3.6.6).pdf",
+   "sourceDetail": "JICA Joint Feasibility Study final report, July 2015, Table 4.6-6 (PDF page 50); same values in Vol 3, Table 9.14-1",
+   "note": "2015 feasibility-study recommendation, not as-built."
+  },
+  "trackGauge": {
+   "value": "standard gauge",
+   "total": null,
+   "unit": null,
+   "asOf": "2025-02-05",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2025-02-05: \"100 m long Steel Bridge launched over Four Railway Tracks in Surat\"",
+   "note": "1,435 mm by definition; NHSRCL text says \"double line Standard Gauge\" without the millimetres."
+  },
+  "trackType": {
+   "value": "J-slab ballastless",
+   "total": null,
+   "unit": null,
+   "asOf": "2025-03-01",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2025-03-01: \"Media Brief: J-Slab Track System\""
+  },
+  "trackSlabMm": {
+   "value": "4900 x 2220 x 190",
+   "total": null,
+   "unit": "mm",
+   "asOf": "2025-03-01",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2025-03-01: \"Track Slab Manufacturing Factory at Anand\""
+  },
+  "noiseBarrierHeightM": {
+   "value": 2,
+   "total": null,
+   "unit": "m above rail level",
+   "asOf": "2024-09-10",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2024-09-10: \"More than 1,75,000 noise barriers installed\"",
+   "note": "1 m wide panels; 3 m in residential and urban areas, the top 1 m translucent."
+  },
+  "oheMastHeightM": {
+   "value": "10.5-14.5",
+   "total": null,
+   "unit": "m",
+   "asOf": "2026-07-22",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2026-07-22: \"Powering India's First Bullet Train: Electrification Works Gain Pace\"",
+   "note": "Other NHSRCL text says 9.5-14.5 m."
+  },
+  "designSpeedKmh": {
+   "value": 350,
+   "total": null,
+   "unit": "km/h",
+   "asOf": "2026-06-12",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2026-06-12: \"Mumbai-Ahmedabad High-Speed Rail: Advancing India's Rail Modernisation\""
+  },
+  "operatingSpeedKmh": {
+   "value": 320,
+   "total": null,
+   "unit": "km/h",
+   "asOf": "2026-06-12",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2026-06-12: \"Mumbai-Ahmedabad High-Speed Rail: Advancing India's Rail Modernisation\"",
+   "note": "Line speed. The first train (B28) will run slower, see rollingStock."
+  },
+  "travelTime": [
+   {
+    "value": "1:58",
+    "total": null,
+    "unit": "h:mm",
+    "asOf": "2026-01-02",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2026-01-02: \"First Mountain Tunnel Breakthrough Achieved at Palghar\"",
+    "note": "Minister. Preferred for current claims."
+   },
+   {
+    "value": "2:07 limited stops / 2:58 all stops",
+    "total": null,
+    "unit": "h:mm",
+    "asOf": "2022-07-12",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2022-07-12: \"Completion of 75 Kms of Pier Work\"",
+    "note": "Printed as \"2.07 hours\" and \"2.58 hours\"; read as h:mm."
+   }
+  ],
+  "tunnel": {
+   "length": {
+    "value": 21,
+    "total": null,
+    "unit": "km",
+    "asOf": "2026-07-18",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2026-07-18: \"Second Tunnel Boring Machine Starts to Excavate\""
+   },
+   "undersea": {
+    "value": 7,
+    "total": null,
+    "unit": "km",
+    "asOf": "2026-07-18",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2026-07-18: \"Second Tunnel Boring Machine Starts to Excavate\"",
+    "note": "Beneath Thane Creek."
+   },
+   "depth": {
+    "value": "25-57",
+    "total": null,
+    "unit": "m below ground",
+    "asOf": "2024-02-08",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2024-02-08: \"Construction update of Mumbai HSR station\"",
+    "note": "23 Sep 2022 release says 25-65 m. Preferred: 25-57 (later). Deepest construction point 114 m below Parsik hill in both. No separate depth for the undersea part found."
+   },
+   "tunnelDiameter": {
+    "value": 13.1,
+    "total": null,
+    "unit": "m",
+    "asOf": "2025-09-20",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2025-09-20: \"5 km Tunnel Completed Between Ghansoli and Shilphata\"",
+    "note": "Single tube, two tracks."
+   },
+   "tbmCutterheadDiameter": {
+    "value": 13.6,
+    "total": null,
+    "unit": "m",
+    "asOf": "2026-07-18",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2026-07-18: \"Second Tunnel Boring Machine Starts to Excavate\"",
+    "note": "The 2022 tender release said 13.1 m."
+   },
+   "tbmLength": {
+    "value": 96,
+    "total": null,
+    "unit": "m",
+    "asOf": "2026-07-18",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2026-07-18: \"Second Tunnel Boring Machine Starts to Excavate\""
+   },
+   "tbmDrives": [
+    {
+     "name": "TBM 1",
+     "from": "Vikhroli",
+     "to": "BKC",
+     "driveKm": 6,
+     "launched": "2026-07-05",
+     "boredM": null,
+     "asOf": "2026-07-05",
+     "source": "https://www.nhsrcl.in/press-release",
+     "sourceDetail": "NHSRCL press release, 2026-07-05: \"India's Largest Rail Tunnel Boring Machine To Starts Excavation from Vikhroli\""
+    },
+    {
+     "name": "TBM 2",
+     "from": "Sawli (Ghansoli)",
+     "to": "Vikhroli",
+     "driveKm": 10,
+     "underseaKm": 7,
+     "launched": "2026-07-18",
+     "boredM": null,
+     "asOf": "2026-07-18",
+     "source": "https://www.nhsrcl.in/press-release",
+     "sourceDetail": "NHSRCL press release, 2026-07-18: \"Second Tunnel Boring Machine Starts to Excavate\""
+    }
+   ],
+   "shaftDepthsM": {
+    "value": {
+     "BKC": 36,
+     "Vikhroli": 56,
+     "Sawli": 39
+    },
+    "total": null,
+    "unit": "m",
+    "asOf": "2024-02-08",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2024-02-08: \"Construction update of Mumbai HSR station\"",
+    "note": "The same release also prints 36 m for Vikhroli in one place; 56 m is confirmed by the Jul 2026 release."
+   }
+  },
+  "mountainTunnelsTotalKm": {
+   "value": 6.4,
+   "total": null,
+   "unit": "km",
+   "asOf": "2026-01-02",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2026-01-02: \"First Mountain Tunnel Breakthrough Achieved at Palghar\""
+  },
+  "power": {
+   "value": "2x25 kV; 14 traction substations",
+   "total": null,
+   "unit": null,
+   "asOf": "2026-11-21",
+   "source": "https://www.nhsrcl.in/press-release",
+   "sourceDetail": "NHSRCL press release, 2026-11-21: \"Surat-Bilimora Section Energised\""
+  },
+  "rollingStock": {
+   "officialPosition": {
+    "value": "Indian-built trainsets by ICF with BEML for the opening; 18 sets, design speed 280 km/h.",
+    "total": null,
+    "unit": null,
+    "asOf": "2026-12-24",
+    "source": "https://newsable.asianetnews.com/india/india-s-bullet-train-project-shows-steady-progress-minister-confirms-articleshow-h16t6v5",
+    "sourceDetail": "ANI via Asianet Newsable, 24 Dec 2026",
+    "note": "Reported split: 2 prototypes (ICF contract) + 16 (NHSRCL order)."
+   },
+   "B28": {
+    "maxTestKmh": 280,
+    "operatingKmh": 249,
+    "lengthM": 202,
+    "cars": 8,
+    "formation": "4 motor + 4 trailer",
+    "seats": 557,
+    "coupling": "two sets can run as 16 cars",
+    "asOf": "2026-11-01",
+    "source": "https://www.nhsrcl.in/press-release",
+    "sourceDetail": "NHSRCL press release, 2026-11-01: \"Bharat's First Bullet Train in Making\""
+   },
+   "B28delivery": {
+    "value": "Prototype dispatch February 2027; 3-4 trains in FY2027-28, most in FY2028-29.",
+    "total": null,
+    "unit": null,
+    "asOf": "2026-12-04",
+    "source": "https://indianmasterminds.com/news/beml-first-bullet-train-prototype-dispatch-february-2027-257796/",
+    "sourceDetail": "12 Dec 2026, reporting BEML CMD at an investor meeting on 4 Dec 2026"
+   },
+   "B35": {
+    "value": "350 km/h Indian train: technology-partnership policy finalised; no train exists.",
+    "total": null,
+    "unit": null,
+    "asOf": "2026-12-24",
+    "source": "https://newsable.asianetnews.com/india/india-s-bullet-train-project-shows-steady-progress-minister-confirms-articleshow-h16t6v5",
+    "sourceDetail": "ANI via Asianet Newsable, 24 Dec 2026"
+   },
+   "E10": {
+    "value": "India welcomed Japan's offer of E10 in the early 2030s (summit statement, 29 Aug 2025). An unnamed official told ET it may be available by 2034.",
+    "total": null,
+    "unit": null,
+    "asOf": "2026-12-14",
+    "source": "https://www.railway.supply/mumbai-ahmedabad-bullet-train-officials-eye-e10-not-e5/",
+    "sourceDetail": "Railway Supply, Dec 2026, citing The Economic Times of 14 Dec 2026"
+   },
+   "E5": {
+    "value": "One E5 set and an inspection train agreed in Aug 2025. Officials now say older E5/E3 sets do not match the signalling and are unlikely to carry passengers.",
+    "total": null,
+    "unit": null,
+    "asOf": "2026-12-14",
+    "source": "https://www.railway.supply/mumbai-ahmedabad-bullet-train-officials-eye-e10-not-e5/",
+    "sourceDetail": "Railway Supply, Dec 2026, citing The Economic Times of 14 Dec 2026",
+    "note": "Do not show an E5 as the train of this line."
+   }
+  }
+ },
+ "conflicts": [
+  {
+   "topic": "Viaduct 376 vs 378 km",
+   "resolution": "376 = NHSRCL end-Nov; 378 = Parliament 23 Dec. Use 378 with its date."
+  },
+  {
+   "topic": "River bridges 18 vs 19",
+   "resolution": "18 = NHSRCL end-Nov; 19 = Parliament 23 Dec. Use 19; the 19th is unnamed, so do not mark any extra bridge complete on the map."
+  },
+  {
+   "topic": "Track on Surat-Vapi: 86% (Jul) vs 80% (Dec)",
+   "resolution": "Different items: July is track bed, December is track laid."
+  },
+  {
+   "topic": "Track bed 292 vs 146, 360 vs 180",
+   "resolution": "Track km vs route km. Series fields are named separately."
+  },
+  {
+   "topic": "Swarajya 14 Jan 2026 lead: 352 km viaduct / 451 km pier",
+   "resolution": "Contradicts its own source; NHSRCL as on 11 Jan says 332 / 415. Rejected."
+  },
+  {
+   "topic": "First section: Surat-Bilimora (50 km) vs Surat-Vapi (about 100 km)",
+   "resolution": "Trials are Surat-Bilimora. The first public section has been stated both ways; not settled."
+  },
+  {
+   "topic": "First service: Aug 2027, Aug-Sep 2027, mid-2027, last quarter of 2027",
+   "resolution": "All from the same minister. Latest dated statement is Aug-Sep 2027 (17 Dec 2026). The Lok Sabha reply of 23 Dec commits to no date."
+  },
+  {
+   "topic": "Thane by 2028 (Feb 2026) vs 2029 (Nov 2026)",
+   "resolution": "Use 2029 (later)."
+  },
+  {
+   "topic": "Cost Rs 1.08 vs about 1.98 lakh crore",
+   "resolution": "Sanctioned vs unapproved estimate. Show both, labelled."
+  },
+  {
+   "topic": "Vadodara station",
+   "resolution": "Parliament (Jul and Dec 2026) says structural works complete; NHSRCL on 4 Aug 2026 says structural steel in progress. Show as finishing/steel in progress."
+  },
+  {
+   "topic": "Jagani bridge 360 vs 510 m",
+   "resolution": "Prefer 510 m (NHSRCL, later), low confidence."
+  },
+  {
+   "topic": "Ulhas bridge 120 vs 460 m",
+   "resolution": "Prefer 460 m for the main crossing; 120 m may be a separate branch."
+  },
+  {
+   "topic": "Steel bridges in Maharashtra 11 vs 12",
+   "resolution": "28 total = 17 Gujarat + 11 Maharashtra (NHSRCL Jan 2024). Later releases say 12 in package C-3. Keep total 28."
+  },
+  {
+   "topic": "River bridges total 24 vs 25",
+   "resolution": "24 in releases up to Aug 2024 (20 in Gujarat); 25 since 2025 (21 in Gujarat). Use 25."
+  },
+  {
+   "topic": "Mountain tunnels 7 vs 8",
+   "resolution": "7 are in Palghar; 8 includes the Valsad tunnel."
+  },
+  {
+   "topic": "OHE masts total 20,000 vs 22,000",
+   "resolution": "22,000 includes depots."
+  },
+  {
+   "topic": "BKC tunnel depth 25-57 vs 25-65 m; TBM 13.1 vs 13.6 m; BKC platform 24 vs 26 m",
+   "resolution": "Prefer the later figure in each case."
+  },
+  {
+   "topic": "NATM 4.8 / 4.881 / 5 km",
+   "resolution": "Same tunnel, rounding. Use 4.881."
+  }
+ ],
+ "gaps": [
+  "Metres bored by either TBM (launch only is confirmed).",
+  "Name of the 19th completed river bridge; Tapi status after July 2026.",
+  "As-built viaduct deck width (only a 2015 planning value of 11.5 m formation width).",
+  "Foundation km after 13 Mar 2026.",
+  "Physical and financial progress after July 2026.",
+  "Total planned PSC bridges; total planned viaduct km; total planned noise-barrier km.",
+  "River bridge and mountain tunnel chainages (OpenStreetMap lookup failed; not estimated).",
+  "11 of the 28 steel bridges (16 completed plus Ulhas are listed).",
+  "Exact completion dates: Par, Auranga, Venganiya, Dhadhar, Mohar, Meshwa.",
+  "Primary Lok Sabha document of 23 Dec 2026 not located; its figures come from press reports that agree.",
+  "Officially stated station chainages (values here are derived from the official 2021 KMZ).",
+  "Thane station theme has only a secondary source."
+ ]
+}

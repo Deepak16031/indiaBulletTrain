@@ -1,0 +1,49 @@
+// The train: an 8-car B28-type set that follows the alignment car by car, with simple traction physics.
+import * as THREE from 'three';
+import { mergeByMaterial } from './stations.js';
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), TRACK = 2.25; // trains keep left in India: northbound on the left-hand track
+export async function create(ctx) {
+  const { line, origin } = ctx, kit = await ctx.loadModel('train').catch(() => null), root = new THREE.Group(); root.name = 'train'; ctx.scene.add(root);
+  const node = n => kit && kit.getObjectByName(n), OFF = [88, 62.5, 37.5, 12.5, -12.5, -37.5, -62.5, -88], CARS = OFF.length; // car centres from the train centre: 26 m lead cars, 25 m mid cars, 202 m in all
+  // after dark: lit windows, and hall light on the body while the train stands under a lit roof
+  const U = { uWin: { value: 0 }, uHall: { value: 0 } }, dressed = new Map(), dress = m => { if (dressed.has(m)) return dressed.get(m); const k = m.clone(), win = m.name === 'glass_dark'; k.vertexColors = m.vertexColors; k.onBeforeCompile = q => { Object.assign(q.uniforms, U);
+      q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTp = position;');
+      q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uWin, uHall; varying vec3 vTp;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uHall * vec3( 0.34, 0.29, 0.22 ) * ( 0.6 + 0.4 * smoothstep( 0.0, 3.0, vTp.y ) );${win ? '\ntotalEmissiveRadiance += uWin * vec3( 1.0, 0.74, 0.44 ) * 0.55 * ( 1.0 - smoothstep( 4.6, 5.2, vTp.z ) );' : ''}`); };
+    k.customProgramCacheKey = () => 'train' + (win ? 'w' : ''); dressed.set(m, k); return k; };
+  const made = {};
+  function fallback(lead) { const g = new THREE.Group(), b = new THREE.Mesh(new THREE.BoxGeometry(3.35, 2.9, 24.5), ctx.mat('train_white')); b.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(72).fill(1), 3)); b.position.y = 2.2; g.add(b); return g; }
+  function car(i) { const g = new THREE.Group(), name = i === 0 || i === CARS - 1 ? 'car_lead' : (i === 2 || i === 5) && node('car_mid_panto') ? 'car_mid_panto' : 'car_mid', src = node(name), l1 = node(name + '_lod1'), l2 = node(name + '_lod2'); const lod = new THREE.LOD();
+    // full detail with turning wheels up close; one merged mesh per material beyond 70 m
+    const built = key => made[key + name] ||= (() => { const k = new THREE.Group(), m = src.clone(), b = node('bogie'); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); k.add(m); const wheels = [];
+      if (b) for (const z of name === 'car_lead' ? [-9.4, 7.9] : [-8.75, 8.75]) { const q = b.clone(); q.position.set(0, 0, z); k.add(q); if (key === 'near') for (const w of q.children.filter(o => /^anim_wheel/.test(o.name))) { const keep = w.clone(); keep.position.z += z; wheels.push(keep); w.removeFromParent(); } }
+      const out = mergeByMaterial(k); for (const w of wheels) out.add(w); return out; })();
+    if (src) { lod.addLevel(built('near').clone(), 0); lod.addLevel(built('mid').clone(), 70); if (l1) lod.addLevel(l1.clone(), 260); if (l2) lod.addLevel(l2.clone(), 1500); } else lod.addLevel(fallback(), 0); g.add(lod); g.traverse(o => { if (o.isMesh) { o.material = dress(o.material); o.castShadow = !/^anim_wheel/.test(o.name) && !/^anim_wheel/.test(o.parent?.name || ''); o.receiveShadow = true; } }); return g; }
+  const sets = []; function makeSet() { const s = { root: new THREE.Group(), cars: [], wheels: [] }; for (let i = 0; i < CARS; i++) { const g = car(i); if (i === CARS - 1) g.userData.flip = true; g.traverse(o => { if (/^anim_wheel/.test(o.name)) { o.userData.dir = i === CARS - 1 ? -1 : 1; s.wheels.push(o); } }); s.root.add(g); s.cars.push(g); } root.add(s.root); sets.push(s); return s; }
+  const main = makeSet(); let other = null;
+  const cabIn = node('cab_interior')?.clone(), salIn = node('saloon_interior')?.clone(); const inner = new THREE.Group(); root.add(inner); for (const c of [cabIn, salIn]) if (c) { c.position.set(0, 0, 0); inner.add(c); c.visible = false; c.traverse(o => { o.castShadow = false; }); }
+  const eye = (n, e) => { const o = n && node(n)?.getObjectByName(e); return o ? o.position.clone() : null; }, camCab = (eye('cab_interior', 'cam_cab') || new THREE.Vector3(0, 2.72, 8.78)).add(new THREE.Vector3(0, -.06, -.05)) /* the driver's eyes */, camWin = (eye('saloon_interior', 'cam_window') || new THREE.Vector3(1.1, 2.36, -.19)).add(new THREE.Vector3(-.25, .08, -.05)) /* a seat back from the glass, so that the window frames the view */;
+  const L = 202, a = {}, b = {}, V = new THREE.Vector3(), M = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();
+  // stand a rigid car on the track at chainage s: bogie centres 17.5 m apart
+  function seat(g, s, side, flip) { line.at(clamp(s - 8.75, 0, line.length), a); line.at(clamp(s + 8.75, 0, line.length), b); const ax = a.x - a.nx * side, az = a.z - a.nz * side, bx = b.x - b.nx * side, bz = b.z - b.nz * side; Z.set(bx - ax, b.y - a.y, bz - az).normalize(); if (flip) Z.negate(); X.set(0, 1, 0).cross(Z).normalize(); Y.crossVectors(Z, X); M.makeBasis(X, Y, Z); g.quaternion.setFromRotationMatrix(M); g.position.set((ax + bx) / 2 - origin.x, (a.y + b.y) / 2, (az + bz) / 2 - origin.z); }
+  const T = ctx.train = { s: 264660, v: 0, run: false, warp: 1, dir: -1 /* south from Surat: the stretch that has track and wires */, target: 249, length: L, dwell: 0, stopAt: null,
+    depart(s) { if (s !== undefined) { T.s = s; T.v = 0; } const h = line.stations.find(q => Math.abs(q.s - T.s) < 200); T.last = h ? h.id : null; T.run = true; T.dwell = 0; ctx.bus.emit('train', 'depart'); }, stop() { T.run = false; ctx.bus.emit('train', 'stop'); },
+    next() { const st = line.stations.filter(q => (q.s - T.s) * T.dir > -3 && q.id !== T.last).sort((p, q) => (p.s - q.s) * T.dir)[0]; return st ? { id: st.id, s: st.s, d: Math.abs(st.s - T.s) } : null; },
+    frame(mode, o) { const lead = T.dir * OFF[0]; if (mode === 'chase') { line.at(T.s + lead * .72, a); o.x = a.x - a.nx * TRACK * T.dir; o.y = a.y; o.z = a.z - a.nz * TRACK * T.dir; o.h = Math.atan2(a.tx, -a.tz) + (T.dir < 0 ? Math.PI : 0); o.pitch = 0; o.under = line.kindAt(T.s) === 'tunnel'; return o; }
+      const g = mode === 'cab' ? main.cars[0] : main.cars[3], e = mode === 'cab' ? camCab : camWin; V.copy(e).applyQuaternion(g.quaternion).add(g.position); o.x = V.x + origin.x; o.y = V.y; o.z = V.z + origin.z; V.set(0, 0, 1).applyQuaternion(g.quaternion); o.h = Math.atan2(V.x, -V.z) + (mode === 'window' ? (e.x < 0 ? 1 : -1) * 1.25 : 0); o.pitch = mode === 'window' ? -.05 : Math.asin(V.y); const sh = Math.min(1, T.v / 80); o.y += Math.sin(ctx.clock.t * 11) * .0016 * sh; o.under = line.kindAt(T.s) === 'tunnel'; return o; } };
+  const pulse = new THREE.PointLight(0xfff0d8, 0, 160, 1.6); root.add(pulse);
+  let spin = 0; const beam = new THREE.SpotLight(0xfff3df, 0, 700, .2, .6, 1.1); beam.target = new THREE.Object3D(); root.add(beam, beam.target);
+  const seatAll = () => { const side = T.dir * TRACK; for (let i = 0; i < CARS; i++) seat(main.cars[i], T.s + T.dir * OFF[i], side, (T.dir < 0) !== (i === CARS - 1)); }; seatAll();
+  // The train moves first, then the camera is placed on it, then update() draws it: ride cameras must never see last frame's train.
+  return { sets, move(dt) { const step = dt * T.warp;
+    if (T.run) { const n = T.next(), lim = T.target / 3.6, br = .55; if (T.dwell > 0) { T.dwell -= step; T.v = 0; } else { const stop = T.express || !n ? (n ? 1e9 : Math.max(0, (T.dir > 0 ? line.length - L / 2 - 40 - T.s : T.s - L / 2 - 40))) : n.d; const vb = Math.sqrt(Math.max(0, 2 * br * (stop - .5))), acc = .62 * (1 - .72 * (T.v / 90) ** 1.5); T.v = Math.min(T.v + acc * step, lim, vb); if (stop < 2 && !T.express && n) { T.s = n.s; T.v = 0; T.dwell = 25; T.last = n.id; ctx.bus.emit('train', 'arrive:' + n.id); } } }
+    else T.v = Math.max(0, T.v - .9 * step); T.s = clamp(T.s + T.v * T.dir * step, L / 2 + 5, line.length - L / 2 - 5); seatAll(); }, update(dt) {
+    const D = ctx.director, riding = D.mode !== 'orbit', step = dt * T.warp; T.at = ctx.build && ctx.build.statusAt(ctx.build.bayOf(T.s), ctx.clock.date);
+    root.visible = D.alt < 9000 || riding; if (!root.visible) return;
+    seatAll(); // again, because the camera may have moved the origin
+    spin = (spin + T.v * step / .43) % (Math.PI * 2); for (const w of main.wheels) w.rotation.x = spin * w.userData.dir;
+    const dim = ctx.under && riding ? 1 : 0; ctx.scene.environmentIntensity = dim ? .22 : 1; if (dim && ctx.sun?.isLight) ctx.sun.intensity *= .04; // no daylight in a tunnel
+    const cab = D.mode === 'cab', win = D.mode === 'window'; if (cabIn) { cabIn.visible = cab; const g = main.cars[0]; cabIn.position.copy(g.position); cabIn.quaternion.copy(g.quaternion); main.cars[0].visible = !cab; } if (salIn) { salIn.visible = win; const g = main.cars[3]; salIn.position.copy(g.position); salIn.quaternion.copy(g.quaternion); main.cars[3].visible = !win; }
+    const st = line.stations.reduce((m, q) => Math.min(m, Math.abs(q.s - T.s)), 1e9); U.uWin.value = Math.max(ctx.env.night, ctx.under ? .8 : 0); U.uHall.value = clamp((330 - st) / 120, 0, 1) * ctx.env.night;
+    const lit = Math.max(ctx.env.night, ctx.under ? 1 : 0), h = main.cars[0]; V.set(0, 1.6, 15).applyQuaternion(h.quaternion).add(h.position); beam.position.copy(V); V.set(0, 0, 90).applyQuaternion(h.quaternion).add(h.position); beam.target.position.copy(V); beam.intensity = lit > .05 ? 220 * lit : 0; pulse.position.set(ctx.camera.position.x, ctx.camera.position.y + 3, ctx.camera.position.z); pulse.intensity = ctx.under && riding ? 60 : 0;
+  } };
+}

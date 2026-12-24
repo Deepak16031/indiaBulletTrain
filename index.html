@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Line 508</title>
+<link rel="icon" href="data:,">
+<meta name="claude:search" content="A real-scale 3D world of India's Mumbai to Ahmedabad bullet train line, all 508 km, from orbit down to the rails. Built parts are solid and unbuilt parts are drawn as light, for any date from 2021 to 2029. It shows reported progress on viaduct, piers, track, overhead line, bridges and tunnels, each with a date and source. You can visit the 12 stations, river bridges and tunnels, or ride a simulated train.">
+<meta name="description" content="The Mumbai to Ahmedabad bullet train line at real scale, and how much of it is built.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#06131d">
+<link rel="preload" href="src/ui/fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="src/ui/ui.css">
+<script>
+// The opening shows only when the interface is part of the page and this is not a test shot
+(function () { var q = location.search, m = /[?&]m=([^&]*)/.exec(q); if ((!m || /(^|,)ui(,|$)/.test(decodeURIComponent(m[1]))) && (!/[?&]shot/.test(q) || /[?&]open/.test(q))) document.documentElement.classList.add('opening'); })();
+</script>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="3D view of the line. Drag to turn, scroll to zoom."></canvas>
+<div id="ui">
+  <h1 class="brand">Line 508</h1>
+  <div id="opening">
+    <p class="open-line">India’s bullet train line from Mumbai to Ahmedabad, at real scale, as built by 24 December 2026.</p>
+    <div class="load" role="progressbar" aria-label="Loading"><i></i></div>
+    <p class="load-note" role="status"></p>
+  </div>
+</div>
+<noscript><p style="color:#fff;padding:24px">Line 508 is a 3D page and needs JavaScript and WebGL 2.</p></noscript>
+<script type="module" src="src/main.js"></script>
+<script type="module" src="src/ui/opening.js"></script>
+</body>
+</html>

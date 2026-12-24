@@ -1,0 +1,1 @@
+{ "mcpServers": { "blender": { "command": "npx", "args": ["--no-install", "rust-blender-mcp", "--factory-startup"] } } }
