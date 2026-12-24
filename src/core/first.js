@@ -17,7 +17,7 @@ export const CODE = {
   "src/ui/loader.js": 15.6,
   "src/core/net.js": 1.6,
   "src/core/packed.js": 0.1,
-  "src/main.js": 2.6,
+  "src/main.js": 2.9,
   "vendor/three/three.module.js": 120.3,
   "vendor/three/three.core.js": 247.7,
   "src/core/patch.js": 0.6,

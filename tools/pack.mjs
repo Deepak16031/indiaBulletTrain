@@ -19,4 +19,6 @@ for (const f of ['index.html', ...walk('src'), ...walk('vendor'), ...walk('publi
 for (const p of [HOME, ...PAGES]) if (!fs.existsSync(picture(p.id))) throw Error(`${picture(p.id)} is missing: node tools/share-pictures.mjs ${p.id}`);
 for (const p of PAGES) put(`s/${p.id}/index.html`, Buffer.from(pageOf(p)));
 for (const n in packs) put(`packs/${n}.json`, JSON.stringify(packs[n]));
+// Map tiles and fonts never change under the same name: a browser may keep them. Everything else is asked for again, so that a new version shows at once
+put('_headers', ['/public/tiles/*', '/packs/t*', '/src/ui/fonts/*'].map(p => `${p}\n  Cache-Control: public, max-age=2592000\n`).join(''));
 const mb = files.reduce((s, f) => s + f[1], 0) / 1e6; console.log(`${files.length} files, ${mb.toFixed(1)} MB in ${out}/, for ${SITE}`); for (const [f, n] of files.sort((a, b) => b[1] - a[1]).slice(0, 5)) console.log((n / 1e6).toFixed(2), f);
