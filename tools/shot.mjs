@@ -2,7 +2,7 @@
 // each shot: {name, pose:{x,y,z,d,yaw,pitch,fov} | s, o, mode, train:{s,v}, date, hour, weather, frames, js, w, h, ui}
 import { chromium } from 'playwright'; import fs from 'node:fs';
 const [,, spec, out = 'shots', query = 'm=terrain,sky,line,stations,train,sites,life,post'] = process.argv; const shots = JSON.parse(spec.trim().startsWith('[') ? spec : fs.readFileSync(spec)); fs.mkdirSync(out, { recursive: true });
-const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader=false'] });
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--enable-unsafe-swiftshader=false'] });
 const pg = await b.newPage({ viewport: { width: shots[0].w || 1600, height: shots[0].h || 900 }, deviceScaleFactor: +(process.env.DPR || 1) }); const log = [];
 pg.on('console', m => { if (/error|warn/.test(m.type())) log.push(`${m.type()}: ${m.text().slice(0, 600)}`); }); pg.on('pageerror', e => log.push('pageerror: ' + e.message)); pg.on('requestfailed', r => log.push('failed ' + r.url()));
 await pg.goto(`http://localhost:${process.env.PORT || 5080}/?shot&${query}`); await pg.waitForFunction('window.LINE && LINE.ready', null, { timeout: 90000 });

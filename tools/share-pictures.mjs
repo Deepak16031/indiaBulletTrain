@@ -19,7 +19,7 @@ h1{font-weight:780;font-stretch:104%;letter-spacing:-.022em;line-height:.98;text
 .board .alt{font-size:40px;line-height:1.15;font-weight:650;display:flex;gap:26px}.board h1{font-size:108px;font-stretch:108%;line-height:.96;text-transform:uppercase;letter-spacing:-.01em}`;
 const words = p => { if (!p.board) return `<h1>${p.big}</h1><p class="small">${p.small}</p>`; const n = Object.values(NAMES).find(q => q.slug === p.board); return `<div class="board"><p class="alt">${[n.hi, n.gu].filter(Boolean).map(t => `<span>${t}</span>`).join('')}</p><h1>${n.en}</h1></div><p class="small">${p.small}</p>`; };
 
-const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] }), log = [];
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] }), log = [];
 try {
   const pg = await b.newPage({ viewport: { width: w, height: h } }), art = await b.newPage({ viewport: { width: w, height: h } }); pg.on('pageerror', e => log.push(e.message));
   await art.setContent(`<style>${css}</style><img id="pic"><div class="shade"></div><p class="name">${NAME}<span>3D model</span></p><div class="words"></div>`); await pg.bringToFront();

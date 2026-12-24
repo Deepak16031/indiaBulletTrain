@@ -51,6 +51,10 @@ MATS = {
     'accent': ((0.0075, 0.0075, 0.0085), 0.0, 0.16, 0, 1.0, 1),     # gloss black window belt, #171718
     'accent.001': ((0.225, 0.165, 0.108), 0.0, 0.88, 0, 0, 1),      # seat fabric; the engine keeps GLB colours for accent*
     'roof_white': ((0.80, 0.775, 0.72), 0.0, 0.55, 0, 0, 1),
+    'glass_cab': ((0.006, 0.008, 0.010), 0.0, 0.05, 0, 1.0, 1),     # windscreen, cab side glass, lamp lenses: never lit from inside
+    'light_head': ((1.0, 0.93, 0.80), 0.0, 0.4, 6.0, 0, 1),         # projectors: white at the leading end, dark at the trailing end (the engine decides)
+    'light_tail': ((1.0, 0.03, 0.02), 0.0, 0.4, 4.0, 0, 1),         # marker strip and marker lamp: white in front, red behind
+    'train_roof': ((0.115, 0.120, 0.125), 0.1, 0.72, 0, 0, 1),      # anti-slip walkway and roof equipment, #5E6062
 }
 def material(name):
     m = bpy.data.materials.get(name)
@@ -84,14 +88,18 @@ def unit(v):
 class Part:
     """Triangles with explicit vertex normals, grouped by material, for one named node."""
     def __init__(self):
-        self.V, self.N, self.T, self.M, self.n = [], [], [], [], 0
-        self.names = []
-    def raw(self, V, N, T, mat):
+        self.V, self.N, self.T, self.M, self.K, self.n = [], [], [], [], [], 0
+        self.names = []; self.col = None
+    def raw(self, V, N, T, mat, col=None):
+        """col: (r, g, b) tints the baked light, the engine multiplies it into the material colour.
+        (r, g, b, 1) is data for the engine's shaders: only r takes the baked light (see the vertex colours of glass in src/world/train.js)."""
         V = np.asarray(V, float).reshape(-1, 3); N = np.asarray(N, float).reshape(-1, 3)
         T = np.asarray(T, int).reshape(-1, 3)
         if not len(T): return
         if mat not in self.names: self.names.append(mat)
-        self.V.append(V); self.N.append(N); self.T.append(T + self.n)
+        col = self.col if col is None else col; K = np.ones((len(V), 4)); K[:, 3] = 0
+        if col is not None: col = np.asarray(col, float); K[:, :col.shape[-1]] = col
+        self.V.append(V); self.N.append(N); self.T.append(T + self.n); self.K.append(K)
         self.M.append(np.full(len(T), self.names.index(mat))); self.n += len(V)
     def poly(self, V, F, mat, ang=38, flip=False):
         """Faces with normals smoothed across edges flatter than ang degrees."""
@@ -114,21 +122,22 @@ class Part:
                 NN.append(FN[fs].sum(0)); VV.append(V[v]); TT.append(len(TT))
         self.raw(VV, unit(NN), np.array(TT).reshape(-1, 3), mat)
     def merge(self, o, M=None):
-        for V, N, T, mi in zip(o.V, o.N, o.T, o.M):
+        for V, N, T, mi, K in zip(o.V, o.N, o.T, o.M, o.K):
             base = T.min(); T = T - T.min()
             if M is not None:
                 R = M[:3, :3]; V = V @ R.T + M[:3, 3]; N = unit(N @ np.linalg.inv(R))
                 if np.linalg.det(R) < 0: T = T[:, ::-1]
-            self.raw(V, N, T, o.names[mi[0]])
+            self.raw(V, N, T, o.names[mi[0]], K)
     def arrays(self):
-        V = np.concatenate(self.V); N = np.concatenate(self.N); T = np.concatenate(self.T); M = np.concatenate(self.M)
+        V = np.concatenate(self.V); N = np.concatenate(self.N); T = np.concatenate(self.T); M = np.concatenate(self.M); K = np.concatenate(self.K)
         a = np.linalg.norm(np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]), axis=1)
         keep = a > 1e-9; T, M = T[keep], M[keep]
-        key = np.round(np.hstack([V * 2e4, N * 400])).astype(np.int64)
+        key = np.round(np.hstack([V * 2e4, N * 400, K * 250])).astype(np.int64)
         _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
-        T = inv.reshape(-1)[T]; V, N = V[first], N[first]
+        T = inv.reshape(-1)[T]; V, N, K = V[first], N[first], K[first]
         bad = (T[:, 0] == T[:, 1]) | (T[:, 1] == T[:, 2]) | (T[:, 0] == T[:, 2]); T, M = T[~bad], M[~bad]
         used = np.unique(T); re = np.zeros(len(V), int); re[used] = np.arange(len(used))
+        self.colours = K[used]                    # per vertex (r, g, b, data flag), in the order of the vertices returned
         return V[used], N[used], re[T], M
 
 # ------------------------------------------------------------------ simple solids
@@ -270,16 +279,16 @@ class PantoSurf(MidSurf):
 class LeadSurf(MidSurf):
     z0 = 13.0; tip = True
     S = 0.16
-    ramps = ((-9, -8), (22.75, 23.75))
+    ramps = ((8.2, 9.4), (22.75, 23.75))            # the roof fairing begins behind the cab
     yc_ = staticmethod(table([(0, 1.02), (.8, 1.08), (2, 1.28), (3.5, 1.52), (5, 1.70), (6.3, YC)], .3))
-    hood_a = staticmethod(table([(0, 1.10), (1, 1.12), (2, 1.06), (4, 1.0)], S))
-    hood_t = staticmethod(table([(0, 1.60), (.8, 1.68), (2, 1.80), (4, 2.0)], S))
-    hood_b = staticmethod(table([(0, .42), (1, .34), (2, .30), (5, .30)], S))
+    hood_a = staticmethod(table([(0, .80), (1, .89), (2, .99), (4, 1.0)], S))
+    hood_t = staticmethod(table([(0, 1.47), (.8, 1.59), (2, 1.80), (4, 2.0)], S))
+    hood_b = staticmethod(table([(0, .46), (1, .37), (2, .30), (5, .30)], S))
     can_a = staticmethod(table([(.4, .50), (1.4, .74), (2.4, .94), (3.4, 1.10), (4.4, 1.27), (5.6, 1.45), (7, 1.55)], S))
-    can_t = staticmethod(table([(.1, 1.05), (.4, 1.36), (.8, 1.64), (1.6, 2.06), (2.35, 2.42), (3.4, 2.98), (4.3, 3.42), (5.2, 3.75), (6.0, 3.92), (7.0, SHT)], S))
-    body_a = staticmethod(table([(.1, .30), (.5, .84), (1.0, 1.19), (1.7, 1.435), (2.6, 1.57), (3.8, 1.635), (5.0, 1.658), (7.0, 1.664)], S))
-    body_t = staticmethod(table([(.1, 1.30), (.8, 1.62), (1.7, 1.86), (2.6, 2.12), (3.6, 2.50), (4.8, 3.02), (6.0, 3.46), (6.9, TOP)], S))
-    body_b = staticmethod(table([(.1, .75), (.5, .53), (1.0, .385), (1.8, .31), (2.6, BOT)], .2))
+    can_t = staticmethod(table([(.1, 1.05), (.4, 1.33), (.8, 1.60), (1.6, 2.04), (2.35, 2.42), (3.4, 2.96), (4.3, 3.34), (5.2, 3.53), (6.0, 3.575), (7.0, TOP)], S))
+    body_a = staticmethod(table([(.1, .24), (.5, .60), (1.0, .90), (1.7, 1.26), (2.6, 1.53), (3.8, 1.635), (5.0, 1.658), (7.0, 1.664)], S))
+    body_t = staticmethod(table([(.1, 1.27), (.8, 1.53), (1.7, 1.82), (2.6, 2.12), (3.6, 2.50), (4.8, 3.02), (6.0, 3.46), (6.9, TOP)], S))
+    body_b = staticmethod(table([(.1, .76), (.5, .56), (1.0, .42), (1.8, .32), (2.6, BOT)], .2))
     w_can = staticmethod(table([(4.8, 1), (6.8, 0)], .2))
     LT = 1.55
     def yc(self, s): return self.yc_(s)
@@ -292,7 +301,7 @@ class LeadSurf(MidSurf):
         rh = superr(c, sn, self.hood_a(s) * tip, (self.hood_t(s) - yc) * tip, 2.4, (yc - self.hood_b(s)) * tip, 2.6)
         rc = superr(c, sn, self.can_a(s), np.maximum(self.can_t(s) - yc, .1), 2.7, .4, 2)
         rb = superr(c, sn, self.body_a(s), np.maximum(self.body_t(s) - yc, .1), nu, yc - self.body_b(s), nd)
-        rs = superr(c, sn, SHA, SHT - YC, SHN, .5, 2)
+        rs = superr(c, sn, SHA - .10, SHT - YC - .62, SHN, .5, 2)
         wc = np.clip(self.w_can(s), 0, 1); far = ss((s - .02) / .55) + 1e-30; blend = ss((s - 4.8) / 2.0) + 1e-30
         R = np.stack([rh, rc, rb, rs]); W = np.stack([np.broadcast_to(ss((5 - s)/2), s.shape) + 1e-30, wc * far + 1e-30, far, (1 - wc) * blend + 1e-30])
         R = R - np.stack([0*far, *[2.2*(1 - far)]*3])   # the inner forms cannot reach the tip
@@ -454,14 +463,16 @@ class Shell:
         by = {}
         for f, t, w in zip(self.f, self.tag, self.wall): by.setdefault((matmap.get(t, t), w), []).append(f)
         for (mat, w), F in by.items():
+            col = None
+            if '|' in mat: mat, g, b = mat.split('|'); col = (1., float(g), float(b), 1.)
             if w:
                 sub = Part(); sub.poly(pos, F, mat, 50); V, N, T = sub.V[0], sub.N[0], sub.T[0]
             else:
                 T = np.array([t for f in F for t in self.tris(f, self.v)]); V, N = pos, nor
                 u = np.unique(T); re = np.zeros(len(V), int); re[u] = np.arange(len(u)); V, N, T = V[u], N[u], re[T]
             if inward: N, T = -N, T[:, ::-1]
-            part.raw(V, N, T, mat)
-            if mirror: part.raw(V * [-1, 1, 1], N * [-1, 1, 1], T[:, ::-1], mat)
+            part.raw(V, N, T, mat, col)
+            if mirror: part.raw(V * [-1, 1, 1], N * [-1, 1, 1], T[:, ::-1], mat, col)
 
 def lines(base, need, tol):
     """Merge required grid lines into a base set, dropping base lines that come too close."""
@@ -478,10 +489,16 @@ Y_SK, Y_LN, Y_ST, Y_BL, Y_TOP = .94, 1.515, 1.62, 1.79, 2.94
 
 # ------------------------------------------------------------------ side features (hole builders)
 WIN = dict(w=1.50, h=.80, r=.09, y=2.355)            # wide, two seat rows per window
+# Vertex colours of glass_dark are data for the window shader (src/world/train.js); red stays the baked light.
+#   green: which window. below .6 a saloon window (the value tells the windows apart), .75 a door, .88 the small service window, 1 (the LODs) a plain glow
+#   blue:  where the windows stand along the car: fract(z of a window centre / WIN_PITCH). Two seat rows to a window: backs 0.08 m behind the centre and 0.985 m on
+WIN_PITCH = 1.97; GLASS_DOOR, GLASS_SERVICE = 'glass_dark|0.75|0', 'glass_dark|0.88|0'
+def glass_saloon(i, z): return f'glass_dark|{.06 + .48*((i*.618034 + .37) % 1):.4f}|{(z/WIN_PITCH) % 1:.4f}'
 def window(sc, y, w, h, r, n=4, glass='glass_dark'):
     def fn(sh, border):
-        L = [sh.loop(rrect(w - 2*e, h - 2*e, r - e*.8, n, sc, y), d) for e, d in ((0, 0), (.006, -.004), (.009, -.024), (.030, -.026))]
-        sh.zipper(border, L[0], (sc, MID.theta(y)), 'body'); sh.ring(L[0], L[1], 'body'); sh.ring(L[1], L[2], 'rubber', True)
+        # a chamfered reveal that catches the light, a rubber gasket, the pane 15 mm behind the skin
+        L = [sh.loop(rrect(w - 2*e, h - 2*e, r - e*.8, n, sc, y), d) for e, d in ((0, 0), (.004, -.002), (.019, -.0135), (.036, -.015))]
+        sh.zipper(border, L[0], (sc, MID.theta(y)), 'body'); sh.ring(L[0], L[1], 'body'); sh.ring(L[1], L[2], 'reveal', True)
         sh.ring(L[2], L[3], 'rubber'); sh.cap(L[3], glass)
     m = .045; return (sc - w/2 - m, sc + w/2 + m, y - h/2 - m, y + h/2 + m, fn)
 def door(sc, w, y0=1.17, y1=3.12, win=(.36, .84, 2.35), r=.13):
@@ -495,8 +512,8 @@ def door(sc, w, y0=1.17, y1=3.12, win=(.36, .84, 2.35), r=.13):
         sh.zipper(border, A, (sc, MID.theta(yc)), 'body'); sh.ring(A, B, 'rubber', True); sh.ring(B, C, 'rubber'); sh.ring(C, D, 'body', True)
         # an intermediate loop keeps the panel on the curved wall
         E_ = sh.loop(q(0, w-.12, h-.12, .09), -.004); sh.ring(D, E_, 'body')
-        ww, wh, wy = win; L = [sh.loop(rrect(ww-2*e, wh-2*e, .10-e*.8, 4, sc, wy), d) for e, d in ((0, -.004), (.005, -.009), (.008, -.022), (.026, -.024))]
-        sh.zipper(E_, L[0], c, 'dpanel'); sh.ring(L[0], L[1], 'body'); sh.ring(L[1], L[2], 'rubber', True); sh.ring(L[2], L[3], 'rubber'); sh.cap(L[3], 'glass_dark')
+        ww, wh, wy = win; L = [sh.loop(rrect(ww-2*e, wh-2*e, .10-e*.8, 4, sc, wy), d) for e, d in ((0, -.004), (.004, -.006), (.017, -.0165), (.032, -.018))]
+        sh.zipper(E_, L[0], c, 'dpanel'); sh.ring(L[0], L[1], 'body'); sh.ring(L[1], L[2], 'reveal', True); sh.ring(L[2], L[3], 'rubber'); sh.cap(L[3], GLASS_DOOR)
     m = .05; return (sc - w/2 - m, sc + w/2 + m, y0 - m, y1 + m, fn)
 def door_rows(sh):
     """Horizontal cuts through the door leaves, so that they follow the curved wall and shade like it."""
@@ -547,13 +564,14 @@ def gangway(p, surf, s0, sgn, TH):
     loft(p, loops[:3], 'rubber', 30, cap=False, flip=sgn > 0); loft(p, loops[2:], 'rubber', 60, cap=False, flip=sgn > 0)
     o = loops[-1]
     p.poly(o, [[i, i+1, (m-1-i) % m, (m-i) % m] for i in range(0, m//2)], 'rubber', 10, flip=sgn > 0)
-    for sx in (-1, 1):                           # inter-car dampers
-        z = surf.z0 - (s0 + sgn*.02)
-        cyl(p, (sx*1.585, .70, z), .050, .46, 'Z', 'steel', 14); cyl(p, (sx*1.585, .70, z - sgn*.13), .064, .20, 'Z', 'rubber', 14)
+    z = surf.z0 - s0; p.col = (.55, .55, .57)     # under the bellows: half a drawbar with its pin housing, and jumper cables that sag to the next car
+    tube(p, [(0, .50, z + sgn*.55), (0, .50, z - sgn*.25)], .075, 'train_grey', 8); pbox(p, (0, .50, z + sgn*.30), (.34, .26, .30), 'train_grey'); p.col = None
+    for sx in (-.42, .42):
+        tube(p, [(sx, .36, z + sgn*.30), (sx, .27, z + sgn*.05), (sx*.96, .215, z - sgn*.14), (sx*.94, .20, z - sgn*.25)], .024, 'rubber', 6, caps=False)
 
 LIV = ('green', 'belt', 'stripe', 'line', 'white', 'skirt', 'belly')
 MAP = {'green': 'train_green', 'belt': 'accent', 'stripe': 'train_stripe', 'line': 'accent', 'white': 'train_white', 'skirt': 'train_grey', 'belly': 'rubber',
-       'seam': 'rubber', 'gasket': 'rubber', 'glassw': 'glass_dark', 'eye': 'glass_dark', 'duct': 'rubber'}
+       'seam': 'rubber', 'gasket': 'rubber', 'glassw': 'glass_dark', 'glassc': 'glass_cab', 'eye': 'glass_cab', 'duct': 'rubber', 'reveal': 'train_grey', 'walk': 'train_roof', 'grille': 'rubber'}
 # (heights are defined above) livery on the constant section: skirt | cream | black line | saffron pinstripe | black belt | saffron
 const = lambda v: (lambda s: np.asarray(s, float)*0 + v)
 def livery(sh, ln=const(Y_LN), st=const(Y_ST), bl=const(Y_BL), top=const(Y_TOP), sk=const(Y_SK), gap=None, bly=const(.335)):
@@ -577,30 +595,87 @@ def shroud_ducts(sh, surf):
         m = (a + b)/2; f = lambda s, t, P: np.maximum(np.abs(P[:, 0]) - .50 + .3*np.abs(s - m)**2, np.abs(s - m) - .17)
         sh.region(f, ['green'], 'duct', hi=0.); sh.sink('duct', -.09, 'rubber')
 
+# ------------------------------------------------------------------ what breaks up the skin: laid on the body, never cut into it
+def ribbon(p, surf, S, TH, w, mat, d=.002, col=None, mirror=True):
+    """A flat strip w wide that follows the body through the points (s, th), d above the skin: joints, gutters, trims, slats."""
+    S, TH = np.broadcast_arrays(np.asarray(S, float), np.asarray(TH, float)); P = surf.pos(S, TH, np.full(S.shape, float(d))); N = surf.normal(S, TH)
+    b = unit(np.cross(N, unit(np.gradient(P, axis=0)))); n = len(P); V = np.concatenate([P + b*w/2, P - b*w/2]); NN = np.concatenate([N, N])
+    T = np.array([t for i in range(n - 1) for t in ((i, i+1, n+i+1), (i, n+i+1, n+i))])
+    if np.cross(V[T[0, 1]] - V[T[0, 0]], V[T[0, 2]] - V[T[0, 0]]) @ N[0] < 0: T = T[:, ::-1]
+    p.raw(V, NN, T, mat, col)
+    if mirror: p.raw(V*[-1, 1, 1], NN*[-1, 1, 1], T[:, ::-1], mat, col)
+def th_x(surf, s, x):
+    """Polar angle on the roof where the half width is x."""
+    t = np.linspace(.35, HP, 1500); P = surf._p(np.full(1500, float(s)), t); return np.interp(x, P[::-1, 0], t[::-1])
+def outline(p, surf, s0, s1, y0, y1, w=.005, mat='rubber', r=.03, d=.002, col=None):
+    """The joint round a hatch on the side wall."""
+    q = rrect(s1 - s0, y1 - y0, r, 2, (s0 + s1)/2, (y0 + y1)/2); q = np.concatenate([q, q[:1]]); ribbon(p, surf, q[:, 0], MID.theta(q[:, 1]), w, mat, d, col)
+def patch(p, surf, s0, s1, y0, y1, mat, d=.002, col=None, n=2):
+    """A small panel on the side wall."""
+    y = np.linspace(y0, y1, n); ribbon(p, surf, np.full(n, (s0 + s1)/2), MID.theta(y), s1 - s0, mat, d, col)
+GLASS_SIGN = lambda z: f'|0.66|{(z/WIN_PITCH) % 1:.4f}'
+def door_kit(p, surf, sc, sign):
+    """Rain gutter over a door, a grab handle let into the leaf, the step plate, and beside it the destination display (sign: which side of the door)."""
+    q = np.array([(sc - .53, 2.975), (sc - .53, 3.10), (sc - .50, 3.165), (sc - .43, 3.19), (sc + .43, 3.19), (sc + .50, 3.165), (sc + .53, 3.10), (sc + .53, 2.975)])
+    ribbon(p, surf, q[:, 0], MID.theta(q[:, 1]), .016, 'train_green', .006, (.55, .55, .55))
+    for sg in (1, -1):
+        x = float(surf.pos(sc, MID.theta(1.165))[0]); box(p, (sg*(x + .004), 1.150, surf.z0 - sc), (.05, .028, .94), 'steel', .008)               # step plate
+        patch(p, surf, sc + .29, sc + .35, 1.93, 2.15, 'rubber', -.0025)                                                                          # handle pocket
+    for sg in (1, -1):
+        x = float(surf.pos(sc + .32, MID.theta(2.04))[0]); cyl(p, (sg*(x + .004), 2.04, surf.z0 - sc - .32), .008, .17, 'Y', 'steel', 6, .002)
+    s0 = sc + sign*1.07; z = surf.z0 - s0                                                                                                         # display: 0.60 x 0.19 m of dark glass in a thin frame
+    patch(p, surf, s0 - .318, s0 + .318, 2.507, 2.733, 'train_grey', .0015, (.30, .30, .30)); patch(p, surf, s0 - .30, s0 + .30, 2.525, 2.715, 'glass_dark', .003, (1., .66, (z/WIN_PITCH) % 1, 1.))
+    outline(p, surf, sc - sign*.785 - .165, sc - sign*.785 + .165, 1.24, 1.50, .005)                                                                              # a service hatch low beside the door
+def roof_kit(sh, surf, s0, s1, units):
+    """Cut into the roof: an anti-slip walkway along the middle and the intake grilles of the air-conditioning units (units: their centres)."""
+    for sc in units:
+        f = lambda s, t, P, sc=sc: np.maximum(np.maximum(np.abs(s - sc) - 1.15, np.abs(np.abs(P[:, 0]) - .74) - .30), 3.3 - P[:, 1])
+        sh.region(f, ['green'], 'grille', hi=0.)
+    sh.sink('grille', -.035, 'rubber')
+    sh.region(lambda s, t, P: np.maximum(np.maximum(np.abs(P[:, 0]) - .34, 3.3 - P[:, 1]), np.maximum(s0 - s, s - s1)), ['green'], 'walk', hi=0.)
+def roof_trim(p, surf, units, hatches=(), pucks=(), fins=()):
+    """Laid on the roof: slats over the intakes, hatch joints, aerials."""
+    for sc in units:
+        for a in np.arange(sc - 1.07, sc + 1.08, .153):
+            x = np.linspace(.46, 1.02, 4); ribbon(p, surf, np.full(4, a), [th_x(surf, a, v) for v in x], .085, 'train_roof', -.006)
+        for a in (sc - 1.19, sc + 1.19):                                                                                                         # the unit's cover: a joint across the roof at each end
+            x = np.linspace(.36, 1.25, 6); ribbon(p, surf, np.full(6, a), [th_x(surf, a, v) for v in x], .006, 'rubber', .002)
+    for a, b in hatches:                                                                                                                         # square hatches beside the walkway
+        q = rrect(b - a, .46, .04, 2, (a + b)/2, .74); q = np.concatenate([q, q[:1]]); ribbon(p, surf, q[:, 0], [th_x(surf, u, v) for u, v in q], .006, 'rubber', .002)
+    for a in pucks:                                                                                                                              # low radio domes
+        y = float(surf.pos(a, HP)[1]); lathe(p, [(-.01, .0), (-.01, .15), (.035, .14), (.06, .09), (.068, 0)][::-1], (0, y, surf.z0 - a), 'Y', 'roof_white', 10, 50)
+    for a in fins:                                                                                                                               # blade aerials
+        y = float(surf.pos(a, HP)[1]) - .01; z = surf.z0 - a
+        L = [[(x*k, y + h, z + c - b*u) for x, u in ((0, -1), (.022, -.2), (0, 1), (-.022, -.2))] for h, k, b, c in ((0, 1, .11, 0), (.10, .8, .085, -.02), (.19, .5, .05, -.05), (.215, .2, .02, -.065))]
+        loft(p, L, 'train_grey', 40)
+
 # ------------------------------------------------------------------ mid car
 MID_WIN = [(4.30, .52)] + [(5.95 + i*1.97, 1.50) for i in range(7)]
 MID_DOOR = (1.12, 23.38)
 MID_BOG = (3.50, 21.00)
 MID_LOUV = [(6.1, 1.2), (7.6, 1.2), (9.9, 1.7), (12.25, 1.7), (14.6, 1.7), (16.9, 1.2), (18.4, .9)]
-def side_holes(wins, doors, louv):
-    return [window(s, WIN['y'], w, WIN['h'], WIN['r'] if w > 1 else .13) for s, w in wins] + [door(s, .92) for s in doors] + \
+def side_holes(wins, doors, louv, z0):
+    return [window(s, WIN['y'], w, WIN['h'], WIN['r'] if w > 1 else .13, glass=glass_saloon(i, z0 - s) if w > 1 else GLASS_SERVICE) for i, (s, w) in enumerate(wins)] + [door(s, .92) for s in doors] + \
            [recess(s, w, *LOUV, .03, .034, 'train_grey') for s, w in louv]
 def bay_lines(bogs): return [b + d for b in bogs for d in (-BAY-.12, -BAY+.03, -BAY+.18, BAY-.18, BAY-.03, BAY+.12)]
 SKIRT_UP = .60
 def build_mid(surf=MID, panto=False):
-    p = Part(); sh = Shell(surf); H = side_holes(MID_WIN, MID_DOOR, MID_LOUV)
+    p = Part(); sh = Shell(surf); H = side_holes(MID_WIN, MID_DOOR, MID_LOUV, surf.z0)
     r = [x for a, b in surf.ramps for x in np.linspace(a, b, 8)]
     need_s = [0, 24.5] + [x for h in H for x in h[:2]] + bay_lines(MID_BOG)
     need_t = [-HP, HP] + [float(MID.theta(y)) for h in H for y in h[2:4]]
     S = lines(np.linspace(0, 24.5, 15), list(need_s), .2); S = lines(S, r, .0); S = np.array([x for i, x in enumerate(S) if i == 0 or x - S[i-1] > 1e-4])
     TH = lines(theta_rows(28), need_t, .035); sh.grid(S, TH, H)
     door_rows(sh); f = arch(MID_BOG, SKIRT_UP); sh.region(lambda s, t, P: P[:, 1] - f(s), ['body'], 'bay', hi=0.); sh.sink('bay', -.05, 'rubber'); sh.drop('bay')
-    livery(sh); shroud_ducts(sh, surf)
+    livery(sh); shroud_ducts(sh, surf); units = (7.6, 17.3) if not panto else (7.6,); roof_kit(sh, surf, .35, 24.15, units)
     panel_seams(sh, (5.35, 8.75, 11.05, 13.45, 15.95, 19.1), .34, Y_SK, ['skirt'])
     sh.sink('seam', -.008, 'rubber')
     sh.emit(p, MAP)
     for s, w in MID_LOUV: louvre_slats(p, surf, s, w)
-    for b in MID_BOG: bogie_bay(p, surf, b)
+    for b in MID_BOG: bogie_bay(p, surf, b); bogie_cover(p, surf, b)
+    for sc, sign in zip(MID_DOOR, (1, -1)): door_kit(p, surf, sc, sign)
+    roof_trim(p, surf, units, hatches=((11.2, 11.9), (13.0, 13.7)) if not panto else ((11.2, 11.9),), pucks=(4.1,))
+    S_ = np.linspace(.3, 24.2, 25); ribbon(p, surf, S_, np.full(25, float(MID.theta(3.045))), .014, 'train_green', .005, (.62, .62, .62))          # rain strip along the cantrail
     gangway(p, surf, 0, -1, TH); gangway(p, surf, 24.5, 1, TH)
     if panto: pantograph(p, surf.z0 - PANTO_S)
     return p
@@ -643,7 +718,7 @@ def lead_stations(n):
     dens = 1 / np.interp(s[1:], [0, .5, 1.5, 4, 7.4], [.045, .055, .065, .075, .16])
     c = np.concatenate([[0], np.cumsum(arc * dens)]); return np.interp(np.linspace(0, c[-1], n + 1), c, s)
 def build_lead():
-    p = Part(); sh = Shell(LEAD); H = side_holes(LEAD_WIN, LEAD_DOOR, LEAD_LOUV[1:])
+    p = Part(); sh = Shell(LEAD); H = side_holes(LEAD_WIN, LEAD_DOOR, LEAD_LOUV[1:], LEAD.z0)
     need_s = [25.75] + [x for h in H for x in h[:2]] + bay_lines(LEAD_BOG[1:])
     need_t = [-HP, HP] + [float(MID.theta(y)) for h in H for y in h[2:4]]
     S = lines(np.concatenate([lead_stations(112), np.linspace(7.4, 25.75, 12)[1:]]), need_s, .10)
@@ -651,26 +726,40 @@ def build_lead():
     TH = lines(theta_rows(62), need_t, .014); sh.grid(S, TH, H)
     door_rows(sh); f = arch(LEAD_BOG, SKIRT_UP); sh.region(lambda s, t, P: P[:, 1] - f(s), ['body'], 'bay', hi=0.); sh.sink('bay', -.05, 'rubber'); sh.drop('bay')
     livery(sh, lambda s: y_mid(s) - h_lin(s), y_mid, y_bel, y_top, lambda s: np.maximum(y_skt(s), y_bly(s)), lambda s: y_mid(s) + h_str(s), y_bly); shroud_ducts(sh, LEAD)
+    units = (12.4, 19.6); roof_kit(sh, LEAD, 9.55, 25.4, units)
     G = ['belt', 'line', 'stripe', 'white']
-    sh.region(ws_field, ['belt'], 'gasket', hi=0.); sh.region(ws_field, ['gasket'], 'glassw', hi=-.028)
-    sh.region(cabwin_field, ['belt'], 'gasket', hi=0.); sh.region(cabwin_field, ['gasket'], 'glassw', hi=-.07)
+    sh.region(ws_field, ['belt'], 'gasket', hi=0.); sh.region(ws_field, ['gasket'], 'glassc', hi=-.028)
+    sh.region(cabwin_field, ['belt'], 'gasket', hi=0.); sh.region(cabwin_field, ['gasket'], 'glassc', hi=-.07)
     sh.region(eye_field, G, 'gasket', hi=0.); sh.region(eye_field, ['gasket'], 'eye', hi=-.012)
-    sh.sink('gasket', -.008, 'rubber'); sh.sink('glassw', -.003, 'rubber'); sh.sink('eye', -.004, 'rubber')
-    sh.region(hatch_field, ['white', 'skirt', 'belly'], 'seam', lo=-.009, hi=.009)
-    sh.region(lambda s, t, P: np.maximum(P[:, 0] - .005, hatch_field(s, t, P)), ['white', 'skirt', 'belly'], 'seam', hi=-.004)
+    sh.sink('gasket', -.008, 'rubber'); sh.sink('glassc', -.003, 'rubber'); sh.sink('eye', -.004, 'rubber')
+    sh.region(hatch_field, ['white', 'skirt', 'belly'], 'seam', lo=-.005, hi=.005)
+    sh.region(lambda s, t, P: np.maximum(P[:, 0] - .003, hatch_field(s, t, P)), ['white', 'skirt', 'belly'], 'seam', hi=-.003)
     panel_seams(sh, (6.55,), Y_SK, 4.2, ['green', 'belt', 'line', 'stripe', 'white']); panel_seams(sh, (3.05,), .75, 1.92, ['white'])
     panel_seams(sh, (8.75, 10.65, 13.0, 15.4, 17.75, 20.1), .34, Y_SK, ['skirt'])
-    sh.sink('seam', -.009, 'rubber')
+    sh.sink('seam', -.005, 'rubber')
     sh.emit(p, MAP)
     for s, w in LEAD_LOUV[1:]: louvre_slats(p, LEAD, s, w)
-    for b in LEAD_BOG: bogie_bay(p, LEAD, b)
+    for b in LEAD_BOG: bogie_bay(p, LEAD, b); bogie_cover(p, LEAD, b)
+    for sc, sign in zip(LEAD_DOOR, (1, -1)): door_kit(p, LEAD, sc, sign)
+    roof_trim(p, LEAD, units, hatches=((15.6, 16.3),), pucks=(10.6,), fins=(7.25, 7.8)); deflector(p)
+    S_ = np.linspace(7.9, 25.45, 19); ribbon(p, LEAD, S_, np.full(19, float(MID.theta(3.045))), .014, 'train_green', .005, (.62, .62, .62))
     gangway(p, LEAD, 25.75, 1, TH[::2] if len(TH) % 2 else np.append(TH[::2], TH[-1])); lamps(p); wipers(p)
     return p
+def deflector(p):
+    """Obstacle deflector: a dark plough under the nose, round in plan, that runs back to the cover of the first bogie."""
+    s0, D, W = 1.30, 2.06, 1.33; A = np.radians(np.linspace(-90, 90, 25)); t = np.linspace(-HP, -.15, 600); top, bot = [], []
+    for a in A:
+        s = s0 + D*(1 - math.cos(a)); x = W*abs(math.sin(a)); P = LEAD._p(np.full(600, s), t); i = int(np.argmin(np.abs(P[:, 0] - x))) if x < P[:, 0].max() else int(np.argmax(P[:, 0]))
+        y = max(float(P[i, 1]) + .03, .33); top.append((math.copysign(min(x, P[i, 0] + .01), a), y, LEAD.z0 - s)); bot.append((W*.94*math.sin(a), .165, LEAD.z0 - s - .07*math.cos(a)))
+    n = len(A); mid = [((a[0] + b[0])/2*1.02, (a[1] + b[1])/2, (a[2] + b[2])/2 + .02*math.cos(q)) for a, b, q in zip(top, bot, A)]
+    p.col = (.55, .55, .56); p.poly(top + mid + bot, [[i*n + j, i*n + j + 1, (i+1)*n + j + 1, (i+1)*n + j] for i in range(2) for j in range(n-1)], 'train_grey', 50, flip=True)
+    p.col = None; p.poly(bot + [(x*.8, y + .04, z - .12) for x, y, z in bot], [[j, j+1, n+j+1, n+j] for j in range(n-1)], 'rubber', 50, flip=True)                 # a lip turned under
 def nose_theta(s, y):
     """Polar angle on the nose at height y, upper half."""
     t = np.linspace(-.4, HP, 4000); P = LEAD._p(np.full(4000, float(s)), t); i = np.argmax(P[:, 1] >= y); return t[i]
 def lamps(p):
-    """LED projectors, running-light strip and red tail lamps inside the almond housings."""
+    """LED projectors (light_head) and, as light_tail, the marker strip along the lower lid with a marker lamp, inside the almond housings.
+    The engine lights them by the end of the train: projectors and a white strip in front, a red strip behind."""
     def disc(s0, dy, r, mat):
         t0 = nose_theta(s0, eye_mid((s0 - EC)/EL) + dy); C0, n = LEAD.pos(s0, t0), LEAD.normal(s0, t0)
         a = unit(np.cross([0, 1, 0], n)); b = np.cross(n, a)
@@ -678,10 +767,10 @@ def lamps(p):
             F = np.array([sg, 1, 1]); A = np.linspace(0, 2*math.pi, 20, endpoint=False); ring = lambda q, d: (C0 + n*d + np.outer(np.cos(A), a)*q + np.outer(np.sin(A), b)*q)*F
             L = [ring(r*1.28, -.02), ring(r*1.28, .003), ring(r*1.12, .009), ring(r*1.0, .001)]
             loft(p, L, 'steel', 40, cap=False, flip=sg < 0); p.poly(ring(r, .002), [list(range(20))], mat, 10, flip=sg < 0)
-    disc(2.20, .022, .050, 'light_warm'); disc(1.93, .018, .037, 'light_warm'); disc(2.46, .026, .028, 'light_red')
+    disc(2.20, .022, .050, 'light_head'); disc(1.93, .018, .037, 'light_head'); disc(2.46, .026, .028, 'light_tail')
     for sg in (1, -1):                           # running light along the lower lid
         s = np.linspace(1.42, 2.66, 16); u = (s - EC)/EL; y = eye_mid(u) - eye_half(u)*.62
-        q = np.array([LEAD.pos(a, nose_theta(a, b), np.array(.003)) for a, b in zip(s, y)])*[sg, 1, 1]; tube(p, q, .0055, 'light_warm', 6)
+        q = np.array([LEAD.pos(a, nose_theta(a, b), np.array(.003)) for a, b in zip(s, y)])*[sg, 1, 1]; tube(p, q, .0055, 'light_tail', 6)
 def on_nose(x, s, d=0.):
     """Point on the upper nose with lateral position x."""
     t = np.linspace(.2, HP, 3000); P = LEAD._p(np.full(3000, float(s)), t); i = np.argmin(np.abs(P[:, 0] - abs(x))); q = LEAD.pos(s, t[i], np.array(d)); q[0] *= 1 if x >= 0 else -1; return q
@@ -728,41 +817,90 @@ def pantograph(p, z, lod=False):
             t = np.linspace(0, 1, 4 if lod else 9); tube(p, [(sx*(.58 + .38*a), c[1] + .034 - .30*a**2.1, c[2]*(1) + (-dz*.25)*a) for a in t], .017, g, 6)
 
 # ------------------------------------------------------------------ bogie: wheelbase 2.5 m, gauge 1.435 m
+# Covers on the car body hide all but the lowest 0.28 m, so the bogie is drawn for what can be seen: from the side a sliver of wheel,
+# from low down and from the ends the frame, axles and motors.
 WR, WB = .43, 2.5
-def wheel(sx):
-    """Origin on the axle; the tread touches the rail head, the flange runs inside the gauge."""
-    p = Part(); x0 = .680                        # back-to-back 1.360
-    prof = [(0, .10), (0, .20), (.030, .235), (.034, .345), (.0, .372), (.0, WR + .020), (.010, WR + .028), (.022, WR + .024), (.034, WR + .004), (.075, WR), (.130, WR - .002), (.135, WR - .008), (.135, .372), (.088, .345), (.084, .235), (.150, .200), (.158, .185), (.158, .10)]
-    lathe(p, [(sx*(x0 + a) if sx > 0 else -(x0 + a), r) for a, r in (prof if sx > 0 else prof)] if sx > 0 else [(-(x0 + a), r) for a, r in prof][::-1], (0, 0, 0), 'X', 'steel', 40, 32)
-    cyl(p, (sx*(x0 + .06), 0, 0), .101, .24, 'X', 'steel', 20); cyl(p, (sx*.34, 0, 0), .086, .68, 'X', 'steel', 16)
-    for d in (-.045, .045): cyl(p, (sx*.36 + d, 0, 0), .31, .030, 'X', 'steel', 32)
-    cyl(p, (sx*.36, 0, 0), .16, .10, 'X', 'train_grey', 16)
-    for k in range(6):                           # web bolts make the rotation readable
-        a = k*math.pi/3; cyl(p, (sx*(x0 + .092), .285*math.cos(a), .285*math.sin(a)), .020, .022, 'X', 'rubber', 8, .003)
+def pbox(p, c, size, mat):
+    """Plain box, 12 triangles, for parts seen only in passing."""
+    h = np.asarray(size, float)/2; c = np.asarray(c, float)
+    for ax in range(3):
+        for sg in (-1, 1):
+            a1, a2 = (ax + 1) % 3, (ax + 2) % 3; q = []
+            for u, w in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                v = np.zeros(3); v[ax] = sg*h[ax]; v[a1] = u*h[a1]; v[a2] = w*h[a2]; q.append(c + v)
+            n = np.zeros(3); n[ax] = sg; p.raw(q, [n]*4, [(0, 1, 2), (0, 2, 3)] if sg > 0 else [(0, 2, 1), (0, 3, 2)], mat)
+DARK, TREAD, RIM = (.20, .20, .21), (1.25, 1.25, 1.27), (.42, .42, .44)       # tints of 'steel': a wheel is dark, its running surface polished
+def wheel(sx, seg=24):
+    """Origin on the axle; the tread touches the rail head, the flange runs inside the gauge. One material: the shades are vertex colours."""
+    x0 = .680                                    # back-to-back 1.360
+    prof = [(0, .0, DARK), (0, WR + .026, RIM), (.012, WR + .028, RIM), (.030, WR + .004, TREAD), (.132, WR - .003, TREAD), (.137, WR - .010, RIM), (.137, .368, RIM),
+            (.100, .350, DARK), (.100, .335, RIM), (.108, .330, RIM), (.108, .215, RIM), (.100, .210, DARK), (.150, .175, DARK), (.150, .0, DARK)]
+    A = np.linspace(0, 2*math.pi, seg + 1); p = Part()
+    for (a0, r0, c0), (a1, r1, c1) in zip(prof, prof[1:]):          # one band at a time, so that each band owns its colours
+        disc = c0 is RIM and c1 is RIM and r0 < .34 and r1 < .34 and abs(r0 - r1) > .05
+        n = unit(np.array([(r0 - r1)*sx, a1 - a0]))*(1 if sx > 0 else 1); V, N, K, T = [], [], [], []
+        for j in range(seg):
+            k = 1.0 if not disc else (1.0 if (j*4//seg) % 2 else .60)          # the brake disc in four sectors: the turning shows
+            for t in (A[j], A[j+1]):
+                for a, r, c in ((a0, r0, c0), (a1, r1, c1)):
+                    V.append((sx*(x0 + a), r*math.cos(t), r*math.sin(t))); N.append((n[0], n[1]*math.cos(t), n[1]*math.sin(t))); K.append(np.array(c)*k)
+            o = 4*j; T += [(o, o+2, o+3), (o, o+3, o+1)] if sx > 0 else [(o, o+3, o+2), (o, o+1, o+3)]
+        p.raw(V, N, T, 'steel', np.array(K))
     return p
 def bogie():
-    p = Part(); g = 'train_grey'
+    p = Part(); g = 'train_grey'; p.col = (.62, .62, .64)             # road dirt: nothing under the floor stays clean
     for sx in (-1, 1):
         L = []                                   # side beam: box section, dropped between the axles
-        for z in np.linspace(-1.62, 1.62, 19):
-            a = abs(z); q = ss((a - .42)/.5); y = .56 + .15*q; h = .115 - .025*q - .05*ss((a - 1.35)/.3); L.append([(sx*1.0 + b, y + c, z) for b, c in rrect(.20, 2*h, .035, 2)])
+        for z in (-1.60, -1.30, -.80, -.42, .42, .80, 1.30, 1.60):
+            a = abs(z); q = ss((a - .42)/.5); y = .56 + .15*q; h = .115 - .025*q - .05*ss((a - 1.35)/.3); L.append([(sx*1.0 + b, y + c, z) for b, c in rrect(.20, 2*h, .035, 1)])
         loft(p, L, g, 40)
         for z in (-WB/2, WB/2):
-            box(p, (sx*1.02, WR, z), (.26, .28, .36), g, .035); cyl(p, (sx*1.16, WR, z), .125, .05, 'X', 'steel', 18)
-            for dz in (-.205, .205): lathe(p, [(0, 0), (0, .075), (.03, .085)] + [(.03 + .025*i, .085 if i % 2 else .068) for i in range(1, 6)] + [(.18, .07), (.18, 0)], (sx*1.02, .52, z + dz), 'Y', 'rubber', 14, 60)
-            box(p, (sx*1.02, .725, z), (.20, .03, .56), g, .01)
-            box(p, (sx*.755, .60, z*.60), (.10, .16, .26), g, .02)                       # caliper and shoe
-            tube(p, [(sx*1.215, .74, z - np.sign(z)*.05), (sx*1.215, .50, z - np.sign(z)*.05)], [.030, .038], 'steel', 10)   # primary damper
-        lathe(p, [(0, 0), (0, .24), (.03, .27), (.07, .285), (.11, .27), (.15, .285), (.19, .27), (.21, .23), (.21, 0)], (sx*1.0, .69, 0), 'Y', 'rubber', 24, 60)
-        cyl(p, (sx*1.27, .70, .26), .042, .74, 'Z', g, 14); cyl(p, (sx*1.27, .70, -.36), .028, .56, 'Z', 'steel', 12)          # yaw damper
-        box(p, (sx*1.20, .70, .66), (.14, .10, .08), g, .015); box(p, (sx*1.20, .70, -.66), (.14, .10, .08), g, .015)
-    for z in (-.30, .30): cyl(p, (0, .56, z), .095, 1.9, 'X', g, 16)
-    box(p, (0, .60, 0), (.34, .24, .46), g, .04)
+            box(p, (sx*1.02, WR, z), (.26, .28, .36), g, .035); cyl(p, (sx*1.16, WR, z), .115, .04, 'X', g, 10)        # axle box and its cover
+            pbox(p, (sx*1.02, .66, z), (.18, .16, .50), 'rubber')                                                    # primary springs, as one dark block
+            pbox(p, (sx*.755, .60, z*.60), (.10, .16, .26), g)                                                       # caliper
+        cyl(p, (sx*1.0, .78, 0), .26, .18, 'Y', 'rubber', 12)                                                        # air spring
+    for z in (-.30, .30): tube(p, [(-1.0, .56, z), (1.0, .56, z)], .095, g, 8, caps=False)
+    for z in (-WB/2, WB/2): tube(p, [(-.70, WR, z), (.70, WR, z)], .086, g, 8, caps=False)                           # axles
+    pbox(p, (0, .60, 0), (.34, .24, .46), g)
     for sz in (-1, 1):                           # motors and gear cases
-        cyl(p, (sz*.10, .50, sz*.66), .20, .58, 'X', g, 20); box(p, (sz*.10, .50, sz*.66), (.40, .43, .30), g, .05)
-        lathe(p, [(-.07, 0), (-.07, .24), (-.05, .26), (.05, .26), (.07, .24), (.07, 0)], (-sz*.05, WR, sz*WB/2), 'X', g, 20)
-        cyl(p, (-sz*.24, .47, sz*.90), .10, .14, 'X', g, 14)
+        box(p, (sz*.10, .50, sz*.66), (.56, .40, .40), g, .06); cyl(p, (-sz*.36, WR, sz*WB/2), .25, .14, 'X', g, 12)
+        for sx in (-1, 1): box(p, (sx*.86, .13, sz*(WB/2 + .52)), (.06, .16, .05), g, .01)                           # guard irons ahead of the wheels
+    p.col = None
     return p
+def bogie_lod():
+    """The same bogie for the middle distance: no wheel turns there."""
+    p = Part(); g = 'train_grey'; p.col = (.62, .62, .64)
+    for sx in (-1, 1):
+        pbox(p, (sx*1.0, .62, 0), (.20, .20, 3.2), g)
+        for z in (-WB/2, WB/2): pbox(p, (sx*1.02, WR, z), (.26, .28, .36), g)
+    for z in (-WB/2, WB/2): tube(p, [(-.70, WR, z), (.70, WR, z)], .086, g, 6, caps=False)
+    for sz in (-1, 1): pbox(p, (sz*.10, .50, sz*.66), (.56, .40, .40), g)
+    p.col = None
+    for sx in (-1, 1):
+        for z in (-WB/2, WB/2):
+            A = np.linspace(0, 2*math.pi, 12, endpoint=False); x0, x1 = sx*.68, sx*.817
+            ring = lambda x, r: [(x, WR + r*math.cos(t), z + r*math.sin(t)) for t in A]
+            for (xa, ra, ca), (xb, rb, cb) in ((((x0, 0, DARK), (x0, WR + .02, RIM))), ((x0, WR + .02, TREAD), (x1, WR, TREAD)), ((x1, WR, RIM), (x1, 0, DARK))):
+                V = ring(xa, ra) + ring(xb, rb); F = [[j, (j+1) % 12, 12 + (j+1) % 12, 12 + j] for j in range(12)]
+                q = Part(); q.poly(V, F, 'steel', 40, flip=sx < 0); p.raw(q.V[0], q.N[0], q.T[0], 'steel', TREAD if ca is TREAD else (.30, .30, .31))
+    return p
+def bogie_cover(p, surf, sb):
+    """Removable side cover over a bogie: hangs from the skirt, 10 mm proud, and leaves 0.28 m of wheel in view."""
+    S = np.linspace(sb - BAY + .02, sb + BAY - .02, 15); t = np.linspace(-HP, .3, 1500); top, y1 = [], .655
+    for q in S:
+        P = surf._p(np.full(1500, float(q)), t); i = int(np.argmax(P[:, 1] >= y1)); top.append((P[i, 0] + .010, y1, surf.z0 - q))
+    top = np.array(top); n = len(S); e = np.abs(np.linspace(-1, 1, n)); lo_y = .285 + .10*ss((e - .86)/.14)                # the lower corners are cut back
+    rows = [(0., 0.), (.33, -.012), (.70, -.040), (1., -.085)]                                                             # down the cover: fraction of height, lean inwards
+    for sg in (1, -1):
+        V = np.array([[sg*(x + dx), y1 + (ly - y1)*f, z] for f, dx in rows for (x, _, z), ly in zip(top, lo_y)]); m = len(rows)
+        F = [[i*n + j, i*n + j + 1, (i+1)*n + j + 1, (i+1)*n + j] for i in range(m-1) for j in range(n-1)]
+        p.col = (.82, .82, .82); p.poly(V, F, 'train_grey', 60, flip=sg > 0); p.col = None; p.poly(V - [sg*.012, 0, 0], F, 'rubber', 60, flip=sg < 0)             # skin, and its dark back
+        lip = np.concatenate([V[(m-1)*n:], V[(m-1)*n:] - [sg*.045, -.012, 0]]); p.poly(lip, [[j, j+1, n+j+1, n+j] for j in range(n-1)], 'train_grey', 10, flip=sg > 0)
+        for k in (4, 10):                        # two joints split it into three panels; quarter-turn locks along the top
+            a, b = V[k], V[(m-1)*n + k]; q = [a + [sg*.002, 0, 0], V[n + k] + [sg*.002, 0, 0], V[2*n + k] + [sg*.002, 0, 0], b + [sg*.002, 0, 0]]
+            for i in range(3): p.poly([q[i] + [0, 0, .004], q[i] - [0, 0, .004], q[i+1] - [0, 0, .004], q[i+1] + [0, 0, .004]], [[0, 1, 2, 3]], 'rubber', 10, flip=sg > 0)
+        for k in (1, 3, 5, 7, 9, 11, 13):
+            c = V[k] + [sg*.003, -.045, 0]; A = np.linspace(0, 2*math.pi, 6, endpoint=False); p.poly([c + [0, .016*math.cos(a), .016*math.sin(a)] for a in A], [list(range(6))], 'rubber', 10, flip=sg < 0)
 
 # ------------------------------------------------------------------ driver's cab, in car_lead coordinates
 EYE = (0.0, 2.72, 13.0 - 4.22); CAB_FLOOR = 1.50
@@ -876,9 +1014,9 @@ def lod(surf, S, TH, wins, level, bogs, liv, lead):
             f = lambda s, t, P: np.maximum(np.abs(s - sc)/(w/2), np.abs(P[:, 1] - WIN['y'])/(WIN['h']/2)) - 1
             sh.region(f, ['body'], 'glassw', hi=0.)
         f = arch(bogs, SKIRT_UP); sh.region(lambda s, t, P: P[:, 1] - f(s), ['body'], 'belly', hi=0.)
-        livery(sh, *liv)
+        livery(sh, *liv); sh.region(lambda s, t, P: np.maximum(np.maximum(np.abs(P[:, 0]) - .34, 3.3 - P[:, 1]), (9.55 - s) if lead else -1.), ['green'], 'walk', hi=0.)
         if lead:
-            sh.region(ws_field, ['belt'], 'glassw', hi=0.); sh.region(cabwin_field, ['belt'], 'glassw', hi=0.); sh.region(eye_field, ['belt', 'line', 'stripe', 'white'], 'eye', hi=0.)
+            sh.region(ws_field, ['belt'], 'glassc', hi=0.); sh.region(cabwin_field, ['belt'], 'glassc', hi=0.); sh.region(eye_field, ['belt', 'line', 'stripe', 'white'], 'eye', hi=0.)
     else:                                        # whole faces take the colour under their centre
         F = dict(zip(('ln', 'st', 'bl', 'top', 'sk'), liv[:5])) if liv else {}
         for i, f in enumerate(sh.f):
@@ -896,8 +1034,8 @@ def lod(surf, S, TH, wins, level, bogs, liv, lead):
 LEAD_LIV = (lambda s: y_mid(s) - h_lin(s), y_mid, y_bel, y_top, lambda s: np.maximum(y_skt(s), y_bly(s)), lambda s: y_mid(s) + h_str(s), y_bly)
 def lods(kind, level):
     if kind == 'lead':
-        S = np.concatenate([lead_stations(40), [8.6, 14.3, 20., 22.6, 23.2, 23.9, 25.75] if level == 1 else [23.2, 25.75]])
-        if level == 2: S = np.array([0, .12, .7, 2.3, 4.3, 7.0, 25.75])
+        S = np.concatenate([lead_stations(40), [8.2, 8.8, 9.4, 14.3, 20., 22.75, 23.25, 23.75, 25.75] if level == 1 else [23.2, 25.75]])
+        if level == 2: S = np.array([0, .12, .7, 2.3, 4.3, 7.0, 8.2, 9.4, 22.75, 25.75])
         return lod(LEAD, S, theta_rows(22) if level == 1 else np.array([-HP, -.72, -.03, .62, HP]), LEAD_WIN, level, LEAD_BOG, LEAD_LIV, True)
     surf = PANTO if kind == 'panto' else MID; r = [x for a, b in surf.ramps for x in (a, (a+b)/2, b)]
     S = np.array(sorted([0, 24.5] + (r + [5.5, 8.5, 11.5, 14., 18.5] if level == 1 else [])))
@@ -923,7 +1061,7 @@ def ao(V, N, T, maxd=1.3, n=72):
     return np.clip(out, .04, 1)
 REPORT = []
 def emit(name, part, parent=None, loc=(0, 0, 0), aomax=1.3, floor=0.):
-    V, N, T, M = part.arrays(); A = ao(V, N, T, aomax) if DO_AO else np.ones(len(V)); A = floor + (1 - floor) * A
+    V, N, T, M = part.arrays(); K = part.colours; A = ao(V, N, T, aomax) if DO_AO else np.ones(len(V)); A = floor + (1 - floor) * A
     k = np.sort(T, 1); _, u, cnt = np.unique(k, axis=0, return_index=True, return_counts=True)
     if len(u) < len(T):                          # two faces on the same three corners: a folded sliver, both go
         dup = {tuple(x) for x in k[u[cnt > 1]]}; bad = np.array([tuple(x) in dup for x in k]); print('  dropped', bad.sum(), 'folded slivers in', name); T, M = T[~bad], M[~bad]
@@ -932,7 +1070,8 @@ def emit(name, part, parent=None, loc=(0, 0, 0), aomax=1.3, floor=0.):
     for m in part.names: me.materials.append(material(m))
     me.polygons.foreach_set('material_index', M.astype(np.int32)); me.polygons.foreach_set('use_smooth', np.ones(len(T), bool))
     me.normals_split_custom_set_from_vertices((N @ C.T).tolist())
-    ca = me.color_attributes.new('Color', 'BYTE_COLOR', 'POINT'); col = np.ones((len(V), 4), np.float32); col[:, :3] = A[:, None]
+    ca = me.color_attributes.new('Color', 'BYTE_COLOR', 'POINT'); col = np.ones((len(V), 4), np.float32); data = K[:, 3] > .5
+    col[:, :3] = A[:, None] * K[:, :3]; col[data, 1:3] = K[data, 1:3]; col[data, 0] = A[data]    # grey wherever possible: equal channels pack to a third
     ca.data.foreach_set('color', col.ravel()); me.color_attributes.active_color = ca
     ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob); ob.location = C @ np.array(loc, float)
     if parent: ob.parent = parent
@@ -964,7 +1103,8 @@ def main():
             if k == 'panto': empty('anim_panto_contact', (0, 5.0, surf.z0 - PANTO_S + .34), o)
     if want('bogie'):
         o = emit('bogie', bogie(), aomax=.6, floor=.15)
-        for t, sx, sz in (('fl', 1, 1), ('fr', -1, 1), ('rl', 1, -1), ('rr', -1, -1)): emit(f'anim_wheel_{t}', wheel(sx), o, (0, WR, sz*WB/2), aomax=.35, floor=.35)
+        for t, sx, sz in (('fl', 1, 1), ('fr', -1, 1), ('rl', 1, -1), ('rr', -1, -1)): emit(f'anim_wheel_{t}', wheel(sx), o, (0, WR, sz*WB/2), aomax=.35, floor=.5)
+        emit('bogie_lod1', bogie_lod(), aomax=.6, floor=.3)
     if want('cab_interior'):
         o = emit('cab_interior', cab(), aomax=.9, floor=.12); empty('cam_cab', EYE, o, look=(0, -.045, 1))
     if want('saloon_interior'):

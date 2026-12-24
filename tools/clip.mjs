@@ -15,7 +15,7 @@ const SHOTS = [
   { sec: 3.4, hour: 19.2, kind: 'space', end: true, text: 'Free, in your browser' },
 ];
 const pick = arg('shots', '').split(',').filter(Boolean).map(Number), list = SHOTS.map((s, i) => ({ ...s, i })).filter(s => !pick.length || pick.includes(s.i));
-const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--hide-scrollbars'] }), p = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: scale }); p.on('pageerror', e => console.log('PAGE ERROR', e.message));
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--hide-scrollbars'] }), p = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: scale }); p.on('pageerror', e => console.log('PAGE ERROR', e.message));
 await p.goto(URL0 + '/'); await p.waitForFunction(() => window.LINE?.ready, null, { timeout: 60000 }); await p.waitForFunction(() => LINE.train, null, { timeout: 60000 }); await p.waitForTimeout(6500);
 await p.evaluate(({ tall, SITE }) => {
   const L = LINE; L.quality.dpr = L.baseDpr = devicePixelRatio; L.quality.lod = 2.4; dispatchEvent(new Event('resize')); L.skyLive = false; document.getElementById('ui').style.display = 'none'; L.train.loadPit?.();

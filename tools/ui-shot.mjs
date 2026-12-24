@@ -2,7 +2,7 @@
 // step: {w,h} | {js} | {wait:sec} | {click:sel} | {tap:[x,y]} | {drag:[x0,y0,x1,y1]} | {key:'Tab'} | {hover:[x,y]} | {eval:'expr'} | {shot:'name', clip:[x,y,w,h]} | {go:'#hash'} ; several keys in one step run in that order
 import { chromium } from 'playwright'; import fs from 'node:fs';
 const [,, spec, out = 'shots/ui', query = 'm=terrain,line,train,ui'] = process.argv; const steps = JSON.parse(spec.trim().startsWith('[') ? spec : fs.readFileSync(spec)); fs.mkdirSync(out, { recursive: true });
-const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader=false'] }), f = steps[0];
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--enable-unsafe-swiftshader=false'] }), f = steps[0];
 const cx = await b.newContext({ viewport: { width: f.w || 1600, height: f.h || 900 }, deviceScaleFactor: +(process.env.DPR || 1), hasTouch: !!process.env.TOUCH, isMobile: !!process.env.TOUCH, reducedMotion: process.env.REDUCED ? 'reduce' : 'no-preference' }), pg = await cx.newPage(), log = [];
 pg.on('console', m => { if (/error|warn/.test(m.type())) log.push(`${m.type()}: ${m.text().slice(0, 400)} ${m.location().url || ''}`); }); pg.on('pageerror', e => log.push('pageerror: ' + e.message + (e.stack || '').slice(0, 300)));
 const url = h => `http://localhost:${process.env.PORT || 5080}/?${query}${h || ''}`; await pg.goto(url(f.go)); if (!f.raw) await pg.waitForFunction('window.LINE && LINE.ready', null, { timeout: 120000 });

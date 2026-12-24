@@ -187,7 +187,7 @@ function print(results, o) {
     const list = [...by.values()].sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || b.at.length - a.at.length), max = level === 'error' ? 70 : 25; if (!list.length) continue; console.log(`\n${list.length} different ${level === 'error' ? 'errors' : 'warnings'}`); for (const g of list.slice(0, max)) console.log(`  ${pad(g.kind, 9)}${g.els.join('  x  ')}${g.els.length ? ': ' : ''}${g.msg.split('\n')[0]}${g.names.size > 1 ? ` (and ${g.names.size - 1} like it)` : ''}  [${g.at.length}x on ${g.vps.size} viewports, e.g. ${g.at[0]}]`); if (list.length > max) console.log(`  … ${list.length - max} more in report.json`); }
 }
 async function pool(items, n, fn) { const out = []; let i = 0; await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k]); } })); return out; }
-const launch = () => chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const launch = () => chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 
 async function main() {
   const av = process.argv.slice(2), val = k => { const i = av.indexOf(k); return i < 0 ? null : av.splice(i, 2)[1]; }, flag = k => { const i = av.indexOf(k); return i >= 0 && !!av.splice(i, 1); };
