@@ -1,0 +1,43 @@
+// The party train in the site: this file joins the parts (session, voice, the coach in 3D, the interface) to the world.
+// It is loaded only when a rider opens "Ride together": the first screen does not pay for it.
+//   const party = await openParty(ctx, api, { table, code })     // one per page; a second call opens the same one
+//   party.update(dt)   party.aboard   party.close()
+import { makeSession } from './session.js';
+import { makeTalk } from './talk.js';
+import { makeParty } from './party.js';
+import { makeCalls } from './calls.js';
+import { NAMES } from '../ui/names.js';
+let one = null;
+export const hue = seat => (seat * 47 + 200) % 360;
+export function openParty(ctx, api, opts = {}) { if (!one) one = build(ctx, api, opts); one.then(p => p.open(opts.code)); return one; }
+async function build(ctx, api, { table }) {
+  const D = ctx.director, ui = document.getElementById('ui'), session = makeSession({ table }), st = session.state;
+  const talk = makeTalk({ session, onDuck: k => api.duck?.(k) });
+  // ---- the coach in 3D: asked for when somebody boards, and everything waits politely until it is there
+  let coach = null, asked = null, seat = 0, want = 'seat', people = [];
+  const loadCoach = () => asked ||= import('./coach3d.js').then(m => m.createCoach(ctx)).then(c => { coach = c; if (seat) { c.enter(seat); c.setPeople(people); c.view(inside(want) ? want : 'seat', seat); } return c; }).catch(e => { console.error('coach', e); asked = null; return null; });
+  const inside = v => v === 'seat' || v === 'window' || v === 'aisle' || v === 'pantry' || v === 'bay';
+  const stage = { setPeople(list) { people = list; coach?.setPeople(list); }, speak(s, level) { coach?.speak(s, level); }, tag(s, out) { if (coach && D.mode === 'window') return coach.tag(s, out); out.visible = false; return out; }, act(kind, s) { coach?.act(kind, s); } };
+  // ---- what the interface may ask of the site
+  async function ride() { if (!ctx.train) await ctx.need?.('train'); const T = ctx.train; if (T && !T.live) T.join(); return T; }
+  const host = {
+    async view(v) { want = v; const T = await ride(); if (!T || !seat) return; if (v === 'cab') return api.mode('cab'); if (v === 'outside') return api.mode('chase'); loadCoach(); coach?.view(v, seat); api.mode('window'); },
+    toast: t => api.toast?.(t), sound: k => api.sound?.(k), souvenir: () => api.souvenir(), narrow: () => innerWidth < 760,
+    async share(o) { try { if (navigator.share) { await navigator.share(o); return 'shared'; } } catch (e) { if (e?.name === 'AbortError') return 'no'; } try { await navigator.clipboard.writeText(o.url || o.text); api.toast?.('Link copied'); return 'copied'; } catch { return 'no'; } },
+    train() { const T = ctx.train, n = T?.next?.(); return { kmh: T ? Math.round(T.v * 3.6) : 0, next: n ? { id: n.id, name: NAMES[n.id]?.en || n.id, eta: T.live ? T.eta : null, d: n.d } : null, dwell: T?.dwell || 0 }; },
+  };
+  const calls = makeCalls({ session, host, stage }), party = makeParty({ session, host, stage, talk, mount: ui, calls });
+  // ---- boarding and leaving
+  function board() { const y = st.you; if (!y || seat === y.seat) return; seat = y.seat; ui.classList.add('partying'); api.partying?.(true); ride().then(() => { if (!seat) return; loadCoach(); coach?.enter(seat); host.view(y.role === 'driver' ? 'cab' : inside(want) ? want : 'seat'); }); }
+  function alight() { if (!seat) return; seat = 0; people = []; ctx.skew = 0; coach?.leave(); ui.classList.remove('partying'); api.partying?.(false); }
+  session.on('change', () => {
+    if (st.mode === 'coach') ctx.skew = session.skew;
+    if (st.you && (st.status === 'aboard' || st.status === 'reconnecting' || st.status === 'ended')) board(); else if (st.status === 'idle' || st.status === 'moved' || st.status === 'version' || st.status === 'off') alight();
+    if (seat) stage.setPeople(st.seats.map(p => ({ seat: p.seat, hue: hue(p.seat), role: p.role || null, sim: !!p.sim, standing: p.role === 'tt' || p.role === 'pantry' })));
+  });
+  session.on('fx', m => { if (m.kind === 'horn') { api.sound?.('horn'); if (ctx.train) ctx.train.flash = 1; } else if (m.kind === 'chime' || m.kind === 'chart') api.sound?.('chime'); else if (m.kind === 'flag') stage.act('wave', m.seat); });
+  session.on('stamp', () => { api.sound?.('stamp'); if (seat) stage.act('stamp', seat); });
+  let acc = 0;
+  return { session, talk, get aboard() { return !!seat; }, open: code => party.open(code), close() { party.close(); },
+    update(dt) { party.update?.(dt); calls.update?.(dt); coach?.update?.(dt); if (!seat) return; acc += dt; if (acc > .1 && talk.listening) { acc = 0; for (const [s, p] of talk.peers) stage.speak(s, p.speaking ? Math.max(.25, p.level) : 0); stage.speak(seat, talk.speaking ? Math.max(.25, talk.level) : 0); } } };
+}

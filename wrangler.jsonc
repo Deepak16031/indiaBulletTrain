@@ -1,0 +1,39 @@
+// Line 508 on Cloudflare Workers: the static site (dist/, built by `node tools/pack.mjs`) plus the party train's server.
+//
+// The site is deployed by Cloudflare Workers Builds with commands that live in the dashboard, not here:
+//   deploy:   npx wrangler deploy --assets dist --name indiabullettrain --compatibility-date 2026-12-01
+//   preview:  npx wrangler versions upload --assets dist ...
+// Those flags and this file add up as follows (wrangler 4.177, merge-config-args.ts and config/assets.ts):
+//   --assets dist            replaces only `assets.directory`; `binding` and `run_worker_first` below still count
+//   --name                   wins over `name` (Workers Builds also demands that `name` here is the Worker's name)
+//   --compatibility-date     wins over `compatibility_date`
+// `html_handling` and `not_found_handling` are left at their defaults, as they were when there was no config file,
+// so every address of the static site answers as before.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "indiabullettrain",
+  "main": "server/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "dist",
+    "binding": "ASSETS",              // the Worker passes addresses that match no file back to static hosting: the old 404
+    "run_worker_first": ["/api/*"]    // everything else is served without running (or paying for) the Worker
+  },
+  // The owner's switches. Change a value, push to master, and it is live in about a minute.
+  "vars": {
+    "PARTY": "on",          // "off": no multiplayer at all; the page offers the solo coach
+    "VOICE": "on",          // "off": no voice anywhere
+    "PUBLIC_VOICE": "off"   // "on": voice among strangers, and only once the TURN secrets below exist
+  },
+  // Optional secrets, set in the dashboard or with `wrangler secret put`, never here: TURN_KEY_ID, TURN_KEY_TOKEN.
+  "durable_objects": {
+    "bindings": [
+      { "name": "COACH", "class_name": "Coach" },   // one per coach of a train: server/coach.js
+      { "name": "TRAIN", "class_name": "Train" }    // one per departure: server/train.js
+    ]
+  },
+  // SQLite-backed classes: the only kind the Workers Free plan allows.
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Coach", "Train"] }
+  ]
+}
