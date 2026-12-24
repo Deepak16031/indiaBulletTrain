@@ -19,7 +19,7 @@ vec3 terrainGrade( vec3 c, vec2 q, float water ) {
   return mix( g, mix( vec3( 0.005, 0.021, 0.038 ), s, smoothstep( 0.03, 0.14, l ) * 0.85 ), water ); // silt keeps a hint of brown, the sea reads slate
 }`;
 // ===== END COLOUR GRADE =====
-function gridGeometry() { // unit grid plus a skirt ring; aSkirt = 1 on lowered vertices
+function gridGeometry(N) { // unit grid plus a skirt ring; aSkirt = 1 on lowered vertices
   const v = N + 1, pos = [], sk = [], idx = [];
   for (let j = 0; j < v; j++) for (let i = 0; i < v; i++) { pos.push(i / N, 0, j / N); sk.push(0); }
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * v + i, b = a + 1, c = a + v, d = c + 1; ((i ^ j) & 1) ? idx.push(a, c, b, b, c, d) : idx.push(a, d, b, a, c, d); }
@@ -32,7 +32,7 @@ function gridGeometry() { // unit grid plus a skirt ring; aSkirt = 1 on lowered 
 export async function create(ctx) {
   const { scene, renderer, origin } = ctx, man = await json('public/data/tiles.json'), S0 = man.s0, TOP = man.top;
   const have = new Set(); for (const k in man.levels) for (const t of man.levels[k]) have.add(`${k}/${t}`);
-  const geo = gridGeometry(), group = new THREE.Group(); group.name = 'terrain'; scene.add(group);
+  const geo = gridGeometry(N), coarse = ctx.mobile ? gridGeometry(N / 2) : geo /* a phone draws the tiles further away with a quarter of the triangles; the ground under the line stays exact */, group = new THREE.Group(); group.name = 'terrain'; scene.add(group);
   const linear = renderer.extensions.has('OES_texture_float_linear'), tiles = new Map(), thrifty = ctx.mobile || matchMedia('(pointer:coarse)').matches, aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const cv = new OffscreenCanvas(257, 257), cx = cv.getContext('2d', { willReadFrequently: true }); let loading = 0;
   // SITES HOOK: up to three oriented boxes cut out of the ground (undersea trench, tunnel portal, station pit). sites.js owns the values.
@@ -145,7 +145,7 @@ vec3 normal = normalize( ( viewMatrix * vec4( nW, 0.0 ) ).xyz ); vec3 nonPerturb
       const m = t.map = new THREE.Texture(); m.colorSpace = THREE.SRGBColorSpace; m.flipY = false; m.generateMipmaps = true; m.minFilter = THREE.LinearMipmapLinearFilter; m.anisotropy = aniso; upload(m, c);
       t.fade = { value: 1 }; t.pMap = { value: blank }; t.pRect = { value: new THREE.Vector4(0, 0, 1, 0) };
       const p = t.parent; if (p && p.map) { t.pMap.value = p.map; t.pRect.value.set((t.i - p.i * 2) / 2, (t.j - p.j * 2) / 2, .5, 0); t.fade.value = 0; }
-      const mesh = t.mesh = new THREE.Mesh(geo, material(t)); mesh.scale.set(t.S, 1, t.S); mesh.frustumCulled = false; mesh.receiveShadow = t.k < 2; mesh.visible = false; mesh.renderOrder = t.k; group.add(mesh); t.serial = ++serial; t.state = 2; if (t.k === 0) ctx.groundRev = (ctx.groundRev | 0) + 1;
+      const mesh = t.mesh = new THREE.Mesh(t.k ? coarse : geo, material(t)); mesh.scale.set(t.S, 1, t.S); mesh.frustumCulled = false; mesh.receiveShadow = t.k < 2; mesh.visible = false; mesh.renderOrder = t.k; group.add(mesh); t.serial = ++serial; t.state = 2; if (t.k === 0) ctx.groundRev = (ctx.groundRev | 0) + 1;
     } catch (e) { t.state = 3; t.tries = (t.tries | 0) + 1; const wait = Math.min(30000, 800 * 2 ** t.tries); if (t.tries === 5) console.warn('tile', t.key, e.message); setTimeout(() => { if (t.state === 3) { t.state = 0; if (t.k === TOP) load(t); } }, wait); }
     loading--;
   }

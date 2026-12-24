@@ -1,5 +1,6 @@
 // The railway itself. Every 40 m bay has dates for pier, girder, track, wires and noise barrier. At the date shown,
 // finished parts are solid; everything else is the same geometry drawn as light.
+import { castsIn } from './atmo_shadow.js';
 import * as THREE from 'three';
 import { uniforms } from '../core/patch.js';
 import { json } from '../core/net.js';
@@ -43,18 +44,18 @@ export async function create(ctx) {
   class Pool {
     constructor(name, max, o = {}) { const n = kit.getObjectByName(name); if (!n) throw Error('kit: ' + name); this.max = max; this.meshes = []; this.bends = [];
       n.traverse(c => { if (!c.isMesh) return; let g = c.geometry; if (o.bend) { g = g.clone(); const a = new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 2); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aBend', a); this.bends.push(a); }
-        const m = new THREE.InstancedMesh(g, o.holo ? /^tunnel_/.test(name) ? holoT : holo : o.bend ? bend(c.material) : c.material, max); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = !o.holo && !!o.shadow; m.receiveShadow = !o.holo; m.count = 0; if (o.holo) { m.renderOrder = 20; const z = new THREE.InstancedMesh(g, /^tunnel_/.test(name) ? dark : holoZ, 1); z.instanceMatrix = m.instanceMatrix; z.frustumCulled = false; z.renderOrder = 19; z.count = 0; m.userData.z = z; group.add(z); } group.add(m); this.meshes.push(m); }); this.n = 0; }
+        const m = new THREE.InstancedMesh(g, o.holo ? /^tunnel_/.test(name) ? holoT : holo : o.bend ? bend(c.material) : c.material, max); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = !o.holo && !!o.shadow; m.receiveShadow = !o.holo; m.count = 0; if (o.map >= 0 && m.castShadow) castsIn(m, o.map); if (o.holo) { m.renderOrder = 20; const z = new THREE.InstancedMesh(g, /^tunnel_/.test(name) ? dark : holoZ, 1); z.instanceMatrix = m.instanceMatrix; z.frustumCulled = false; z.renderOrder = 19; z.count = 0; m.userData.z = z; group.add(z); } group.add(m); this.meshes.push(m); }); this.n = 0; }
     add(m, bx = 0, by = 0) { if (this.n >= this.max) return; for (const k of this.meshes) m.toArray(k.instanceMatrix.array, this.n * 16); for (const b of this.bends) { b.array[this.n * 2] = bx; b.array[this.n * 2 + 1] = by; } this.n++; }
     flush() { for (const k of this.meshes) { k.count = this.n; k.visible = this.n > 0; const z = k.userData.z; if (z) { z.count = this.n; z.visible = k.visible; } if (this.n) { k.instanceMatrix.clearUpdateRanges(); k.instanceMatrix.addUpdateRange(0, this.n * 16); k.instanceMatrix.needsUpdate = true; } } if (this.n) for (const b of this.bends) b.needsUpdate = true; this.n = 0; }
   }
-  const NEAR = ctx.mobile ? 14 : 26, MID = ctx.mobile ? 160 : 420, pool = {}; // bays each side of the camera
-  const def = (k, name, max, o) => { pool[k] = new Pool(name, max, o); pool[k + '_h'] = new Pool(kit.getObjectByName(name + '_lod1') ? name + '_lod1' : name, max, { ...o, holo: true, bend: false }); }, lod = (k, name, max, o) => { pool[k + '1'] = new Pool(name + '_lod1', max, { ...o, shadow: true }); pool[k + '1_h'] = new Pool(name + '_lod1', max, { holo: true }); };
+  const lite = ctx.mobile, NEAR = lite ? 8 : 26, MID = ctx.mobile ? 160 : 420, pool = {}; // bays each side of the camera
+  const def = (k, name, max, o) => { pool[k] = new Pool(name, max, o); pool[k + '_h'] = new Pool(kit.getObjectByName(name + '_lod1') ? name + '_lod1' : name, max, { ...o, holo: true, bend: false }); }, lod = (k, name, max, o) => { pool[k + '1'] = new Pool(name + '_lod1', max, lite ? { ...o, shadow: !o?.small, map: 1 } : { ...o, shadow: true }); pool[k + '1_h'] = new Pool(name + '_lod1', max, { holo: true }); };
   const n2 = NEAR * 2 + 4, m2 = MID * 2 + 4;
   let asked = null; const models = () => asked ||= (async () => { kit = await ctx.loadModel('track'); await turn();
   for (const k of ['cap', 'shaft']) def(k + '_portal', `pier_portal_${k}`, 40, { shadow: true });
   for (const [k, name] of [['girder', 'girder_40'], ['track', 'track_40']]) { def(k, name, n2, { bend: true, shadow: k === 'girder' }); lod(k, name, m2); await turn(); }
   for (const t of ['rect', 'round', 'well']) { def('cap_' + t, `pier_${t}_cap`, n2, { shadow: true }); lod('cap_' + t, `pier_${t}_cap`, m2); def('shaft_' + t, `pier_${t}_shaft`, n2, { shadow: true }); lod('shaft_' + t, `pier_${t}_shaft`, m2); await turn(); }
-  def('pile', 'pile_cap', n2, {}); def('well', 'pier_well_base', 200, {}); def('mast', 'ohe_mast', n2 * 2, { shadow: true }); lod('mast', 'ohe_mast', m2 * 2); def('nb', 'noise_barrier_10', n2 * 8, { shadow: true }); lod('nb', 'noise_barrier_10', 2400); def('nbg', 'noise_barrier_glass_10', n2 * 8, {}); lod('nbg', 'noise_barrier_glass_10', 1200); await turn();
+  def('pile', 'pile_cap', n2, {}); def('well', 'pier_well_base', 200, {}); const small = lite ? { map: 0, small: true } : {}; def('mast', 'ohe_mast', n2 * 2, { shadow: true, ...small }); lod('mast', 'ohe_mast', m2 * 2, small); def('nb', 'noise_barrier_10', n2 * 8, { shadow: true, ...small }); lod('nb', 'noise_barrier_10', 2400, small); def('nbg', 'noise_barrier_glass_10', n2 * 8, {}); lod('nbg', 'noise_barrier_glass_10', 1200); await turn();
   def('ring', 'tunnel_ring', 260, {}); lod('ring', 'tunnel_ring', 900); def('fit', 'tunnel_fitting', 60, {}); def('portal', 'portal', 24, { shadow: true }); for (const L of [60, 100, 130]) { def('truss' + L, 'truss_' + L, 12, { shadow: true }); lod('truss' + L, 'truss_' + L, 40, {}); await turn(); }
     stocked = true; key = ''; })();
   // overhead wires for the near window

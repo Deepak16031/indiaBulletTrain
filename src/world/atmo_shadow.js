@@ -19,6 +19,8 @@ class KeyShadow extends THREE.LightShadow {
       this._updateMatrix(c, this.mats[i], this.frs[i], this._viewports[i]); this._cascadeData[i].set(.25 + i * .5, .5, 0, tx * 1.5); } // atlas centre, normal offset in metres
   }
 }
+// Small things cast no shadow that the wide map could hold (its texels are more than a metre), and a far copy none that the tight map would show: they are left out there.
+export const castsIn = (mesh, map) => { const g = mesh.geometry; mesh.onBeforeShadow = (r, o, c, sc) => { if ((sc.right < 420 ? 0 : 1) !== map) g.setDrawRange(0, 0); }; mesh.onAfterShadow = () => g.setDrawRange(0, Infinity); return mesh; };
 export class KeyLight extends THREE.Light {
   constructor(size) { super(0xffffff, 1); this.isSunLight = true; this.type = 'SunLight'; this.castShadow = true; this.shadow = new KeyShadow(size); }
   aim(d) { this.position.copy(d); this.shadow.dir.copy(d); this.updateMatrixWorld(); }
