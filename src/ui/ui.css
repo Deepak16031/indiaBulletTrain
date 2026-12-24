@@ -412,3 +412,31 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;background:#fff;borde
 .short .tops{top:calc(46px + var(--safe-t))}
 @media (prefers-reduced-motion:reduce){#ui *,.brand{transition-duration:.01ms!important;animation-duration:.01ms!important}}
 @media (forced-colors:active){.seg button[aria-pressed=true],.tabs button[aria-current]{outline:2px solid}}
+/* ---- today's train and the countdown */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+#ui .tile{position:relative;display:block;min-width:0;min-height:56px;padding:8px 12px 7px;border-radius:8px;background:var(--sea2);text-align:left;line-height:1.25;transition:transform .16s var(--ease)}
+#ui .tile:active{transform:scale(.97)}
+@media (hover:hover){#ui .tile:hover{background:#1f4259}}
+.tile b,.tile>span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile b{font-size:15.5px;font-weight:700;font-variant-numeric:tabular-nums}
+.tile>span{white-space:normal;font-size:13.5px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.pulse{position:absolute;right:10px;top:12px;width:8px;height:8px;border-radius:50%;background:#ff7a33}
+.tile .pulse+b{padding-right:14px}
+.wide .home{max-width:600px}
+#ui .now{position:absolute;left:0;top:0;width:0;height:0;opacity:0;visibility:hidden;transition:opacity .25s;pointer-events:none}
+#ui .now.on{opacity:1;visibility:visible}
+.now i{position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:#ff7a33;border:2.5px solid #fff;box-shadow:0 0 0 2px rgba(6,19,29,.75);pointer-events:auto;cursor:pointer}
+.now i::before{content:"";position:absolute;inset:-16px;border-radius:50%}
+.now i::after,.pulse::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:2px solid #ff7a33;animation:ring 2.4s var(--ease) infinite}
+@keyframes ring{from{transform:scale(1);opacity:.9}to{transform:scale(2);opacity:0}}
+@media (prefers-reduced-motion:reduce){.now i::after,.pulse::after{animation:none;opacity:0}}
+.count{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:4px 0 8px}
+.count div{background:var(--board);color:#000;border-radius:8px;padding:10px 4px 7px;text-align:center}
+.count b{display:block;font-size:34px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.count span{font-size:13px;font-weight:600}
+.first h3{font-size:17px!important;font-weight:700!important;margin:18px 0 4px!important}
+.first .sub{margin-bottom:10px!important}
+.said li{padding:9px 0;border-top:1px solid var(--rule)}
+.said b{font-weight:700}
+.under .calls{margin:0 0 10px!important;color:var(--ink)}
+.short .home h2{flex:0 0 auto!important}.short .legend{flex:0 0 auto}.short .legend li{white-space:nowrap}.short .tiles{flex:1 1 300px;margin:0}.short .home-act{flex:0 0 auto}#ui.short .tile{min-height:48px;padding:5px 12px}

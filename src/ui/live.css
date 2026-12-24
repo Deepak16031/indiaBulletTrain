@@ -1,0 +1,35 @@
+/* The stream picture. Sizes follow the picture, so that 1920x1080 and 1080x1920 both read well on a phone */
+#ui.live{--u:clamp(9px,min(1.05vw,1.9vh),40px)}
+#ui.live :is(.tabs,.utils,.dock,.sheet,.leave,.tops,.caption,.end,.labels,.brand,.now){display:none!important}
+#ui.live>.lv{opacity:1!important;visibility:visible!important;transform:none!important}
+.lv{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;color:#fff;font-size:var(--u);line-height:1.2;pointer-events:none}
+.lv b{font-weight:700}
+.lv-top,.lv-low{padding:calc(2.2*var(--u)) calc(2.8*var(--u))}
+.lv-top{display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:calc(5*var(--u));background:linear-gradient(rgba(6,19,29,.72),rgba(6,19,29,0))}
+.lv-low{padding-top:calc(8*var(--u));background:linear-gradient(rgba(6,19,29,0),rgba(6,19,29,.8) 70%)}
+.lv-name b,.lv-clock b{display:block;font-size:2.5em;font-weight:800;line-height:1.05;font-stretch:108%}
+.lv-name span,.lv-clock span{font-size:1.35em;color:#dbe4ea}
+.lv-clock{text-align:right;font-variant-numeric:tabular-nums}
+.lv-row{display:flex;align-items:flex-end;gap:calc(2.6*var(--u))}
+.lv-speed{min-width:calc(9.5*var(--u))}
+.lv-speed b{display:block;font-size:5.6em;font-weight:800;line-height:.86;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.lv-speed span{font-size:1.35em;color:#dbe4ea}
+.lv-next{flex:1;min-width:0}
+.lv-lead,.lv-sub{font-size:1.5em!important;line-height:1.3!important;color:#dbe4ea}
+.lv-nm{font-size:3.3em;line-height:1.08;margin-right:.3em}
+.lv-alt{font-size:2.1em;color:#dbe4ea}
+.lv-count{background:var(--board);color:#000;border-radius:calc(.7*var(--u));padding:calc(.9*var(--u)) calc(1.3*var(--u)) calc(.7*var(--u));width:calc(21*var(--u))}
+.lv-count b{display:block;font-size:3em;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.lv-count span{display:block;font-size:1.25em;font-weight:600;line-height:1.2}
+.lv-note{display:inline-block;max-width:min(100%,calc(62*var(--u)));font-size:1.6em!important;line-height:1.3!important;margin-bottom:.9em!important;padding:.45em .8em .4em!important;border-radius:.4em;background:rgba(6,19,29,.82);opacity:0;transition:opacity .5s}
+.lv-note.on{opacity:1}
+.lv-rail{position:relative;height:calc(.45*var(--u));margin-top:calc(2*var(--u));border-radius:1em;background:rgba(255,255,255,.34)}
+.lv-st{position:absolute;top:50%;width:calc(1.1*var(--u));height:calc(1.1*var(--u));margin:calc(-.55*var(--u));border-radius:50%;background:var(--board);box-shadow:0 0 0 calc(.2*var(--u)) #06131d}
+.lv-train{position:absolute;top:50%;width:calc(2*var(--u));height:calc(2*var(--u));margin:calc(-1*var(--u));border-radius:50%;background:#ff7a33;border:calc(.35*var(--u)) solid #fff;box-shadow:0 0 0 calc(.25*var(--u)) #06131d}
+.lv-ends{display:flex;justify-content:space-between;margin-top:calc(1*var(--u));font-size:1.3em;color:#dbe4ea}
+@media (max-aspect-ratio:1/1){
+#ui.live{--u:clamp(8px,2.25vw,46px)}
+/* the top and bottom of an upright video are covered by the app that shows it */
+.lv-top{padding-top:calc(7*var(--u))}.lv-low{padding-bottom:calc(13*var(--u))}.lv-name span{display:block;max-width:15em}.lv-count{width:100%}
+.lv-row{flex-wrap:wrap;gap:calc(1.6*var(--u)) calc(2*var(--u))}.lv-count{order:-1;width:100%;display:flex;align-items:center;gap:1em}.lv-count b{font-size:2.6em}.lv-nm{font-size:3em}
+}
