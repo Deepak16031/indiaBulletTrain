@@ -171,7 +171,7 @@ vec3 normal = normalize( ( viewMatrix * vec4( nW, 0.0 ) ).xyz ); vec3 nonPerturb
       if (ok) { for (const c of K) visit(c, show); return; }
     }
     if (t.state !== 2 || !show) return;
-    if (fr.intersectsBox(bound(t, d))) { t.seen = frame; if (!t.sharp && !flying && d < t.S * 2) blurred.push(t); t.mesh.visible = true; t.mesh.position.set(t.x - origin.x, 0, t.z - origin.z); visible++; }
+    if (fr.intersectsBox(bound(t, d))) { t.seen = frame; if (!t.sharp && !flying && d < t.S * 2) blurred.push(t); t.mesh.visible = true; if (coarse !== geo) t.mesh.geometry = t.k || d > 1200 ? coarse : geo; t.mesh.position.set(t.x - origin.x, 0, t.z - origin.z); visible++; }
   }
   // Height of the surface that is really drawn: the mesh uses every second height sample, with alternating diagonals (see gridGeometry).
   function tileHeight(t, x, z) { const u = clamp01((x - t.x) / t.S) * N, v = clamp01((z - t.z) / t.S) * N, i = Math.min(u | 0, N - 1), j = Math.min(v | 0, N - 1), f = u - i, g = v - j, H = t.H, q = (j * 257 + i) * 2, a = H[q], b = H[q + 2], c = H[q + 514], d = H[q + 516];
