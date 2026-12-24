@@ -160,7 +160,7 @@ vec3 normal = normalize( ( viewMatrix * vec4( nW, 0.0 ) ).xyz ); vec3 nonPerturb
   // Phones: a tile that is not looked at has a picture of 512 px instead of 1024. The same texture object takes the other size, so whoever fades from it keeps working
   async function repaint(t, sharp) { if (t.busy || t.state !== 2) return; t.busy = true; loading++; try { const b = await img(`public/tiles/${t.key}.webp`, !sharp); await turn(); if (t.map) { t.map.dispose(); upload(t.map, b); t.sharp = sharp; t.bare = false; } else b.close(); t.busy = false; } catch { setTimeout(() => { t.busy = false; }, 5000); } loading--; }
   // Phones: refine only what is near (the life layer needs its heights) or inside a widened view, and hold about CAP tiles, SHARP of them at full size (5.3 MB, the others 1.3 MB)
-  const NEAR = 9000, CAP = 64, SHARP = 30, blurred = []; let flying = false; // in a flight between places pictures stay small until the last stretch
+  const NEAR = 9000, CAP = 64, SHARP = 30, blurred = []; let flying = false, diving = false; /* diving: from the map into the train; what flies past keeps its parent's picture */ // in a flight between places pictures stay small until the last stretch
   const wide = new THREE.Frustum(), P4 = new THREE.Matrix4(), fr = new THREE.Frustum(), M4 = new THREE.Matrix4(), box = new THREE.Box3(), cam = new THREE.Vector3();
   const dist = t => Math.hypot(Math.max(t.x - cam.x, cam.x - t.x - t.S, 0), Math.max(cam.y - t.hi * uniforms.uExag.value, 0), Math.max(t.z - cam.z, cam.z - t.z - t.S, 0));
   const bound = (t, d) => { const ex = uniforms.uExag.value, drop = 2 + (d * d) / 1.2742e7; box.min.set(t.x - origin.x, t.lo * ex - t.S * .02 - drop - (t.S > 3e5 ? 3e5 : 0), t.z - origin.z); box.max.set(t.x + t.S - origin.x, t.hi * ex + 2, t.z + t.S - origin.z); return box; };
@@ -169,11 +169,11 @@ vec3 normal = normalize( ( viewMatrix * vec4( nW, 0.0 ) ).xyz ); vec3 nonPerturb
     const kidsExist = t.k > 0 && have.has(`${t.k - 1}/${t.i * 2}_${t.j * 2}`);
     if (kidsExist && d < t.S * ctx.quality.lod && (!thrifty || d < NEAR || wide.intersectsBox(bound(t, d)))) {
       const K = t.kids || (t.kids = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => node(t.k - 1, t.i * 2 + a, t.j * 2 + b, t))); let ok = true;
-      for (const c of K) { c.used = frame; if (c.state === 0) { queue.push([d / c.S, c]); const near = !thrifty || wide.intersectsBox(bound(c, dist(c))); c.sharp = !thrifty || !flying && near; c.bare = !near; } if (c.state !== 2) ok = false; }
+      for (const c of K) { c.used = frame; if (c.state === 0) { queue.push([d / c.S, c]); const near = !thrifty || wide.intersectsBox(bound(c, dist(c))); c.sharp = !thrifty || !flying && !diving && near; c.bare = !near || diving; } if (c.state !== 2) ok = false; }
       if (ok) { for (const c of K) visit(c, show); return; }
     }
     if (t.state !== 2 || !show) return;
-    if (fr.intersectsBox(bound(t, d))) { t.seen = frame; if (t.bare || !t.sharp && !flying && d < t.S * 2) blurred.push(t); t.mesh.visible = true; if (coarse !== geo) t.mesh.geometry = t.k || d > 1200 ? coarse : geo; t.mesh.position.set(t.x - origin.x, 0, t.z - origin.z); visible++; }
+    if (fr.intersectsBox(bound(t, d))) { t.seen = frame; if (!diving && (t.bare || !t.sharp && !flying && d < t.S * 2)) blurred.push(t); t.mesh.visible = true; if (coarse !== geo) t.mesh.geometry = t.k || d > 1200 ? coarse : geo; t.mesh.position.set(t.x - origin.x, 0, t.z - origin.z); visible++; }
   }
   // Height of the surface that is really drawn: the mesh uses every second height sample, with alternating diagonals (see gridGeometry).
   function tileHeight(t, x, z) { const u = clamp01((x - t.x) / t.S) * N, v = clamp01((z - t.z) / t.S) * N, i = Math.min(u | 0, N - 1), j = Math.min(v | 0, N - 1), f = u - i, g = v - j, H = t.H, q = (j * 257 + i) * 2, a = H[q], b = H[q + 2], c = H[q + 514], d = H[q + 516];
@@ -185,7 +185,7 @@ vec3 normal = normalize( ( viewMatrix * vec4( nW, 0.0 ) ).xyz ); vec3 nonPerturb
   return { tiles, get stats() { return { loaded: [...tiles.values()].filter(t => t.state === 2).length, visible, loading, queued: queue.length }; },
     get idle() { return loading === 0 && queue.length === 0; },
     update(dt) {
-      frame++; visible = 0; queue.length = blurred.length = 0; { const q = thrifty && ctx.director?.trip; flying = !!q && q.t < .85; } const c = ctx.camera; cam.set(c.position.x + origin.x, c.position.y, c.position.z + origin.z); M4.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); fr.setFromProjectionMatrix(M4, c.coordinateSystem, c.reversedDepth);
+      frame++; visible = 0; queue.length = blurred.length = 0; { const q = thrifty && ctx.director?.trip; flying = !!q && q.t < .85; diving = thrifty && !q && ctx.director?.blend < .8 && ctx.director.mode !== 'orbit'; } const c = ctx.camera; cam.set(c.position.x + origin.x, c.position.y, c.position.z + origin.z); M4.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); fr.setFromProjectionMatrix(M4, c.coordinateSystem, c.reversedDepth);
       if (thrifty) { P4.copy(c.projectionMatrix); P4.elements[0] *= .5; P4.elements[5] *= .6; wide.setFromProjectionMatrix(M4.multiplyMatrices(P4, c.matrixWorldInverse), c.coordinateSystem, c.reversedDepth); }
       for (const t of tiles.values()) if (t.mesh) { if (t.mesh.visible && !t.bare && t.fade.value < 1) t.fade.value = Math.min(1, t.fade.value + dt * 2.2); t.mesh.visible = false; }
       for (const r of roots) visit(r, true);
