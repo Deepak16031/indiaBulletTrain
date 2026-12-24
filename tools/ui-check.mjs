@@ -16,14 +16,14 @@ const SHEET = '#sheet', STATES = [
   { name: 'home', hash: '', expect: '.home' },
   { name: 'place-surat', hash: 'surat', expect: SHEET, sheet: 1 }, { name: 'place-narmada', hash: 'narmada', expect: SHEET, sheet: 1 }, { name: 'place-tunnel', hash: 'undersea-tunnel', expect: SHEET, sheet: 1 }, { name: 'place-gantry', hash: 'gantry', expect: SHEET, sheet: 1 },
   { name: 'places', hash: 'places', expect: SHEET, sheet: 1 }, { name: 'timeline', hash: 'timeline', expect: '#sheet, .dock .strip', sheet: 1 }, { name: 'progress', hash: 'progress', expect: SHEET, sheet: 1 }, { name: 'sky', hash: 'sky', expect: SHEET, sheet: 1 }, { name: 'about', hash: 'about', expect: SHEET, sheet: 1 },
-  { name: 'first', hash: 'first', expect: SHEET, sheet: 1 }, { name: 'today', hash: 'today', expect: '.ride' },
+  { name: 'first', hash: 'first', expect: SHEET, sheet: 1 }, { name: 'today', hash: 'today', expect: '.ride' }, { name: 'puzzle', hash: 'puzzle', expect: '.pz .btn:enabled', wait: 3500 },
   { name: 'ride', hash: 'ride', expect: '.ride' }, { name: 'ride-cab', hash: 'cab', expect: '.ride' }, { name: 'ride-window', hash: 'window', expect: '.ride' }, { name: 'ride-options', hash: 'ride', click: '.opt', expect: SHEET, sheet: 1 },
   { name: 'film', hash: 'film', expect: '.caption', wait: 1500 },
 ];
 
 // ---------------------------------------------------------------- the audit, run inside the page
 function audit({ touch, phone, full, end }) {
-  const COMPS = '.tabs,.utils,#sheet,.home,.here,.ride,.leave,.dock,.strip,.caption,.end,.toast,.datechip,.brand,#opening', COVERS = '#sheet,#opening,[data-covers]', CTRL = 'button,a[href],input:not([type=hidden]),select,textarea,summary,[role=button],[role=slider]';
+  const COMPS = '.pz,.tabs,.utils,#sheet,.home,.here,.ride,.leave,.dock,.strip,.caption,.end,.toast,.datechip,.brand,#opening', COVERS = '#sheet,#opening,[data-covers]', CTRL = 'button,a[href],input:not([type=hidden]),select,textarea,summary,[role=button],[role=slider]';
   const W = innerWidth, H = innerHeight, ui = document.getElementById('ui'), found = [], pixel = []; if (!ui) return { found: [{ kind: 'missing', level: 'error', msg: '#ui does not exist' }], pixel, clear: 0, drag: 0, leaves: 0 };
   const styles = new Map(), S = e => { let s = styles.get(e); if (!s) styles.set(e, s = getComputedStyle(e)); return s; };
   const ops = new Map(), op = e => { if (!e || e === document) return 1; if (ops.has(e)) return ops.get(e); const v = +S(e).opacity * op(e.parentElement); ops.set(e, v); return v; };
