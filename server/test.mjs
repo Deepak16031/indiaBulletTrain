@@ -151,9 +151,9 @@ async function limits(S) {
     return f.t === 'full' && code === 4003 && f2.t === 'full' && code2 === 4003 && seats === '1,2,3,4,5,6' && eight[7].welcome.you.seat === 8 && d.seated === 6 || { code, code2, seats, d }; });
   await check('sockets that never say hello cannot keep people out: with all 10 places held by silent ones a newcomer still gets a seat, a silent one leaves', async () => {
     const idle = []; for (let i = 0; i < 10; i++) { const c = new Client(S.base, T.coach('c2') + '&hello=2'); await c.opened; idle.push(c); }
-    const a = await join(S, T.coach('c2') + '&hello=2'), first = await Promise.race([...idle.map(c => c.closed), sleep(1000).then(() => 'open')]); await sleep(2300);
+    const a = await join(S, T.coach('c2') + '&hello=2'), first = await sleep(300).then(() => idle.filter(c => c.got.some(m => m.t === 'err' && m.code === 'hello')).length); await sleep(2300);
     const b = await join(S, T.coach('c2') + '&hello=2'), codes = await Promise.all(idle.map(c => c.closed)); await a.close(); await b.close();
-    return a.welcome.you.seat === 1 && first === 4000 && b.welcome.you.seat === 2 && codes.every(c => c === 4000) || { first, codes }; });
+    return a.welcome.you.seat === 1 && first === 1 && b.welcome.you.seat === 2 && codes.every(c => c === 4000) || { first, codes }; });
   await check('garbage: each bad message gets `err bad`, the fifth closes the socket (1008)', async () => {
     const a = await join(S, T.coach('c3')), b = await join(S, T.coach('c3')); const codes = [];
     for (const g of ['not json', '[1,2]', '{"x":1}', new Uint8Array([1, 2, 3]), '{"t":5}']) { a.send(g); codes.push((await a.next('err')).code); }
