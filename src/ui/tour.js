@@ -1,7 +1,7 @@
 // The film: about 90 seconds, eight shots, one caption each. Any touch on the view ends it.
 import { indiaHour } from '../core/world.js';
 export function makeFilm(ctx, places, time, today, say, overview, fit = () => 1) {
-  const D = ctx.director, P = id => places.by.get(id), sleep = s => D.wait(s), turn = (yaw, sec, pitch) => () => { Object.assign(D.goal, {}); const a = { ...D.cur }; return D.reduced ? sleep(sec) : D.goPose({ ...a, yaw: a.yaw + yaw, pitch: pitch ?? a.pitch, d: a.d * .93 }, sec); };
+  const D = ctx.director, P = id => places.by.get(id), sleep = s => D.wait(s), turn = (yaw, sec, pitch) => () => { if (!D.auto) return; /* the film was ended during the flight before */ const a = { ...D.cur }; return D.reduced ? sleep(sec) : D.goPose({ ...a, yaw: a.yaw + yaw, pitch: pitch ?? a.pitch, d: a.d * .93 }, sec); };
   const fly = (id, sec, o) => () => { const p = P(id); if (p.site?.pose) { p.site.enter(); return D.goPose({ ...p.site.pose, d: p.site.pose.d * fit() }, sec); } const q = D.poseAt(p.s, { ...p.pose, ...o }); q.d *= fit(); return D.goPose(q, sec); };
   // the light follows the story: high sun from orbit, late afternoon on the ground
   const sun = (h, sec) => { const a = ctx.env.hour, t0 = ctx.clock.t, me = D.auto; if (Math.abs(h - a) < .01) return; const off = ctx.bus.on('tick', () => { const k = Math.min(1, (ctx.clock.t - t0) / sec); if (D.auto !== me) return off(); ctx.env.hour = a + (h - a) * k * k * (3 - 2 * k); ctx.bus.emit('hour', ctx.env.hour); if (k >= 1) off(); }); };
@@ -15,5 +15,7 @@ export function makeFilm(ctx, places, time, today, say, overview, fit = () => 1)
     async () => { say('Ahmedabad. The bridge over the Sabarmati is 36 m high and was finished in October 2026.'); sun(17.2, 7); await fly('sabarmati-bridge', 8)(); await turn(.4, 5)(); },
     async () => { say('From here on the picture is illustrative. The minister’s target for the full line is the end of 2029.', true); sun(11.5, 7); const go = overview(8), t0 = ctx.clock.t; const me = D.auto; await new Promise(r => { const off = ctx.bus.on('tick', () => { const k = Math.min(1, (ctx.clock.t - t0) / 9); if (D.auto !== me) { off(); return; } time.set(today + (2029.98 - today) * k, true); if (k >= 1) { off(); r(); } }); }); await go; await sleep(4); },
   ];
-  return async () => { const h = ctx.env.hour, live = ctx.skyLive; ctx.skyLive = false; try { await D.play(steps()); } finally { ctx.skyLive = live; ctx.env.hour = live ? indiaHour() : h; ctx.bus.emit('hour', ctx.env.hour); } };
+  // The light goes back the moment the film ends. A touch drops the flight without an answer, so waiting for the steps is not enough: endFilm() calls restore().
+  let was = null; const restore = () => { if (!was) return; const { h, live } = was; was = null; ctx.skyLive = live; ctx.env.hour = live ? indiaHour() : h; ctx.bus.emit('hour', ctx.env.hour); };
+  return { restore, async run() { const me = was = { h: ctx.env.hour, live: ctx.skyLive }; ctx.skyLive = false; try { await D.play(steps()); } finally { if (was === me) restore(); } } };
 }
