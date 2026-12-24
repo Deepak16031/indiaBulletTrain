@@ -59,16 +59,20 @@ export async function create(ctx) {
     final: new Pass(FINAL, { uPrj: prj, uZ: z, tA: T(main.texture), tAO: T(), tBloom: T(up[0].texture), tMeter: T(), tShaft: T(sh[0].texture), tDof: T(dofRT.texture), tDepth: T(main.depthTexture), uExp: V4(), uMix: V4(), uSize: V4(), uGrade: V4(1.38, 1.0, 1.32, .009), uLift: V4(1, 1, 1, 0), uSeed: { value: 0 } }) };
   let W = 0, H = 0, flip = 0, fresh = true, n = 0, last = 0; const base = quality.dpr, size = new THREE.Vector2(); ctx.renderSize = new THREE.Vector2(); quality.ao ??= !mobile; quality.shafts ??= true;
   function resize() { renderer.getSize(size); const w = max(64, Math.round(size.x * quality.dpr)), h = max(64, Math.round(size.y * quality.dpr)); if (w === W && h === H) return; W = w; H = h; ctx.renderSize.set(w, h); main.setSize(w, h); let a = w, b = h; for (let i = 0; i < N; i++) { a = max(2, a >> 1); b = max(2, b >> 1); down[i].setSize(a, b); if (i < N - 1) up[i].setSize(a, b); } ao.forEach(t => t.setSize(w >> 1, h >> 1)); dofRT.setSize(w >> 1, h >> 1); sh.forEach(t => t.setSize(w >> 2, h >> 2)); fresh = true; }
-  ctx.bus.on('resize', resize); resize();
+  ctx.bus.on('resize', resize); resize(); ctx.restore.push(() => { fresh = true; }); // the exposure meter starts again
   // Automatic resolution: the median of 45 frames decides. Over 20 ms the render scale drops a step at once; at a steady 17.5 ms or less it
   // climbs back a step after a wait, and the wait doubles each time a climb had to be undone. The canvas keeps its size. Never under ?shot.
-  const STEPS = [1, .85, .72, .6, .5], times = [], auto = ctx.autoScale = { on: !ctx.query.has('shot'), step: 0, wait: 4, median: 0 }; let since = 0, climbed = 0;
+  const STEPS = [1, .85, .72, .6, .5], times = [], auto = ctx.autoScale = { on: !ctx.query.has('shot'), step: 0, wait: 4, median: 0, target: 16.7 }; let since = 0, climbed = 0, probe = 0, slow = 0;
   function autoScale(ms) {
     if (!auto.on || ctx.paused || !ctx.ready || ms > 250 || document.hidden) { times.length = 0; return; }
-    since += ms / 1000; times.push(ms); if (times.length < 45) return; times.sort((a, b) => a - b); const m = auto.median = times[22]; times.length = 0;
+    since += ms / 1000; times.push(ms); if (times.length < 45) return; times.sort((a, b) => a - b); const m = auto.median = times[22], even = times[40] - times[4] < 3; times.length = 0;
     const floor = mobile ? .7 : .75, go = d => { const v = max(floor, base * STEPS[auto.step + d]); if (STEPS[auto.step + d] === undefined || v === quality.dpr) return false; auto.step += d; quality.dpr = v; since = 0; return true; };
-    if (m > 20) { if (auto.step < STEPS.length - 1 && go(1) && climbed) { auto.wait = min(120, auto.wait * 2); climbed = 0; } }
-    else if (m < 17.5 && auto.step > 0 && since > auto.wait) climbed = go(-1) ? 1 : 0;
+    // Low Power Mode and battery savers hold the page at an even 30 frames a second. Fewer pixels cannot change that, so try the lowest step once: if the pace stays, it is the display's own
+    if (probe) { const same = abs(m - probe) < 1.5; probe = 0; if (same) { auto.target = m; go(-auto.step); return; } } else if (m < 20) auto.target = 16.7;
+    else if (even && m > 31.5 && m < 35 && auto.target < 20) { probe = m; go(STEPS.length - 1 - auto.step); return; }
+    if (m <= auto.target * 1.2) slow = 0; else if (++slow < 3 && ctx.mods.terrain && !ctx.mods.terrain.idle) return; // loading makes frames late for a moment; that alone is no reason to blur
+    if (m > auto.target * 1.2) { slow = 0; if (auto.step < STEPS.length - 1 && go(1) && climbed) { auto.wait = min(120, auto.wait * 2); climbed = 0; } }
+    else if (m < auto.target * 1.05 && auto.step > 0 && since > auto.wait) climbed = go(-1) ? 1 : 0;
     else if (climbed && since > 10) { climbed = 0; auto.wait = max(4, auto.wait / 2); }
   }
   // GPU timings for the harness (?prof): one timer query per pass, never nested

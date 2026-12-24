@@ -9,25 +9,79 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#06131d">
 <link rel="preload" href="src/ui/fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="src/ui/ui.css">
+<style>html{background:#0f2636}</style>
 <script>
 // The opening shows only when the interface is part of the page and this is not a test shot
 (function () { var q = location.search, m = /[?&]m=([^&]*)/.exec(q); if ((!m || /(^|,)ui(,|$)/.test(decodeURIComponent(m[1]))) && (!/[?&]shot/.test(q) || /[?&]open/.test(q))) document.documentElement.classList.add('opening'); })();
 </script>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+<link rel="preload" href="src/ui/loader.js" as="script">
+<link rel="modulepreload" href="vendor/three/three.core.js">
+<link rel="modulepreload" href="vendor/three/three.module.js">
+<link rel="modulepreload" href="src/world/life_mat.js">
+<link rel="modulepreload" href="src/world/site_undersea.js">
+<link rel="modulepreload" href="src/world/terrain.js">
+<link rel="modulepreload" href="src/world/site_kit.js">
+<link rel="modulepreload" href="src/ui/ui.js">
+<link rel="modulepreload" href="src/world/structures.js">
+<link rel="modulepreload" href="src/world/post.js">
+<link rel="modulepreload" href="src/ui/panels.js">
+<link rel="modulepreload" href="src/world/sky.js">
+<link rel="modulepreload" href="src/world/atmo_glsl.js">
+<link rel="modulepreload" href="src/world/atmo_lut.js">
+<link rel="modulepreload" href="src/world/atmo_clouds.js">
+<link rel="modulepreload" href="src/core/director.js">
+<link rel="modulepreload" href="src/world/life_ground.js">
+<link rel="modulepreload" href="src/world/site_portal.js">
+<link rel="modulepreload" href="src/world/stations.js">
+<link rel="modulepreload" href="src/ui/strip.js">
+<link rel="modulepreload" href="src/world/site_ambient.js">
+<link rel="modulepreload" href="src/world/site_river.js">
+<link rel="modulepreload" href="src/world/atmo_earth.js">
+<link rel="modulepreload" href="src/ui/places.js">
+<link rel="modulepreload" href="src/world/site_yard.js">
+<link rel="modulepreload" href="src/world/sites.js">
+<link rel="modulepreload" href="src/world/site_launcher.js">
+<link rel="modulepreload" href="src/ui/audio.js">
+<link rel="modulepreload" href="src/main.js">
+<link rel="modulepreload" href="src/ui/sheet.js">
+<link rel="modulepreload" href="src/world/portals.js">
+<link rel="modulepreload" href="src/ui/ride.js">
+<link rel="modulepreload" href="src/core/world.js">
+<link rel="modulepreload" href="src/ui/figures.js">
+<link rel="modulepreload" href="src/world/site_track.js">
+<link rel="modulepreload" href="src/ui/labels.js">
+<link rel="modulepreload" href="src/ui/dom.js">
+<link rel="modulepreload" href="src/ui/time.js">
+<link rel="modulepreload" href="src/world/site_ground.js">
+<link rel="modulepreload" href="src/core/net.js">
+<link rel="modulepreload" href="src/ui/tour.js">
+<link rel="modulepreload" href="src/world/site_facts.js">
+<link rel="modulepreload" href="src/core/context.js">
+<link rel="modulepreload" href="src/core/first.js">
+<link rel="modulepreload" href="src/world/atmo_shadow.js">
+<link rel="modulepreload" href="src/core/warm.js">
+<link rel="modulepreload" href="src/world/atmo_rain.js">
+<link rel="modulepreload" href="src/core/textures.js">
+<link rel="modulepreload" href="src/core/line.js">
+<link rel="modulepreload" href="src/ui/names.js">
+<link rel="modulepreload" href="src/ui/opening.js">
+<link rel="modulepreload" href="src/core/patch.js">
+<link rel="modulepreload" href="src/core/turns.js">
+<link rel="modulepreload" href="src/world/site_works.js">
+<link rel="modulepreload" href="src/core/packed.js">
 </head>
 <body>
+<!-- The loading picture comes first and brings its own styles, so that it moves before anything else has arrived -->
+<script src="src/ui/loader.js"></script>
+<script>if (document.documentElement.classList.contains('opening')) window.LOADER = startLoader({ font: 'src/ui/fonts/anek-latin.woff2' });</script>
+<link rel="stylesheet" href="src/ui/ui.css">
 <canvas id="view" aria-label="3D view of the line. Drag to turn, scroll to zoom."></canvas>
 <div id="ui">
   <h1 class="brand">Line 508</h1>
-  <div id="opening">
-    <p class="open-line">India’s bullet train line from Mumbai to Ahmedabad, at real scale, as built by 24 December 2026.</p>
-    <div class="load" role="progressbar" aria-label="Loading"><i></i></div>
-    <p class="load-note" role="status"></p>
-  </div>
 </div>
 <noscript><p style="color:#fff;padding:24px">Line 508 is a 3D page and needs JavaScript and WebGL 2.</p></noscript>
-<script type="module" src="src/main.js"></script>
 <script type="module" src="src/ui/opening.js"></script>
+<script type="module" src="src/main.js"></script>
 </body>
 </html>

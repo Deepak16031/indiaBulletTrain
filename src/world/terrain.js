@@ -1,6 +1,8 @@
 // Streaming quadtree terrain: real satellite colour + elevation, from a 2600 km view down to 10 m per pixel, with water and night lights.
 import * as THREE from 'three';
 import { uniforms } from '../core/patch.js';
+import { blob, json } from '../core/net.js';
+import { turn } from '../core/turns.js';
 import { LIFE_GROUND } from './life_ground.js'; // LIFE: plots, rows and soil near the camera
 import { createPortals, BOX } from './portals.js';
 const N = 128;
@@ -28,17 +30,20 @@ function gridGeometry() { // unit grid plus a skirt ring; aSkirt = 1 on lowered 
   g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).fill(0).map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(idx); return g;
 }
 export async function create(ctx) {
-  const { scene, renderer, origin } = ctx, man = await (await fetch('public/data/tiles.json')).json(), S0 = man.s0, TOP = man.top;
+  const { scene, renderer, origin } = ctx, man = await json('public/data/tiles.json'), S0 = man.s0, TOP = man.top;
   const have = new Set(); for (const k in man.levels) for (const t of man.levels[k]) have.add(`${k}/${t}`);
   const geo = gridGeometry(), group = new THREE.Group(); group.name = 'terrain'; scene.add(group);
-  const linear = renderer.extensions.has('OES_texture_float_linear'), tiles = new Map(), aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const linear = renderer.extensions.has('OES_texture_float_linear'), tiles = new Map(), thrifty = ctx.mobile || matchMedia('(pointer:coarse)').matches, aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const cv = new OffscreenCanvas(257, 257), cx = cv.getContext('2d', { willReadFrequently: true }); let loading = 0;
   // SITES HOOK: up to three oriented boxes cut out of the ground (undersea trench, tunnel portal, station pit). sites.js owns the values.
   // uCutA = centre x, z, axis x, z (abs); uCutB = half length, half width, corner radius, on. Only tiles near a cut pay for the discard.
   const CUTS = [12050, 68232, 220].map(q => ctx.line.at(q)), cutNear = t => t.k < 6 && CUTS.some(p => p.x > t.x - 700 && p.x < t.x + t.S + 700 && p.z > t.z - 700 && p.z < t.z + t.S + 700);
   const shared = ctx.terrainUniforms = { uCutA: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uCutB: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uNightMap: { value: null }, uDetail: { value: ctx.detailTexture }, uWaterN: { value: ctx.waterTexture } };
-  { const b = await fetch('public/data/night.webp').then(r => r.blob()).then(b => createImageBitmap(b, { colorSpaceConversion: 'none' })).catch(() => null); if (b) { const t = shared.uNightMap.value = new THREE.Texture(b); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = aniso; t.needsUpdate = true; } }
-  const blank = new THREE.DataTexture(new Uint8Array(4), 1, 1); blank.needsUpdate = true;
+  // A decoded picture is released as soon as the GPU has it: keeping both copies doubles the memory of every tile
+  const upload = (t, b) => { t.image = b; t.needsUpdate = true; renderer.initTexture(t); b.close(); };
+  const blank = new THREE.DataTexture(new Uint8Array(4), 1, 1); blank.needsUpdate = true; shared.uNightMap.value = blank; // no lights until the light map is there: swapping the picture later needs no new shader
+  async function nightMap() { const b = await blob('public/data/night.webp', { priority: 'low' }).then(b => createImageBitmap(b, { colorSpaceConversion: 'none' })).catch(() => null); if (!b) return; await turn(); let t = shared.uNightMap.value; if (t === blank) { t = shared.uNightMap.value = new THREE.Texture(); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = aniso; } upload(t, b); }
+  if (ctx.staged) ctx.bus.on('ready', () => setTimeout(nightMap, 1200)); else await nightMap(); // the first view is by day
   const portalUniforms = { uPortA: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uPortOn: { value: [0, 0, 0] } }; let serial = 0;
   function material(t, patch = false) {
     const m = new THREE.MeshStandardMaterial({ roughness: .96, metalness: 0, map: t.map }); m.defines = { USE_UV: '' }; const cut = cutNear(t); if (cut) m.defines.SITE_CUT = ''; if (patch) m.defines.PATCH = ''; else if (t.k === 0) m.defines.PORT_CUT = '';
@@ -122,43 +127,51 @@ vec3 normal = normalize( ( viewMatrix * vec4( nW, 0.0 ) ).xyz ); vec3 nonPerturb
   totalEmissiveRadiance += nK * g * mix( vec3( 1.0, 0.56, 0.24 ), vec3( 1.0, 0.80, 0.55 ), smoothstep( 0.35, 0.9, nl.r ) ) * ( 1.0 - gWater ); }
 #endif`);
     };
-    m.customProgramCacheKey = () => 'terrain' + (shared.uNightMap.value ? 'n' : '') + (cut ? 'c' : '') + (patch ? 'p' : t.k === 0 ? 'o' : ''); if (shared.uNightMap.value) m.defines.NIGHT_MAP = '';
+    m.customProgramCacheKey = () => 'terrain' + (cut ? 'c' : '') + (patch ? 'p' : t.k === 0 ? 'o' : ''); m.defines.NIGHT_MAP = '';
     return m;
   }
-  const img = u => fetch(u).then(r => { if (!r.ok) throw Error(u); return r.blob(); }).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
+  const img = (u, half) => blob(u).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...(half ? { resizeWidth: 512, resizeHeight: 512, resizeQuality: 'high' } : {}) }));
   async function load(t) {
     t.state = 1; loading++;
     try {
-      const [c, h] = await Promise.all([img(`public/tiles/${t.key}.webp`), img(`public/tiles/${t.key}.png`)]);
-      cx.drawImage(h, 0, 0); const d = cx.getImageData(0, 0, 257, 257).data, H = t.H = new Float32Array(257 * 257); let lo = 1e9, hi = -1e9;
+      const [c, h] = await Promise.all([img(`public/tiles/${t.key}.webp`, !(t.sharp ??= !thrifty)), img(`public/tiles/${t.key}.png`)]);
+      await turn(); cx.drawImage(h, 0, 0); const d = cx.getImageData(0, 0, 257, 257).data, H = t.H = new Float32Array(257 * 257); let lo = 1e9, hi = -1e9;
       for (let i = 0; i < H.length; i++) { const v = H[i] = (d[i * 4] * 256 + d[i * 4 + 1]) / 8 - 100; if (v < lo) lo = v; if (v > hi) hi = v; } h.close();
       if (t.k < 2) for (const st of ctx.line.stations) { const p = st.pos ||= ctx.line.at(st.s), c = t.S / 256; if (p.x < t.x - 500 || p.x > t.x + t.S + 500 || p.z < t.z - 500 || p.z > t.z + t.S + 500) continue; // level the ground under a station
         for (let j = 0; j < 257; j++) for (let i = 0; i < 257; i++) { const dx = t.x + i * c - p.x, dz = t.z + j * c - p.z, u = Math.abs(dx * p.tx + dz * p.tz), v = Math.abs(dx * p.nx + dz * p.nz); if (u > 420 || v > 300) continue; const f = Math.max(0, 1 - Math.max(0, u - 270) / 150) * Math.max(0, 1 - Math.max(0, v - 120) / 180), q = j * 257 + i; H[q] += ((p.y - (st.id === 'bkc' ? -25 : 16)) - .12 - H[q]) * f * f * (3 - 2 * f); } }
-      t.lo = lo - 2; t.hi = hi + 2;
+      t.lo = lo - 2; t.hi = hi + 2; await turn();
       t.hTex = linear ? new THREE.DataTexture(H, 257, 257, THREE.RedFormat, THREE.FloatType) : new THREE.DataTexture(Uint16Array.from(H, THREE.DataUtils.toHalfFloat), 257, 257, THREE.RedFormat, THREE.HalfFloatType);
       t.hTex.minFilter = t.hTex.magFilter = THREE.LinearFilter; t.hTex.needsUpdate = true;
-      const m = t.map = new THREE.Texture(c); m.colorSpace = THREE.SRGBColorSpace; m.flipY = false; m.generateMipmaps = true; m.minFilter = THREE.LinearMipmapLinearFilter; m.anisotropy = aniso; m.needsUpdate = true;
+      const m = t.map = new THREE.Texture(); m.colorSpace = THREE.SRGBColorSpace; m.flipY = false; m.generateMipmaps = true; m.minFilter = THREE.LinearMipmapLinearFilter; m.anisotropy = aniso; upload(m, c);
       t.fade = { value: 1 }; t.pMap = { value: blank }; t.pRect = { value: new THREE.Vector4(0, 0, 1, 0) };
       const p = t.parent; if (p && p.map) { t.pMap.value = p.map; t.pRect.value.set((t.i - p.i * 2) / 2, (t.j - p.j * 2) / 2, .5, 0); t.fade.value = 0; }
-      const mesh = t.mesh = new THREE.Mesh(geo, material(t)); mesh.scale.set(t.S, 1, t.S); mesh.frustumCulled = false; mesh.receiveShadow = t.k < 2; mesh.visible = false; mesh.renderOrder = t.k; group.add(mesh); renderer.initTexture(m); t.serial = ++serial; t.state = 2; if (t.k === 0) ctx.groundRev = (ctx.groundRev | 0) + 1;
+      const mesh = t.mesh = new THREE.Mesh(geo, material(t)); mesh.scale.set(t.S, 1, t.S); mesh.frustumCulled = false; mesh.receiveShadow = t.k < 2; mesh.visible = false; mesh.renderOrder = t.k; group.add(mesh); t.serial = ++serial; t.state = 2; if (t.k === 0) ctx.groundRev = (ctx.groundRev | 0) + 1;
     } catch (e) { t.state = 3; t.tries = (t.tries | 0) + 1; const wait = Math.min(30000, 800 * 2 ** t.tries); if (t.tries === 5) console.warn('tile', t.key, e.message); setTimeout(() => { if (t.state === 3) { t.state = 0; if (t.k === TOP) load(t); } }, wait); }
     loading--;
   }
-  const node = (k, i, j, parent) => { const key = `${k}/${i}_${j}`; let t = tiles.get(key); if (!t) { const S = S0 * 2 ** k; t = { key, k, i, j, S, x: i * S, z: j * S, state: 0, parent, lo: 0, hi: 300, used: 0 }; tiles.set(key, t); } return t; };
+  const node = (k, i, j, parent) => { const key = `${k}/${i}_${j}`; let t = tiles.get(key); if (!t) { const S = S0 * 2 ** k; t = { key, k, i, j, S, x: i * S, z: j * S, state: 0, parent, lo: 0, hi: 300, used: 0 }; tiles.set(key, t); } t.parent = parent; return t; };
   const roots = [[-1, -1], [0, -1], [-1, 0], [0, 0]].map(([i, j]) => node(TOP, i, j, null)); let queue = [], frame = 0, visible = 0;
   await Promise.all(roots.map(load));
-  const fr = new THREE.Frustum(), M4 = new THREE.Matrix4(), box = new THREE.Box3(), cam = new THREE.Vector3();
+  const evict = t => { group.remove(t.mesh); t.mesh.material.dispose(); t.map.dispose(); t.hTex.dispose(); t.map = null; tiles.delete(t.key); if (t.parent) t.parent.kids = null; };
+  // After a lost GL context nothing on the GPU is left: fetch the four roots again and let the rest stream in
+  ctx.restore.push(async () => { for (const t of [...tiles.values()].filter(t => t.state === 2 && t.k < TOP).sort((a, b) => a.k - b.k)) evict(t); await Promise.all([nightMap(), ...roots.map(async t => { if (t.map) upload(t.map, await img(`public/tiles/${t.key}.webp`, !t.sharp)); })]); });
+  // Phones: a tile that is not looked at has a picture of 512 px instead of 1024. The same texture object takes the other size, so whoever fades from it keeps working
+  async function repaint(t, sharp) { if (t.busy || t.state !== 2) return; t.busy = true; loading++; try { const b = await img(`public/tiles/${t.key}.webp`, !sharp); await turn(); if (t.map) { t.map.dispose(); upload(t.map, b); t.sharp = sharp; } else b.close(); t.busy = false; } catch { setTimeout(() => { t.busy = false; }, 5000); } loading--; }
+  // Phones: refine only what is near (the life layer needs its heights) or inside a widened view, and hold about CAP tiles, SHARP of them at full size (5.3 MB, the others 1.3 MB)
+  const NEAR = 9000, CAP = 64, SHARP = 30, blurred = []; let flying = false; // in a flight between places pictures stay small until the last stretch
+  const wide = new THREE.Frustum(), P4 = new THREE.Matrix4(), fr = new THREE.Frustum(), M4 = new THREE.Matrix4(), box = new THREE.Box3(), cam = new THREE.Vector3();
+  const dist = t => Math.hypot(Math.max(t.x - cam.x, cam.x - t.x - t.S, 0), Math.max(cam.y - t.hi * uniforms.uExag.value, 0), Math.max(t.z - cam.z, cam.z - t.z - t.S, 0));
+  const bound = (t, d) => { const ex = uniforms.uExag.value, drop = 2 + (d * d) / 1.2742e7; box.min.set(t.x - origin.x, t.lo * ex - t.S * .02 - drop - (t.S > 3e5 ? 3e5 : 0), t.z - origin.z); box.max.set(t.x + t.S - origin.x, t.hi * ex + 2, t.z + t.S - origin.z); return box; };
   function visit(t, show) {
-    t.used = frame; const dx = Math.max(t.x - cam.x, cam.x - t.x - t.S, 0), dz = Math.max(t.z - cam.z, cam.z - t.z - t.S, 0), ex = uniforms.uExag.value, dy = Math.max(cam.y - t.hi * ex, 0), d = Math.hypot(dx, dy, dz);
+    t.used = frame; const d = dist(t);
     const kidsExist = t.k > 0 && have.has(`${t.k - 1}/${t.i * 2}_${t.j * 2}`);
-    if (kidsExist && d < t.S * ctx.quality.lod) {
+    if (kidsExist && d < t.S * ctx.quality.lod && (!thrifty || d < NEAR || wide.intersectsBox(bound(t, d)))) {
       const K = t.kids || (t.kids = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => node(t.k - 1, t.i * 2 + a, t.j * 2 + b, t))); let ok = true;
-      for (const c of K) { c.used = frame; if (c.state === 0) queue.push([d / c.S, c]); if (c.state !== 2) ok = false; }
+      for (const c of K) { c.used = frame; if (c.state === 0) { queue.push([d / c.S, c]); c.sharp = !thrifty || !flying && wide.intersectsBox(bound(c, dist(c))); } if (c.state !== 2) ok = false; }
       if (ok) { for (const c of K) visit(c, show); return; }
     }
     if (t.state !== 2 || !show) return;
-    const drop = 2 + (d * d) / 1.2742e7; box.min.set(t.x - origin.x, t.lo * ex - t.S * .02 - drop - (t.S > 3e5 ? 3e5 : 0), t.z - origin.z); box.max.set(t.x + t.S - origin.x, t.hi * ex + 2, t.z + t.S - origin.z);
-    if (fr.intersectsBox(box)) { t.mesh.visible = true; t.mesh.position.set(t.x - origin.x, 0, t.z - origin.z); visible++; }
+    if (fr.intersectsBox(bound(t, d))) { t.seen = frame; if (!t.sharp && !flying && d < t.S * 2) blurred.push(t); t.mesh.visible = true; t.mesh.position.set(t.x - origin.x, 0, t.z - origin.z); visible++; }
   }
   // Height of the surface that is really drawn: the mesh uses every second height sample, with alternating diagonals (see gridGeometry).
   function tileHeight(t, x, z) { const u = clamp01((x - t.x) / t.S) * N, v = clamp01((z - t.z) / t.S) * N, i = Math.min(u | 0, N - 1), j = Math.min(v | 0, N - 1), f = u - i, g = v - j, H = t.H, q = (j * 257 + i) * 2, a = H[q], b = H[q + 2], c = H[q + 514], d = H[q + 516];
@@ -170,12 +183,16 @@ vec3 normal = normalize( ( viewMatrix * vec4( nW, 0.0 ) ).xyz ); vec3 nonPerturb
   return { tiles, get stats() { return { loaded: [...tiles.values()].filter(t => t.state === 2).length, visible, loading, queued: queue.length }; },
     get idle() { return loading === 0 && queue.length === 0; },
     update(dt) {
-      frame++; visible = 0; queue.length = 0; const c = ctx.camera; cam.set(c.position.x + origin.x, c.position.y, c.position.z + origin.z); M4.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); fr.setFromProjectionMatrix(M4, c.coordinateSystem, c.reversedDepth);
+      frame++; visible = 0; queue.length = blurred.length = 0; { const q = thrifty && ctx.director?.trip; flying = !!q && q.t < .85; } const c = ctx.camera; cam.set(c.position.x + origin.x, c.position.y, c.position.z + origin.z); M4.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); fr.setFromProjectionMatrix(M4, c.coordinateSystem, c.reversedDepth);
+      if (thrifty) { P4.copy(c.projectionMatrix); P4.elements[0] *= .5; P4.elements[5] *= .6; wide.setFromProjectionMatrix(M4.multiplyMatrices(P4, c.matrixWorldInverse), c.coordinateSystem, c.reversedDepth); }
       for (const t of tiles.values()) if (t.mesh) { if (t.mesh.visible && t.fade.value < 1) t.fade.value = Math.min(1, t.fade.value + dt * 2.2); t.mesh.visible = false; }
       for (const r of roots) visit(r, true);
       if (!portals && ctx.build && ctx.line.kindAt) portals = createPortals(ctx, { meshAt, fine, patchMaterial: t => material(t, true), portalUniforms }); if (portals) portals.update();
-      queue.sort((a, b) => a[0] - b[0]); for (const [, t] of queue) { if (loading >= 8) break; if (t.state === 0) load(t); }
-      queue = queue.filter(q => q[1].state === 0);
-      if (frame % 120 === 0) for (const [k, t] of tiles) if (t.k < TOP && frame - t.used > 900 && t.state === 2) { group.remove(t.mesh); t.mesh.material.dispose(); t.map.dispose(); t.hTex.dispose(); tiles.delete(k); if (t.parent) t.parent.kids = null; }
+      queue.sort((a, b) => a[0] - b[0]); const most = ctx.urgent ? 3 : 8; for (const [, t] of queue) { if (loading >= most) break; if (t.state === 0) load(t); }
+      queue = queue.filter(q => q[1].state === 0); for (const t of blurred) if (loading < most) repaint(t, true);
+      if (frame % (thrifty ? 20 : 120) === 0) { // oldest first, children before their parent, whose picture they may still fade from
+        const idle = [...tiles.values()].filter(t => t.k < TOP && t.state === 2 && t.used < frame).sort((a, b) => a.used - b.used || a.k - b.k); let n = thrifty ? tiles.size - CAP : 0; if (thrifty) for (const t of tiles.values()) if (t.state !== 2) n--;
+        for (const t of idle) { if (frame - t.used > (thrifty ? 300 : 900) || n > 0) { evict(t); n--; } else break; }
+        if (thrifty) { const s = [...tiles.values()].filter(t => t.sharp && t.state === 2), old = s.filter(t => !t.busy && frame - (t.seen || 0) > 45).sort((a, b) => (a.seen || 0) - (b.seen || 0)); for (const t of old.slice(0, Math.min(8, s.length - SHARP))) repaint(t, false); } }
     } };
 }

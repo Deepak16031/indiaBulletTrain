@@ -113,7 +113,7 @@ float caus( vec2 p ) { float a = texture2D( uDet, p / 19.0 + uTime * vec2( 0.011
     const bg = b.build(); o.boats = [[16, 58, .4], [27, -64, 2.5], [-186, 20, 1.2], [44, 108, 3.6]].map(([x, z, r]) => { const m = add(bg, kit.two); m.position.set(x, 0, z); m.rotation.y = r; m.scale.setScalar(1.35); m.r0 = r; return m; }); yield;
     o.crew = new kit.Crew([...[0, 1, 2, 3, 4, 5].map(i => ({ x: i % 2 ? -4.4 : 4.4, y: RAIL + .3, z: 40 + i * 19, r: i * 1.3, arm: i % 3 ? 0 : -.8 })), { y: RAIL + .3, walk: [[-4.4, 46], [-4.4, 150]] }, { y: RAIL + .3, walk: [[-4.4, 140], [-4.4, 80]], v: .9 }, { y: RAIL + .3, walk: [[4.4, 60], [4.4, 128]], v: 1.2 }]); root.add(o.crew.mesh); yield;
   };
-  me.load = async root => { o = { root }; o.tbm = await kit.machine('tbm', tbmMat); await ctx.loadModel('track'); o.track = await kit.trackNode('track_40', kit.mac); clip.uPlant ||= { value: 0 }; t0 = 0;
+  me.load = async root => { const q = o = { root }; q.tbm = await kit.machine('tbm', tbmMat); await ctx.loadModel('track'); q.track = await kit.trackNode('track_40', kit.mac); if (o !== q) return; /* left while it was loading */ clip.uPlant ||= { value: 0 }; t0 = 0;
     // a passing train for the years when the tube is finished
     const k = state(ctx.clock.date) === 2 && await ctx.loadModel('train').catch(() => null); if (!k || !o) return; const P = k.userData.pitch || 25.25; o.pass = new THREE.Group(); o.pass.position.set(2.25, RAIL, 0); o.passL = 8 * P;
     for (let i = 0; i < 8; i++) { const n = i % 7 ? 'car_mid' : 'car_lead', q = (k.getObjectByName(n) || k.getObjectByName('car_mid'))?.clone(); if (!q) continue; q.position.set(0, 0, (3.5 - i) * P); q.rotation.set(0, i === 7 ? Math.PI : 0, 0); o.pass.add(q); } };

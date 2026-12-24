@@ -33,6 +33,7 @@ Chainage `s`: metres from Mumbai BKC (0) to Sabarmati (~508 700). The train dire
 - Shared material names: `concrete`, `concrete_dark`, `steel`, `steel_painted_blue`, `steel_painted_yellow`, `steel_painted_red`,
   `glass`, `glass_dark`, `roof_white`, `roof_metal`, `floor`, `platform_edge`, `sign_yellow`, `sign_blue`, `light_warm`, `light_cool`,
   `light_red`, `train_white`, `train_green`, `train_stripe`, `train_grey`, `rubber`, `soil`, `foliage`, `wood`, `accent` (per-model base colour).
+- After a build: `node tools/squeeze.mjs <name>` packs the file with meshopt to well under half its size (0.5 mm grid, normals within 0.03 degrees). Blender cannot read a packed file; `node tools/squeeze.mjs --open <name> out.glb` writes a plain copy, which the review scripts (`*_render.py`, `render_linekit.py`, `verify_linekit.py`) need.
 - Verify by looking: `tools/mcp-probe.mjs` drives the Rust Blender MCP (`look` gives labelled multi-angle sheets). Iterate until it is good.
 
 ## Runtime contract
@@ -44,5 +45,41 @@ Chainage `s`: metres from Mumbai BKC (0) to Sabarmati (~508 700). The train dire
 - `ctx.line.at(s, out)` -> `{x,y,z, tx,ty,tz, nx,nz, ground, kind}`; y = rail top; t = unit forward; n = unit right; kind = viaduct|tunnel|bridge|station.
 - `ctx.env` -> `{sunDir, sunColor, night (0..1), hour, weather, fog}`
 - `ctx.clock.date` -> decimal year currently shown (2020.9 .. 2029.99). `ctx.uniforms.uDate` mirrors it.
-- `ctx.director` -> camera modes and tours: `orbit | fly | chase | cab | window | site`, `goTo(id)`, `play(tour)`.
-- `ctx.bus` -> tiny event emitter: `date`, `mode`, `place`, `hour`, `progress`, `ready`.
+- `ctx.director` -> camera modes and tours: `orbit | chase | cab | window | nose | track | drone`, `goTo(id)`, `play(tour)`.
+- `ctx.bus` -> tiny event emitter: `date`, `mode`, `place`, `hour`, `progress`, `ready`, `mod`.
+
+## Loading
+Two stages. **Ready** means the whole line from space can be used: terrain, sky, line (as light), stations (labels), sites (their data), post, ui. That is about 1.4 MB with brotli.
+Then, with the world on screen: track kit, train, life, one after another. `?shot` loads everything first, so pictures never depend on the network.
+
+- `src/core/net.js` starts all downloads of the first view at once, each file once, and counts their bytes. `ctx.loading` = `window.LINE_LOADING` = `{ value 0..1, label }`, only rising; `progress` is sent with `[name, value]`.
+- `src/core/first.js` lists those files with their sizes. `node tools/first.mjs` writes it, and the `modulepreload` lines in the head of `index.html`; `tools/pack.mjs` does both for `dist/`. Run it after adding a module to the first view.
+- `mod` (name) is sent when a late part is complete and its shaders are compiled: `sites`, `track`, `train`, `life`. `ctx.need(name)` gives a promise for one and moves it to the front (null when it is not part of the page). `ctx.train` does not exist before that.
+- Work that arrives later takes turns: `await turn()` (`src/core/turns.js`) before each piece of a few milliseconds. `src/core/warm.js` compiles shaders before they are first drawn.
+
+**The loading picture** (`src/ui/loader.js`) is a classic script at the top of `<body>`, with its own styles, so that it moves before anything else has arrived. It draws in a worker and stays smooth while the page is busy (without OffscreenCanvas it draws on the page). The title counts from Line 0 to Line 508. `startLoader({ font })` gives `progress(0..1, label)` and `finish(route)`.
+`src/ui/opening.js` feeds it from `net.js`, and offers to load the page again when a download has failed. When the world has drawn its first picture, `ui.js` calls `LOADER.open(points)` with the line's place on the screen, and the loader's track bends into exactly that shape. Its jokes and figures are in `LINES`: keep them true.
+
+**Losing the GPU.** `src/core/context.js` handles a lost WebGL context. A module that bakes something only the GPU holds must put a function that rebuilds it in `ctx.restore`.
+
+## Time and sound
+
+- The sky follows the clock in India (`ctx.skyLive`, `indiaHour()` in `src/core/world.js`) until somebody picks a time; the film sets its own light and gives it back. `?shot` always starts at 15.6.
+- Sound is on by default. Browsers allow it only after the first tap, click or key; turning it off is remembered on that device.
+
+## Cab and ride cameras
+
+- `director.VIEWS`: chase, cab, window, nose, track, drone. `src/world/cockpit_cams.js` has the last three. Every view also works as a link (`#cab`, `#drone`).
+- `src/world/cockpit.js` builds the cab from `cockpit.glb` (`assets/src/cockpit.py`), loaded on first use or when the browser is idle; until then a plain cab stands in. `cockpit_art.js` draws the screens, `cockpit_mat.js` the materials.
+- Surprises: `cockpit_list.js` holds the texts, `cockpit_eggs.js` what they do. `ctx.eggs = { list, found, total }`, `ctx.pickEgg(x, y)`; `egg` and `eggs-all` are sent on the bus. Figures come from `ctx.data` when the page runs. Rules for the texts: laugh with, not at; no real people, parties or brands, nothing against a nation or a faith.
+- Stations bring 207.8 m of deck either way. `structures.js` cuts the bay beside a station to length (`besideStation`).
+
+## Interface
+
+Phone first. Four destinations (Places, Ride, Timeline, Progress), one panel, one bar at the bottom. The world is never squeezed: it is re-centred.
+
+- `src/ui/ui.js` decides everything that depends on the mode, the open panel or the window size in one function, `paint()`. Classes on `#ui`: `narrow` (under 760 px), `wide`, `short` (a phone on its side), `riding`, `open`, `film`, `bare`.
+- `insets()` measures what the interface covers and writes `director.inset`. The director shifts the picture with `camera.setViewOffset`, so any pose has its subject in the middle of the free area. `fit()` moves the camera back when that area is small. New poses need no phone version.
+- `src/ui/sheet.js` is the only panel: a sheet with a handle on a phone (first height, full height, flick to close, swipe sideways between places), a column on the left on wide screens. A panel is `{ id, title, el, update(), open?, head?, sign?, half? }`; mark the part that must show at the first height with `data-peek`.
+- Rows in `.dock` stand in the normal flow, and messages stack in `.tops`. Keep it that way: absolute positioning is what made parts overlap before.
+- `tools/ui-check.mjs` opens every screen size and state and reports overlaps, cut text and small tap targets. Run it after any change here.

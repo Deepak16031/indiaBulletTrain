@@ -1,6 +1,7 @@
 // Sky, sun, moon, stars, clouds, rain, key light with shadows, and environment lighting, for any camera altitude from rail to orbit.
 import * as THREE from 'three';
 import { uniforms } from '../core/patch.js';
+import { blob } from '../core/net.js';
 import { A, LIB, A_TOP } from './atmo_glsl.js';
 import { Pass, makeLuts, makeAir, makeNoise, ephemeris, transmittance, fullscreenTriangle } from './atmo_lut.js';
 import { createClouds, RAY_VERTEX } from './atmo_clouds.js';
@@ -47,8 +48,8 @@ const WEATHER = { // cover, cloud base, thickness, ground-shadow strength, direc
   clear: [.235, 1250, 420, .45, 1, 1, 0, 0, .8, .5], haze: [.12, 1300, 420, .3, .96, 5.5, 0, 0, .35, .4], monsoon: [1.5, 620, 2600, 0, .05, 1.5, 1, 1, 0, .9] };
 export async function create(ctx) {
   const { renderer, scene, camera, env, bus } = ctx, u = k => A[k].value;
-  const roots = []; for (const [i, j] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const t = await fetch(`public/tiles/7/${i}_${j}.webp`).then(r => r.blob()).then(createImageBitmap).catch(() => null); if (t) roots.push([i, j, t]); }
-  const bake = makeLuts(renderer), vol = makeNoise(renderer), globe = createPlanet(ctx, earthMap(roots), TERRAIN_GRADE);
+  const roots = (await Promise.all([[-1, -1], [0, -1], [-1, 0], [0, 0]].map(([i, j]) => blob(`public/tiles/7/${i}_${j}.webp`, { keep: true }).then(b => createImageBitmap(b)).then(t => [i, j, t], () => null)))).filter(Boolean);
+  const bake = makeLuts(renderer), vol = makeNoise(renderer), globe = createPlanet(ctx, earthMap(roots), TERRAIN_GRADE); for (const r of roots) r[2].close();
   scene.fog = new THREE.Fog(0xffffff, 1, 2); scene.background = null; if (ctx.fallbackLight) scene.remove(ctx.fallbackLight); // turns the fog chunks on; the colour comes from the atmosphere
   const az = { value: new THREE.Vector4() }, viewRT = new THREE.WebGLRenderTarget(256, 144, { type: THREE.HalfFloatType, depthBuffer: false }), view = new Pass(VIEW, { ...A, uAz: az });
   const star = { value: new THREE.Vector4(.001, 0, 0, 0) }, cel = { value: new THREE.Matrix3() };
@@ -70,7 +71,7 @@ export async function create(ctx) {
   // ---- state
   const S0 = WEATHER[env.weather] || WEATHER.clear, w = [...S0], sun = env.sunDir, moon = new THREE.Vector3(), key = new THREE.Vector3(), mie = { s: [0, 0, 0], a: [0, 0, 0], h: 1200 }, strip = new Uint16Array(128 * 4), skyE = Array.from({ length: 128 }, () => [0, 0, 0]);
   const E0 = [4.05, 4.0, 4.12], ME = [.0135, .0165, .0225]; let bakedHaze = -1, instant = true, envUse = 1; env.fog ??= 1; env.haze = 1; let glow = null, scan = 0;
-  bus.on('hour', h => { if (h !== undefined) env.hour = h; }); let lastHour = env.hour; bus.on('weather', k => { if (WEATHER[k]) env.weather = k; if (ctx.paused || ctx.query.has('shot')) instant = true; }); bus.on('progress', () => { glow = null; });
+  bus.on('hour', h => { if (h !== undefined) env.hour = h; }); let lastHour = env.hour; bus.on('weather', k => { if (WEATHER[k]) env.weather = k; if (ctx.paused || ctx.query.has('shot')) instant = true; }); for (const k of ['ready', 'mod', 'station']) bus.on(k, () => { glow = null; });
   const skyAt = mu => { const f = (.5 + .5 * Math.sign(mu) * Math.sqrt(abs(mu))) * 127, i = min(126, f | 0), t = f - i; return skyE[i].map((v, k) => lerp(v, skyE[i + 1][k], t)); };
   function setHaze(h) { bakedHaze = h; const b = 3.1e-5 * h; mie.h = lerp(1300, 1050, ss(1, 6, h)); mie.s = [b * .97, b, b * 1.06]; mie.a = [b * .05, b * .085, b * .17]; u('uAMie').set(...mie.s, mie.h); u('uAMieA').set(...mie.a, .77);
     bake(); renderer.readRenderTargetPixels(bakeTarget, 66, 70, 128, 1, strip); for (let i = 0; i < 128; i++) for (let k = 0; k < 3; k++) skyE[i][k] = THREE.DataUtils.fromHalfFloat(strip[i * 4 + k]); }
@@ -94,7 +95,7 @@ export async function create(ctx) {
     env.light = (G[0] * .25 + G[1] * .65 + G[2] * .1) * lerp(1, 2.9, ov) + ME[1] * mE * (.1 + max(moon.y, 0) * .8) + .002 * night; env.sunVisible = w[4];
     light.color.setRGB(...(useMoon ? ME.map(v => v * mE) : E0)); light.aim(key);
     // shadow focus: what the director looks at, or the train ahead of a riding camera
-    const D = ctx.director, f = sh.focus; if (D && D.mode === 'orbit') { f.x = D.cur.x; f.y = D.cur.y; f.z = D.cur.z; const d = D.cur.d; sh.half[0] = min(2500, max(45, d * 1.15)); sh.half[1] = min(6500, sh.half[0] * 6.5); } else if (D?.f) { f.x = D.f.x; f.y = D.f.y; f.z = D.f.z; sh.half[0] = D.mode === 'chase' ? min(400, max(70, D.cur.d * 1.5)) : 110; sh.half[1] = 900; }
+    const D = ctx.director, f = sh.focus; if (D && D.mode === 'orbit') { f.x = D.cur.x; f.y = D.cur.y; f.z = D.cur.z; const d = D.cur.d; sh.half[0] = min(2500, max(45, d * 1.15)); sh.half[1] = min(6500, sh.half[0] * 6.5); } else if (D?.f) { f.x = D.f.x; f.y = D.f.y; f.z = D.f.z; sh.half[0] = D.mode === 'chase' || D.mode === 'drone' ? min(400, max(70, D.cur.d * 1.5)) : 110; sh.half[1] = 900; }
     const reach = D?.mode === 'orbit' ? D.cur.d : 100; sh.intensity = (1 - ss(5e3, 13e3, reach)) * ss(.004, .03, key.y); { // static casters: the maps are redrawn every third frame, every frame while riding, and at once after a re-base or a change of light
       const every = D && D.mode !== 'orbit' ? 1 : ctx.train?.run && reach < 600 ? 2 : 3, moved = hypot(f.x - drawn.x, f.y - drawn.y, f.z - drawn.z) > sh.half[0] * .15 || abs(sh.half[0] / drawn.h - 1) > .12;
       sh.autoUpdate = false; if (sh.intensity > 0 && (++shAge >= every || moved || drawn.ox !== ctx.origin.x || drawn.oz !== ctx.origin.z || drawn.d.distanceToSquared(key) > 1e-7)) { sh.needsUpdate = true; shAge = 0; drawn.d.copy(key); Object.assign(drawn, { x: f.x, y: f.y, z: f.z, h: sh.half[0], ox: ctx.origin.x, oz: ctx.origin.z }); } } sh.bias = -.00004;
@@ -109,6 +110,7 @@ export async function create(ctx) {
     if (!glow || ++scan % 240 === 0) glowList(); for (const m of glow) m.emissiveIntensity = lerp(.25, 2.6, night) * (m.userData.glowGain || 1); const dimK = min(1.2, env.light / 2.6); for (const [m, c] of wires) m.color.copy(c).multiplyScalar(dimK);
     renderer.setRenderTarget(null);
   }
+  ctx.restore.push(() => { vol.draw(); bakedHaze = -1; envKey = null; stage = -1; shAge = 99; clouds.reset(); }); // the next update bakes the tables and the environment again
   let envLit = 0; const keep = new THREE.Vector4(); function withRef(ref, f) { const s = u('uASun'); keep.copy(s); if (abs(ref - s.y) > 1e-4) { const h = hypot(s.x, s.z) || 1, c = Math.sqrt(1 - ref * ref); s.set(s.x / h * c, ref, s.z / h * c, s.w); } f(); s.copy(keep); }
   return { update, light, clouds, skyAt, dispose() { scene.remove(sky, light, clouds.mesh); } };
 }

@@ -2,6 +2,8 @@
 // finished parts are solid; everything else is the same geometry drawn as light.
 import * as THREE from 'three';
 import { uniforms } from '../core/patch.js';
+import { json } from '../core/net.js';
+import { turn } from '../core/turns.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => 1 - (1 - t) ** 3;
 export const STATUS = ['planned', 'piers', 'viaduct', 'track', 'electrified'];
 export const COLORS = { planned: 0xff9d1c, piers: 0xffc14d, viaduct: 0xffffff, track: 0x3fe0c0, electrified: 0x3fe0c0 };
@@ -28,8 +30,8 @@ void main() { vec3 transformed = position; vec3 n = normal; mat4 mm = modelMatri
  vN = normalize( ( viewMatrix * vec4( vW, 0.0 ) ).xyz ); vV = normalize( - mvPosition.xyz ); vD = length( mvPosition.xyz ); }`;
 export const holoDepthMaterial = () => new THREE.ShaderMaterial({ colorWrite: false, side: THREE.DoubleSide, vertexShader: HOLO_V, fragmentShader: 'void main() { gl_FragColor = vec4( 0.0 ); }' });
 export async function create(ctx) {
-  const { scene, line, origin } = ctx, sched = await (await fetch('public/data/build.json')).json(), B = sched.bay, S0 = sched.s0, NB = sched.p.length, Y = v => 2020 + v / 100;
-  const kit = await ctx.loadModel('track'), group = new THREE.Group(); group.name = 'line'; scene.add(group);
+  const { scene, line, origin } = ctx, sched = await json('public/data/build.json'), B = sched.bay, S0 = sched.s0, NB = sched.p.length, Y = v => 2020 + v / 100;
+  let kit = null, stocked = false; const group = new THREE.Group(); group.name = 'line'; scene.add(group); // the models come later, see models(): from space only the ribbon is drawn
   const dark = new THREE.MeshBasicMaterial({ color: 0x07090d, side: THREE.DoubleSide, fog: false }); // unbored tunnel: light on black, so that nothing outside shows through
   const holoT = holoMaterial(0xff9a1f, .42), holo = ctx.holo = holoMaterial(), holoZ = ctx.holoDepth = holoDepthMaterial(), bent = new Map();
   // curved bays: bend the straight 40 m models to the local radius in the vertex shader
@@ -46,11 +48,13 @@ export async function create(ctx) {
   const NEAR = ctx.mobile ? 14 : 26, MID = ctx.mobile ? 160 : 420, pool = {}; // bays each side of the camera
   const def = (k, name, max, o) => { pool[k] = new Pool(name, max, o); pool[k + '_h'] = new Pool(kit.getObjectByName(name + '_lod1') ? name + '_lod1' : name, max, { ...o, holo: true, bend: false }); }, lod = (k, name, max, o) => { pool[k + '1'] = new Pool(name + '_lod1', max, { ...o, shadow: true }); pool[k + '1_h'] = new Pool(name + '_lod1', max, { holo: true }); };
   const n2 = NEAR * 2 + 4, m2 = MID * 2 + 4;
+  let asked = null; const models = () => asked ||= (async () => { kit = await ctx.loadModel('track'); await turn();
   for (const k of ['cap', 'shaft']) def(k + '_portal', `pier_portal_${k}`, 40, { shadow: true });
-  for (const [k, name] of [['girder', 'girder_40'], ['track', 'track_40']]) { def(k, name, n2, { bend: true, shadow: k === 'girder' }); lod(k, name, m2); }
-  for (const t of ['rect', 'round', 'well']) { def('cap_' + t, `pier_${t}_cap`, n2, { shadow: true }); lod('cap_' + t, `pier_${t}_cap`, m2); def('shaft_' + t, `pier_${t}_shaft`, n2, { shadow: true }); lod('shaft_' + t, `pier_${t}_shaft`, m2); }
-  def('pile', 'pile_cap', n2, {}); def('well', 'pier_well_base', 200, {}); def('mast', 'ohe_mast', n2 * 2, { shadow: true }); lod('mast', 'ohe_mast', m2 * 2); def('nb', 'noise_barrier_10', n2 * 8, { shadow: true }); lod('nb', 'noise_barrier_10', 2400); def('nbg', 'noise_barrier_glass_10', n2 * 8, {}); lod('nbg', 'noise_barrier_glass_10', 1200);
-  def('ring', 'tunnel_ring', 260, {}); lod('ring', 'tunnel_ring', 900); def('fit', 'tunnel_fitting', 60, {}); def('portal', 'portal', 24, { shadow: true }); for (const L of [60, 100, 130]) { def('truss' + L, 'truss_' + L, 12, { shadow: true }); lod('truss' + L, 'truss_' + L, 40, {}); }
+  for (const [k, name] of [['girder', 'girder_40'], ['track', 'track_40']]) { def(k, name, n2, { bend: true, shadow: k === 'girder' }); lod(k, name, m2); await turn(); }
+  for (const t of ['rect', 'round', 'well']) { def('cap_' + t, `pier_${t}_cap`, n2, { shadow: true }); lod('cap_' + t, `pier_${t}_cap`, m2); def('shaft_' + t, `pier_${t}_shaft`, n2, { shadow: true }); lod('shaft_' + t, `pier_${t}_shaft`, m2); await turn(); }
+  def('pile', 'pile_cap', n2, {}); def('well', 'pier_well_base', 200, {}); def('mast', 'ohe_mast', n2 * 2, { shadow: true }); lod('mast', 'ohe_mast', m2 * 2); def('nb', 'noise_barrier_10', n2 * 8, { shadow: true }); lod('nb', 'noise_barrier_10', 2400); def('nbg', 'noise_barrier_glass_10', n2 * 8, {}); lod('nbg', 'noise_barrier_glass_10', 1200); await turn();
+  def('ring', 'tunnel_ring', 260, {}); lod('ring', 'tunnel_ring', 900); def('fit', 'tunnel_fitting', 60, {}); def('portal', 'portal', 24, { shadow: true }); for (const L of [60, 100, 130]) { def('truss' + L, 'truss_' + L, 12, { shadow: true }); lod('truss' + L, 'truss_' + L, 40, {}); await turn(); }
+    stocked = true; key = ''; })();
   // overhead wires for the near window
   const WMAX = 9000, wPos = new Float32Array(WMAX * 6), wGeo = new THREE.BufferGeometry(); wGeo.setAttribute('position', new THREE.BufferAttribute(wPos, 3).setUsage(THREE.DynamicDrawUsage)); const wires = new THREE.LineSegments(wGeo, new THREE.LineBasicMaterial({ color: 0x2b2f33, transparent: true, opacity: .85 })); wires.frustumCulled = false; group.add(wires);
   // ---- status of a bay at a date
@@ -63,32 +67,34 @@ export async function create(ctx) {
   for (const p of spans) for (const e of [p.a, p.b]) { const i = Math.floor((e - S0) / B), k = ends.get(i) || ends.set(i, []).get(i); if (!k.some(x => Math.abs(x - e) < 6)) k.push(e); }
   for (const i of new Set(spans.flatMap(p => { const r = []; for (let i = Math.floor((p.a - S0) / B); i <= Math.floor((p.b - S0) / B); i++) r.push(i); return r; }))) { let free = [[S0 + i * B, S0 + (i + 1) * B]]; for (const p of spans) free = free.flatMap(([x, y]) => p.b <= x || p.a >= y ? [[x, y]] : [[x, p.a], [p.b, y]].filter(q => q[1] - q[0] > .8)); rest.set(i, free); }
   const trussAt = new Map(), trussIn = new Set(); for (const b of sched.trusses || []) { const i0 = Math.floor((b.s - b.len / 2 - S0) / B), i1 = Math.ceil((b.s + b.len / 2 - S0) / B); trussAt.set(Math.floor((b.s - S0) / B), b); for (let i = i0; i < i1; i++) trussIn.add(i); }
-  const pt = {}, p2 = {}, inStation = i => { const s = S0 + (i + .5) * B; return line.stations.some(t => Math.abs(t.s - s) < 215 && ctx.stationHasDeck?.(t.id)); };
+  const pt = {}, p2 = {}, DECK = 207.8; // a station brings its own deck, this far either way
+  // what a station leaves of a bay: null all of it, 0 nothing, or the [from, to] that joins the station's deck
+  const besideStation = i => { const x = S0 + i * B, y = x + B, t = line.stations.find(t => Math.abs(t.s - (x + y) / 2) < DECK + B / 2 && ctx.stationHasDeck?.(t.id)); if (!t) return null; if (line.kindAt((x + y) / 2) === 'tunnel') return Math.abs(t.s - (x + y) / 2) < 215 ? 0 : null; const q = x < t.s - DECK ? [x, t.s - DECK] : y > t.s + DECK ? [t.s + DECK, y] : null; return q && q[1] - q[0] > .3 ? q : 0; };
   function place(s, dy = 0, flip = 0, out = pt) { line.at(s, out); E.set(-Math.asin(out.ty) * (flip ? -1 : 1), out.yaw + (flip ? Math.PI : 0), 0); Q.setFromEuler(E); P.set(out.x - origin.x, out.y + dy, out.z - origin.z); return out; }
   function put(k, near, solid, sx = 1, sy = 1, sz = 1, bx = 0, by = 0) { const p = pool[k + (near ? '' : '1') + (solid ? '' : '_h')]; if (!p) return; Sc.set(sx, sy, sz); M.compose(P, Q, Sc); p.add(M, bx, by); }
   let key = '';
   function fill(sc, date) {
     const ic = Math.floor((sc - S0) / B), a = clamp(ic - MID, 0, NB), b = clamp(ic + MID + 1, 0, NB), under = ctx.under; let nw = 0;
     for (let i = a; i < b; i++) {
-      const s = S0 + (i + .5) * B, near = Math.abs(i - ic) <= NEAR, kind = line.kindAt(s), pr = prog('p', i, date, .12), pg = prog('g', i, date, .03), ptk = prog('t', i, date, .04), po = prog('o', i, date, .03), pn = prog('n', i, date, .03); if (inStation(i)) continue;
+      const s = S0 + (i + .5) * B, near = Math.abs(i - ic) <= NEAR, kind = line.kindAt(s), pr = prog('p', i, date, .12), pg = prog('g', i, date, .03), ptk = prog('t', i, date, .04), po = prog('o', i, date, .03), pn = prog('n', i, date, .03); const cut = besideStation(i); if (cut === 0) continue; const mid = cut ? (cut[0] + cut[1]) / 2 : s, part = cut ? (cut[1] - cut[0]) / B : 1;
       const own = ctx.siteBays && ctx.siteBays.get(i); place(s); const g = near && ctx.fineGround && kind !== 'bridge' ? ctx.fineGround(pt.x, pt.z) ?? pt.ground : pt.ground, h = pt.y - g; line.at(s - 20, p2); let d = pt.yaw - p2.yaw; const bx = -d / 20, by = 0; // curvature
       if (kind === 'tunnel') { if (own !== undefined) continue; if (near && !under && i > 0 && line.kindAt(s - B) !== 'tunnel') { place(s - B / 2); put('portal', true, pr >= 1); } if (near && !under && line.kindAt(s + B) !== 'tunnel') { place(s + B / 2, 0, 1); put('portal', true, pr >= 1); }
         if (!under) continue; const nr = Math.abs(i - ic); if (nr > 14) continue; for (let k = 0; k < 40; k += 1) { place(s - 20 + k + .5); put('ring', nr <= 2, pr >= 1); } if (nr < 12) for (let k = 0; k < 40; k += 10) { place(s - 20 + k + 5); put('fit', true, pr >= 1); } place(s); put('track', near, ptk >= 1, 1, 1, 1, near ? bx : 0, by); continue; }
       const T = trussAt.get(i), inT = trussIn.has(i);
       if (h > 7.6 || kind === 'bridge') { // pier at the start of the bay
-        const wet = kind === 'bridge', t = wet ? 'well' : sched.city[i] ? 'rect' : 'round'; if (!inSpan(s - B / 2, 5)) { place(s - B / 2); const gd = near && !wet && ctx.fineGround ? ctx.fineGround(pt.x, pt.z) ?? p2.ground : p2.ground, gr = gd - (wet ? 1 : 1.6), top = pt.y - 7.3, H = Math.max(.5, top - gr), solid = pr > 0; Q.setFromEuler(E.set(0, pt.yaw, 0));
+        const wet = kind === 'bridge', t = wet ? 'well' : sched.city[i] ? 'rect' : 'round'; if (!inSpan(s - B / 2, 5) && !(cut && cut[0] > s - B / 2)) { place(s - B / 2); const gd = near && !wet && ctx.fineGround ? ctx.fineGround(pt.x, pt.z) ?? p2.ground : p2.ground, gr = gd - (wet ? 1 : 1.6), top = pt.y - 7.3, H = Math.max(.5, top - gr), solid = pr > 0; Q.setFromEuler(E.set(0, pt.yaw, 0));
           const k = ease(clamp(pr * 1.15, 0, 1)); P.y = gr; put('shaft_' + t, near, solid, 1, solid ? H * k : H, 1); P.y = pt.y; if (!solid || pr > .85) put('cap_' + t, near, solid && pr > .85); if (near && !wet && pr > 0) { P.y = gd - .25; put('pile', true, true); } if (near && wet) { P.y = gr + 1.2; put('well', true, pr > 0); } } }
       // SITES HOOK: sites.js owns what stands on these piers. ctx.siteBays: bay -> 1 deck in place, 0 still light, -1 draw nothing; ctx.siteRev bumps on change
       if (own !== undefined) { if (own >= 0 && !inT) { place(s); put('girder', near, own > 0, 1, 1, 1, near ? bx : 0, by); } continue; }
       if (T) { const sp = spans.find(p => p.t === T); place((sp.a + sp.b) / 2); put('truss' + T.model, near, pg >= 1, 1, 1, (sp.b - sp.a) / T.model); }
       for (const e of ends.get(i) || []) { place(e); const gd = (near && ctx.fineGround && ctx.fineGround(pt.x, pt.z)) ?? pt.ground, y = pt.y; E.set(0, pt.yaw, 0); Q.setFromEuler(E); P.y = gd - .3; put('shaft_portal', true, pr > 0, 1, Math.max(.5, y - 7.6 - gd + .3), 1); P.y = y; put('cap_portal', true, pr > .85); }
       for (const [x, y] of rest.get(i) || []) { place((x + y) / 2); put('girder', near, pg > 0, 1, 1, (y - x) / 40, near ? bx : 0, by); } 
-      place(s); const drop = pg > 0 && pg < 1 ? (1 - ease(pg)) * 9 : 0;
-      if (!inT) { P.y += drop; put('girder', near, pg > 0, 1, 1, 1, near ? bx : 0, by); P.y -= drop; }
-      if (near || pg >= 1) put('track', near, ptk > 0 && pg >= 1, 1, 1, 1, near ? bx : 0, by);
-      const showM = near || Math.abs(i - ic) < 130; if (showM && !inT) { const sol = po > 0 && pg >= 1; put('mast', near, sol, 1, sol ? .15 + .85 * ease(po) : 1, 1); place(s, 0, 1); put('mast', near, sol, 1, sol ? .15 + .85 * ease(po) : 1, 1); }
-      if (near && po >= 1 && nw < WMAX - 80) { for (const x of [-2.25, 2.25]) { let ax = 0, ay = 0, az = 0, cy = 0; for (let k = 0; k <= 8; k++) { line.at(s - 20 + k * 5, p2); const X = p2.x - p2.nx * x - origin.x, Z = p2.z - p2.nz * x - origin.z, u = k / 8 * 2 - 1, my = p2.y + 6.25 - .75 * (1 - u * u), c = p2.y + 5.02; if (k) { wPos.set([ax, ay, az, X, my, Z, ax, cy, az, X, c, Z], nw * 6); nw += 2; if (k < 8) { wPos.set([X, my, Z, X, c, Z], nw * 6); nw++; } } ax = X; ay = my; az = Z; cy = c; } } }
-      if (sched.nb[i] && !inT && (near || Math.abs(i - ic) < 70)) { const kn = sched.nb[i] === 2 ? 'nbg' : 'nb', sol = pn > 0 && pg >= 1; if (sol || near) for (let k = 0; k < 4; k++) for (const f of [0, 1]) { place(s - 15 + k * 10, 0, f); put(kn, near && Math.abs(i - ic) < 12, sol); } }
+      place(mid); const drop = pg > 0 && pg < 1 ? (1 - ease(pg)) * 9 : 0;
+      if (!inT) { P.y += drop; put('girder', near, pg > 0, 1, 1, part, near ? bx : 0, by); P.y -= drop; }
+      if (near || pg >= 1) put('track', near, ptk > 0 && pg >= 1, 1, 1, part, near ? bx : 0, by);
+      const showM = near || Math.abs(i - ic) < 130; if (showM && !inT && (!cut || (s > cut[0] + 2 && s < cut[1] - 2))) { place(s); const sol = po > 0 && pg >= 1; put('mast', near, sol, 1, sol ? .15 + .85 * ease(po) : 1, 1); place(s, 0, 1); put('mast', near, sol, 1, sol ? .15 + .85 * ease(po) : 1, 1); }
+      if (near && po >= 1 && nw < WMAX - 80) { for (const x of [-2.25, 2.25]) { let ax = 0, ay = 0, az = 0, cy = 0; for (let k = 0; k <= 8; k++) { line.at(mid + (k * 5 - 20) * part, p2); const X = p2.x - p2.nx * x - origin.x, Z = p2.z - p2.nz * x - origin.z, u = k / 8 * 2 - 1, my = p2.y + 6.25 - .75 * (1 - u * u), c = p2.y + 5.02; if (k) { wPos.set([ax, ay, az, X, my, Z, ax, cy, az, X, c, Z], nw * 6); nw += 2; if (k < 8) { wPos.set([X, my, Z, X, c, Z], nw * 6); nw++; } } ax = X; ay = my; az = Z; cy = c; } } }
+      if (sched.nb[i] && !inT && !cut && (near || Math.abs(i - ic) < 70)) { const kn = sched.nb[i] === 2 ? 'nbg' : 'nb', sol = pn > 0 && pg >= 1; if (sol || near) for (let k = 0; k < 4; k++) for (const f of [0, 1]) { place(s - 15 + k * 10, 0, f); put(kn, near && Math.abs(i - ic) < 12, sol); } }
     }
     for (const k in pool) pool[k].flush(); wGeo.setDrawRange(0, nw * 2); wGeo.attributes.position.clearUpdateRanges(); wGeo.attributes.position.addUpdateRange(0, nw * 6); wGeo.attributes.position.needsUpdate = true; wires.visible = nw > 0;
   }
@@ -109,9 +115,10 @@ void main() { float e = abs( vE ), core = 1.0 - smoothstep( 0.26, 0.42, e ), glo
   const rib = new THREE.Mesh(rg, ribMat); rib.frustumCulled = false; rib.renderOrder = 50; scene.add(rib); ctx.bus.on('resize', ([w, h]) => ribMat.uniforms.uRes.value.set(w, h));
   const col = STATUS.map(k => new THREE.Color(COLORS[k])); let rDate = -1;
   function recolor(d) { rDate = d; for (let i = 0; i < NR; i++) { const st = statusAt(ctx.build.bayOf(i * RS * line.step), d), c = col[st]; for (const e of [0, 1]) rc.set([c.r, c.g, c.b, st > 0 ? 1 : .2], (i * 2 + e) * 4); } rg.attributes.aC.needsUpdate = true; }
-  return { group, update() { { const e = ctx.env, g = Math.min(1, (1.6 + 1.2 * (e.night || 0)) / (e.exposure || 1.6)); holo.uniforms.uGain.value = g; holoT.uniforms.uGain.value = .42 * g; } // the light keeps its brightness on screen at any exposure
+  if (!ctx.staged) await models();
+  return { group, models, update() { { const e = ctx.env, g = Math.min(1, (1.6 + 1.2 * (e.night || 0)) / (e.exposure || 1.6)); holo.uniforms.uGain.value = g; holoT.uniforms.uGain.value = .42 * g; } // the light keeps its brightness on screen at any exposure
    
     const D = ctx.director, d = ctx.clock.date, alt = D.alt; rib.position.set(-origin.x, 0, -origin.z); const op = clamp((Math.log(alt) - Math.log(900)) / (Math.log(5000) - Math.log(900)), 0, 1); rib.visible = op > 0; ribMat.uniforms.uOp.value = op; ribMat.uniforms.uW.value = alt > 1e5 ? 9 : 7; if (rib.visible && Math.abs(d - rDate) > .003) recolor(d);
-    const show = alt < 14000; group.visible = show; if (!show) return; const c = ctx.camera, s = ctx.train && D.mode !== 'orbit' ? ctx.train.s : D.s, near = line.nearest(c.position.x + origin.x, c.position.z + origin.z).s, sc = D.mode === 'orbit' ? near : s, lk = line.kindAt(sc), un = D.mode !== 'orbit' && lk === 'tunnel'; ctx.under = un || !!D.under;
+    const show = alt < 14000; group.visible = show; if (!show) return; const c = ctx.camera, s = ctx.train && D.mode !== 'orbit' ? D.f?.s ?? ctx.train.s : D.s /* where the riding camera is, which is not always where the train is */, near = line.nearest(c.position.x + origin.x, c.position.z + origin.z).s, sc = D.mode === 'orbit' ? near : s, lk = line.kindAt(sc), un = D.mode !== 'orbit' && lk === 'tunnel'; ctx.under = un || !!D.under; if (!stocked) return;
     const k = `${ctx.siteRev | 0}|${Math.floor(sc / 40)}|${d.toFixed(4)}|${origin.x}|${origin.z}|${ctx.under}|${ctx.groundRev | 0}`; if (k !== key) { key = k; fill(sc, d); } } };
 }

@@ -1,31 +1,60 @@
 import './core/packed.js';
+import { json, loading, progress, onProgress } from './core/net.js'; // downloads for the first view start here, before anything below has arrived
 import * as THREE from 'three';
 import './core/patch.js';
 import './world/atmo_glsl.js'; // atmosphere, sun and shadow patches: before any material compiles
-import { makeContext } from './core/world.js';
+import { makeContext, indiaHour } from './core/world.js';
 import { Line } from './core/line.js';
 import { makeWarm } from './core/warm.js';
+import { takeTurns } from './core/turns.js';
 const canvas = document.getElementById('view'), ctx = window.LINE = makeContext(canvas);
-const J = u => fetch(u).then(r => { if (!r.ok) throw Error(`${u} ${r.status}`); return r.json(); });
 // Optional modules load independently, so that one failure never blanks the world
 const want = (ctx.query.get('m') || 'terrain,sky,line,stations,train,sites,life,post,ui').split(','), files = { terrain: 'world/terrain', sky: 'world/sky', line: 'world/structures', stations: 'world/stations', train: 'world/train', sites: 'world/sites', life: 'world/life', post: 'world/post', ui: 'ui/ui' };
-const mods = ctx.mods = {}; let ready = false;
-const warm = ctx.warm = makeWarm(ctx);
-ctx.errors = [];
+const say = { terrain: 'Laying out the land', sky: 'Lighting the sky', line: 'Placing 12,723 bays of 40 m', stations: 'Building stations', train: 'Bringing in the train', sites: 'Setting up work sites', life: 'Adding fields and towns', post: 'Focusing', ui: 'Nearly there' };
+// Two stages. The first view is the whole line from space: it needs neither train nor towns nor any model. Those follow while it is on screen.
+// The screenshot harness (?shot) loads everything first, so that a picture never depends on the speed of the network.
+const staged = ctx.staged = !ctx.query.has('shot'), LATER = ['track', 'train', 'life'], first = want.filter(k => !staged || !LATER.includes(k));
+const mods = ctx.mods = {}, warm = ctx.warm = makeWarm(ctx); ctx.errors = []; ctx.loading = loading; onProgress((k, f) => ctx.bus.emit('progress', [k, f]));
+const code = k => import(`./${files[k]}.js`), fail = (k, e) => { ctx.errors.push(`${k}: ${e.message}`); console.error('module', k, e); };
 async function boot() {
-  const [line, data] = await Promise.all([J('public/data/line.json'), J('public/data/progress.json').catch(() => ({}))]); ctx.line = new Line(line); ctx.data = data;
-  const { Director } = await import('./core/director.js'); ctx.director = new Director(ctx); resize(); ctx.director.update(0);
-  requestAnimationFrame(loop);
-  for (const k of want) { try { const m = await import(`./${files[k]}.js`); mods[k] = await m.create(ctx); ctx.bus.emit('progress', [k, Object.keys(mods).length / want.length]); } catch (e) { ctx.errors.push(`${k}: ${e.message}`); console.error('module', k, e); } }
-  ready = ctx.ready = true; ctx.bus.emit('ready');
+  const parts = Object.fromEntries(first.map(k => [k, code(k)])), Dir = import('./core/director.js'); for (const p of Object.values(parts)) p.catch(() => {}); // all at once; a failure is reported where the module is made
+  progress.begin(first.length + 1); progress.label(say[first[0]] || 'Loading');
+  const [line, data] = await Promise.all([json('public/data/line.json'), json('public/data/progress.json').catch(() => ({}))]); ctx.line = new Line(line); ctx.data = data;
+  const { Director } = await Dir; ctx.director = new Director(ctx); resize(); ctx.director.update(0); Promise.allSettled(Object.values(parts)).then(() => progress.code());
+  for (const k of first) { progress.label(say[k] || 'Loading'); try { mods[k] = await (await parts[k]).create(ctx); } catch (e) { fail(k, e); } progress.step(k); }
+  if (staged) await firstPicture();
+  ctx.ready = true; takeTurns(staged); progress.end(); ctx.bus.emit('ready'); requestAnimationFrame(loop); if (staged) background();
 }
-function resize() { const w = innerWidth, h = innerHeight; ctx.renderer.setPixelRatio(ctx.quality.dpr); ctx.renderer.setSize(w, h, false); ctx.camera.aspect = w / h; ctx.camera.updateProjectionMatrix(); ctx.bus.emit('resize', [w, h]); }
+// Two frames are drawn while the opening still covers them: programs, textures and tables are slow once, and that is over before 'ready'
+const beat = () => new Promise(r => { const t = setTimeout(r, 100); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r, 0); }); }); // the next frame, or a moment later on a hidden page
+async function firstPicture() { try { await beat(); frame(0); await beat(); frame(1 / 60); await beat(); } catch (e) { fail('first picture', e); } progress.step(); }
+
+// ---- the second stage. ctx.need(name) gives a promise for a module ('track', 'train', 'sites', 'life') and moves it to the front.
+const jobs = {}, done = new Set(); const arrived = k => { done.add(k); ctx.bus.emit('mod', k); };
+const start = k => jobs[k] ||= (async () => {
+  try {
+    if (k === 'track') await mods.line?.models?.();
+    else { const [m] = await Promise.all([code(k), k === 'train' && ctx.fetchModel('train'), k === 'train' && start('track')]); mods[k] = await m.create(ctx); }
+    await warm.all(); arrived(k); return mods[k];
+  } catch (e) { fail(k, e); return null; }
+})();
+ctx.urgent = 0; // how many modules somebody is waiting for: map tiles then leave them most of the line
+ctx.need = k => { if (done.has(k) || first.includes(k)) return Promise.resolve(mods[k]); if (k !== 'track' && !(want.includes(k) && LATER.includes(k))) return Promise.resolve(null); ctx.urgent++; return start(k).finally(() => { ctx.urgent--; }); };
+async function background() {
+  for (const k of first) if (k === 'sites') arrived(k);
+  await new Promise(r => setTimeout(r, 300)); for (const k of LATER) if (k === 'track' ? mods.line : want.includes(k)) await start(k);
+}
+ctx.bus.on('place', () => { if (staged) for (const k of ['track', 'life']) ctx.need(k); }); // somebody goes there now
+
+function resize() { const w = innerWidth, h = innerHeight; ctx.renderer.setPixelRatio(ctx.baseDpr ??= ctx.quality.dpr); /* the scaler lowers quality.dpr; the canvas keeps its size */ ctx.renderer.setSize(w, h, false); ctx.camera.aspect = w / h; ctx.camera.updateProjectionMatrix(); ctx.bus.emit('resize', [w, h]); }
 addEventListener('resize', resize);
 let last = 0, basic;
 function loop(now) {
   requestAnimationFrame(loop); if (ctx.paused) return; const dt = Math.min(.1, (now - last) / 1000 || 0); last = now; frame(dt);
 }
+let skyAt = 0;
 function frame(dt) {
+  if (ctx.skyLive && ctx.clock.t - skyAt > 20) { skyAt = ctx.clock.t; ctx.env.hour = indiaHour(); ctx.bus.emit('hour', ctx.env.hour); }
   ctx.clock.t += dt; ctx.uniforms.uTime.value = ctx.clock.t % 4096; ctx.uniforms.uDate.value = ctx.clock.date; ctx.uniforms.uNight.value = ctx.env.night; ctx.renderer.info.reset();
   if (mods.train?.move) try { mods.train.move(dt); } catch (e) { if (!mods.train.badMove) { mods.train.badMove = 1; ctx.errors.push(`train.move: ${e.message}`); } }
   ctx.director.update(dt); ctx.camera.updateMatrixWorld(); ctx.uniforms.uCamAlt.value = ctx.camera.position.y;

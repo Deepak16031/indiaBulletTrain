@@ -11,13 +11,13 @@ export function makeStrip(ctx, places, api) {
   for (const p of st) names.append(p.el = h('button', { type: 'button', class: 'strip-name', 'data-id': p.id, onclick: () => api.go(p.id) }, h('span', { text: p.name })));
   const root = h('div', { class: 'strip' }, bar, names);
   let W = 0, H = 0, dpr = 1, reveal = 1, key = '', drag = false, px = s => s / L * W;
-  function size() { const r = bar.getBoundingClientRect(); W = r.width; H = r.height; dpr = Math.min(3, devicePixelRatio || 1); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); key = ''; layout(); }
+  function size() { const r = bar.getBoundingClientRect(); W = r.width; H = r.height; dpr = Math.min(3, devicePixelRatio || 1); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); key = ''; if (W) layout(); }
   // station names: keep the ones that fit, in order of importance; the last two sit side by side at the right end
   function layout() {
     for (const p of st) p.el.hidden = false; const wide = W > 1000; // on narrow strips Ahmedabad takes the end; Sabarmati is 6 km further on
     const need = ['mumbai', wide ? 'sabarmati' : 'ahmedabad', 'surat', wide ? 'ahmedabad' : 'sabarmati', 'vadodara', 'vapi', 'bharuch', 'anand', 'bilimora', 'thane', 'virar', 'boisar'], used = []; const w = new Map(st.map(p => [p.id, p.el.firstChild.offsetWidth]));
-    for (const id of need) { const p = places.by.get(id), n = w.get(id), c = px(p.s); let a = id === 'mumbai' ? 0 : id === 'sabarmati' || (!wide && id === 'ahmedabad') ? W - n : id === 'ahmedabad' ? Math.min(c - n / 2, W - w.get('sabarmati') - n - 11) : c - n / 2; a = clamp(a, 0, W - n);
-      const ok = used.every(([x, y]) => a > y + 8 || a + n < x - 8); p.el.hidden = !ok; if (!ok) continue; used.push([a, a + n]); p.el.style.transform = `translateX(${a}px)`; p.el.style.width = `${n}px`; }
+    for (const id of need) { const p = places.by.get(id), n = w.get(id), c = px(p.s); let a = id === 'mumbai' ? 0 : id === 'sabarmati' || (!wide && id === 'ahmedabad') ? W - n : id === 'ahmedabad' ? Math.min(c - n / 2, W - w.get('sabarmati') - n - 15) : c - n / 2; a = clamp(a, 0, W - n);
+      const ok = used.every(([x, y]) => a > y + 14 || a + n < x - 14); p.el.hidden = !ok; if (!ok) continue; used.push([a, a + n]); p.el.style.transform = `translateX(${a}px)`; p.el.style.width = `${n}px`; }
   }
   function draw(date) {
     const k = `${date.toFixed(3)}|${W}|${H}|${reveal.toFixed(3)}`; if (k === key || !W) return; key = k; const q = H / 46; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);

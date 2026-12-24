@@ -7,6 +7,9 @@ What has been built is concrete. What has not been built is light.
     npm run dev        # http://localhost:5080
     npm run pack       # writes dist/, which any static host can serve
 
+Ride it from outside, the driver's seat, a window seat, the nose, the trackside or a drone. The driver's cab hides 12 surprises.
+The train is a simulation: no trains run on this line yet.
+
 ## What is real and what is modelled
 
 | Real | Modelled |
@@ -35,7 +38,7 @@ The world does not poll anything. To bring it up to date:
 | Python environment | `uv venv pipeline/.venv && uv pip install --python pipeline/.venv/bin/python numpy pillow scipy shapely osmium` |
 | Source data | `pipeline/cache/osm_hsr.json` (Overpass) and `west.osm.pbf` (Geofabrik, western zone) |
 | Geodata | `pipeline/01_line.py`, `02_osm_pbf.py`, `02b_cross.py`, `03_tiles.py`, `04_profile.py`, `05_life.py`, `06_schedule.py`, `07_night.py` |
-| Models | `Blender -b --factory-startup -P assets/src/<name>.py` |
+| Models | `Blender -b --factory-startup -P assets/src/<name>.py`, then `node tools/squeeze.mjs <name>` |
 
 `ARCHITECTURE.md` has the coordinate system and the contracts between modules.
 `tools/shot.mjs` renders any viewpoint on the real GPU. `tools/mcp-probe.mjs` drives the Rust Blender MCP.

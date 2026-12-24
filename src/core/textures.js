@@ -1,9 +1,9 @@
 // Small tileable procedural textures, generated once at start-up.
 import * as THREE from 'three';
 export function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-function noise(n, cells, seed) { const r = mulberry(seed), g = Float32Array.from({ length: cells * cells }, r), o = new Float32Array(n * n), s = t => t * t * t * (t * (t * 6 - 15) + 10);
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const u = x / n * cells, v = y / n * cells, i = u | 0, j = v | 0, f = s(u - i), h = s(v - j), G = (a, b) => g[(b % cells) * cells + a % cells];
-    o[y * n + x] = (G(i, j) * (1 - f) + G(i + 1, j) * f) * (1 - h) + (G(i, j + 1) * (1 - f) + G(i + 1, j + 1) * f) * h; } return o; }
+function noise(n, cells, seed) { const r = mulberry(seed), g = Float32Array.from({ length: cells * cells }, r), o = new Float32Array(n * n), I = new Int32Array(n), J = new Int32Array(n), F = new Float64Array(n); // cell, next cell and blend for each pixel of a row, which are also those of a column
+  for (let x = 0; x < n; x++) { const u = x / n * cells, i = u | 0, t = u - i; I[x] = i % cells; J[x] = (i + 1) % cells; F[x] = t * t * t * (t * (t * 6 - 15) + 10); }
+  for (let y = 0; y < n; y++) { const a = I[y] * cells, b = J[y] * cells, h = F[y]; for (let x = 0; x < n; x++) { const i = I[x], j = J[x], f = F[x]; o[y * n + x] = (g[a + i] * (1 - f) + g[a + j] * f) * (1 - h) + (g[b + i] * (1 - f) + g[b + j] * f) * h; } } return o; }
 export function fbm(n, base, oct, seed) { const o = new Float32Array(n * n); let a = 1, w = 0; for (let k = 0; k < oct; k++) { const l = noise(n, base << k, seed + k * 77); for (let i = 0; i < o.length; i++) o[i] += l[i] * a; w += a; a *= .55; } let lo = 9, hi = -9; for (const v of o) { lo = Math.min(lo, v); hi = Math.max(hi, v); } return o.map(v => (v - lo) / (hi - lo)); }
 function tex(n, f) { const d = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { const c = f(i); for (let k = 0; k < 4; k++) d[i * 4 + k] = Math.max(0, Math.min(255, c[k] * 255)); } const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; }
 export function detail() { const n = 512, a = fbm(n, 8, 6, 1), b = fbm(n, 8, 6, 2), c = fbm(n, 32, 4, 3); return tex(n, i => [a[i], b[i], c[i], 1]); }
