@@ -1,0 +1,14 @@
+{
+  "name": "Line 508",
+  "short_name": "Line 508",
+  "description": "A 3D model of the Mumbai to Ahmedabad bullet train line.",
+  "start_url": "../../",
+  "scope": "../../",
+  "display": "standalone",
+  "background_color": "#0f2636",
+  "theme_color": "#06131d",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

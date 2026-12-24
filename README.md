@@ -31,6 +31,16 @@ The world does not poll anything. To bring it up to date:
 
 `NOW` in `06_schedule.py` is the date treated as "today".
 
+## Shared links
+
+A link to the home page, or to `/s/<place>/` (such as `/s/surat/`), shows its own picture and title on WhatsApp, X, LinkedIn, Reddit and iMessage; the page then sends people on to `/#<place>`.
+A plain `/#surat` link always shows the home picture, because browsers never send the part after `#`.
+
+- **Address of the site:** `homepage` in `package.json`, the only place. After changing it: `node tools/share.mjs`.
+- **Titles, lines, words on the pictures, list of places:** `tools/share.mjs`. Run it after a change; `npm run pack` writes the pages.
+- **Pictures:** `node tools/share-pictures.mjs [id ...]` with the dev server running. They show the line on the day they were made, so make them again after updating the progress figures.
+- **Icons:** `public/icons/icon.svg`, then `node tools/icons.mjs`.
+
 ## Rebuilding from scratch
 
 | Step | Command (run from this folder) |

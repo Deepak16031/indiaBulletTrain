@@ -1,7 +1,7 @@
 // Static dev server: node tools/serve.mjs [port] [folder]
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', process.argv[3] || '.'), port = +(process.argv[2] || 5080);
-const T = { html:'text/html', js:'text/javascript', mjs:'text/javascript', css:'text/css', json:'application/json', webp:'image/webp', png:'image/png', jpg:'image/jpeg', glb:'model/gltf-binary', woff2:'font/woff2', mp3:'audio/mpeg' };
+const T = { html:'text/html', js:'text/javascript', mjs:'text/javascript', css:'text/css', json:'application/json', webp:'image/webp', svg:'image/svg+xml', png:'image/png', jpg:'image/jpeg', glb:'model/gltf-binary', woff2:'font/woff2', mp3:'audio/mpeg' };
 // Text goes out with brotli, as the real hosts do it; each file is packed once per change
 const packed = new Map(), text = /^\.(html|m?js|css|json)$/, pack = (f, b) => { const k = `${b.length} ${fs.statSync(f).mtimeMs}`, c = packed.get(f); if (c?.k === k) return c.b; const z = zlib.brotliCompressSync(b, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } }); packed.set(f, { k, b: z }); return z; };
 http.createServer((q, r) => {

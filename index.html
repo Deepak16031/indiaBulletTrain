@@ -3,9 +3,31 @@
 <head>
 <meta charset="utf-8">
 <title>Line 508</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="public/icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="public/icons/icon-96.png" type="image/png" sizes="96x96">
+<link rel="apple-touch-icon" href="public/icons/apple-touch-icon.png">
+<link rel="manifest" href="public/icons/manifest.json">
 <meta name="claude:search" content="A real-scale 3D world of India's Mumbai to Ahmedabad bullet train line, all 508 km, from orbit down to the rails. Built parts are solid and unbuilt parts are drawn as light, for any date from 2021 to 2029. It shows reported progress on viaduct, piers, track, overhead line, bridges and tunnels, each with a date and source. You can visit the 12 stations, river bridges and tunnels, or ride a simulated train.">
 <meta name="description" content="The Mumbai to Ahmedabad bullet train line at real scale, and how much of it is built.">
+<!-- share: written by tools/share.mjs -->
+<link rel="canonical" href="https://indiabullettrain.deepak16031.workers.dev/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Line 508">
+<meta property="og:title" content="India’s bullet train line, all 508 km in 3D">
+<meta property="og:description" content="Fly from Mumbai to Ahmedabad, see what is built and ride the train. A 3D model.">
+<meta property="og:url" content="https://indiabullettrain.deepak16031.workers.dev/">
+<meta property="og:image" content="https://indiabullettrain.deepak16031.workers.dev/public/share/home.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A 3D model of an orange and white train on a long concrete viaduct over a river">
+<meta property="og:locale" content="en_IN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="India’s bullet train line, all 508 km in 3D">
+<meta name="twitter:description" content="Fly from Mumbai to Ahmedabad, see what is built and ride the train. A 3D model.">
+<meta name="twitter:image" content="https://indiabullettrain.deepak16031.workers.dev/public/share/home.jpg">
+<meta name="twitter:image:alt" content="A 3D model of an orange and white train on a long concrete viaduct over a river">
+<!-- /share -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#06131d">
 <link rel="preload" href="src/ui/fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -20,9 +42,9 @@
 <link rel="modulepreload" href="vendor/three/three.module.js">
 <link rel="modulepreload" href="src/world/life_mat.js">
 <link rel="modulepreload" href="src/world/site_undersea.js">
+<link rel="modulepreload" href="src/ui/ui.js">
 <link rel="modulepreload" href="src/world/terrain.js">
 <link rel="modulepreload" href="src/world/site_kit.js">
-<link rel="modulepreload" href="src/ui/ui.js">
 <link rel="modulepreload" href="src/world/structures.js">
 <link rel="modulepreload" href="src/world/post.js">
 <link rel="modulepreload" href="src/ui/panels.js">
@@ -33,6 +55,7 @@
 <link rel="modulepreload" href="src/core/director.js">
 <link rel="modulepreload" href="src/world/life_ground.js">
 <link rel="modulepreload" href="src/world/site_portal.js">
+<link rel="modulepreload" href="src/ui/puzzle.js">
 <link rel="modulepreload" href="src/world/stations.js">
 <link rel="modulepreload" href="src/ui/strip.js">
 <link rel="modulepreload" href="src/world/site_ambient.js">
@@ -44,21 +67,23 @@
 <link rel="modulepreload" href="src/world/site_launcher.js">
 <link rel="modulepreload" href="src/ui/audio.js">
 <link rel="modulepreload" href="src/main.js">
+<link rel="modulepreload" href="src/ui/ride.js">
 <link rel="modulepreload" href="src/ui/sheet.js">
 <link rel="modulepreload" href="src/world/portals.js">
-<link rel="modulepreload" href="src/ui/ride.js">
 <link rel="modulepreload" href="src/core/world.js">
 <link rel="modulepreload" href="src/ui/figures.js">
 <link rel="modulepreload" href="src/world/site_track.js">
 <link rel="modulepreload" href="src/ui/labels.js">
 <link rel="modulepreload" href="src/ui/dom.js">
+<link rel="modulepreload" href="src/ui/today.js">
 <link rel="modulepreload" href="src/ui/time.js">
 <link rel="modulepreload" href="src/world/site_ground.js">
+<link rel="modulepreload" href="src/core/timetable.js">
 <link rel="modulepreload" href="src/core/net.js">
 <link rel="modulepreload" href="src/ui/tour.js">
 <link rel="modulepreload" href="src/world/site_facts.js">
-<link rel="modulepreload" href="src/core/context.js">
 <link rel="modulepreload" href="src/core/first.js">
+<link rel="modulepreload" href="src/core/context.js">
 <link rel="modulepreload" href="src/world/atmo_shadow.js">
 <link rel="modulepreload" href="src/core/warm.js">
 <link rel="modulepreload" href="src/world/atmo_rain.js">
