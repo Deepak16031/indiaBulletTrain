@@ -93,3 +93,14 @@ Phone first. Four destinations (Places, Ride, Timeline, Progress), one panel, on
 - `src/ui/sheet.js` is the only panel: a sheet with a handle on a phone (first height, full height, flick to close, swipe sideways between places), a column on the left on wide screens. A panel is `{ id, title, el, update(), open?, head?, sign?, half? }`; mark the part that must show at the first height with `data-peek`.
 - Rows in `.dock` stand in the normal flow, and messages stack in `.tops`. Keep it that way: absolute positioning is what made parts overlap before.
 - `tools/ui-check.mjs` opens every screen size and state and reports overlaps, cut text and small tap targets. Run it after any change here.
+
+### The first screen
+
+What a visitor sees before touching anything decides whether they stay, so it shows the world and not a menu.
+
+- **The opening shot** (`src/ui/hero.js`): once the opening has settled on the map, the camera goes down to today's train as it runs and stays beside it. When the train is in a tunnel, has less than 11 km of open line in front of it or waits at the end of the line, it goes to Surat station instead. States: waiting for the train, on the way down, beside it, letting it run on (the camera stops and the train goes into the tunnel by itself).
+  - It never takes the view from anybody. It starts only if nothing on the page was touched, and it ends when a panel, place, ride, film or puzzle opens; `busy()` in `ui.js` is the list. Dragging and zooming look around the train without ending it.
+  - It is left out with reduced motion, data saver, a 2G or 3G connection, `?calm`, `?shot`, `?live` and any link to a place. Safari and Firefox do not tell the connection, so there it always runs. It loads what a first tap on a place loads, 15 to 25 MB of map, and goes back up after two minutes untouched so that an open tab does not load the whole line.
+  - The words beside it always say the train is simulated.
+- **The row of pictures** (`src/ui/cards.js`): one door for each thing there is to do. The pictures in `public/home/` come from the world itself: `CARDS` in `tools/share.mjs` says what each shows, `node tools/share-pictures.mjs --cards` makes them.
+- `tools/hero-check.mjs` plays every way to interrupt the opening shot. Run it after a change to `hero.js`, to the director or to anything that opens.

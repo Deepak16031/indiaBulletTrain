@@ -47,6 +47,11 @@ export const PAGES = [
   { id: 'film', title: 'The whole bullet train line in one short film', text: 'From space to the tunnel under Thane Creek, in a 3D model. The ending is illustrative.', big: 'The whole line in one film', small: 'Mumbai to Ahmedabad, 508 km', view: { pose: { x: -15000, y: 0, z: 0, d: 620000, yaw: .35, pitch: .5, fov: 42 }, hour: 18.6, inset: { l: 500, b: 60 } } },
 ];
 
+// The small pictures on the cards of the first screen (public/home/<id>.webp, src/ui/cards.js): node tools/share-pictures.mjs --cards
+// The same views as above, without words and with the subject in the middle.
+const of = (id, more) => ({ id: more?.as || id, view: { ...[HOME, ...PAGES].find(p => p.id === id).view, inset: {}, ...more } });
+export const CARDS = [of('film', { pose: { x: -15000, y: 0, z: 30000, d: 1250000, yaw: .2, pitch: .95, fov: 42 }, hour: 10.5 }), of('ride', { as: 'today' }), of('cab', { look: { pitch: .06 } }), of('drone', { as: 'first' }), of('puzzle'), of('gantry'), of('surat'), of('thane-creek')];
+
 const esc = t => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 export const address = p => p.id === 'home' ? SITE : `${SITE}s/${p.id}/`;
 export const tags = p => { const img = SITE + picture(p.id), alt = p.alt || `${p.title}. A picture from the 3D model`, og = [['type', 'website'], ['site_name', NAME], ['title', p.title], ['description', p.text], ['url', address(p)], ['image', img], ['image:type', 'image/jpeg'], ['image:width', SIZE[0]], ['image:height', SIZE[1]], ['image:alt', alt], ['locale', 'en_IN']];

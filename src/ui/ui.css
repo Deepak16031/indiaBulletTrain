@@ -76,25 +76,23 @@ html,body{height:100%;margin:0;background:#05080d;color:var(--ink);overflow:hidd
 /* the bar at the bottom. Its rows stand in the normal flow, so they cannot cover each other */
 .dock{position:absolute;left:0;right:0;bottom:var(--tabs);z-index:4;display:flex;flex-direction:column;padding:34px calc(var(--gut) + var(--safe-r)) 14px calc(var(--gut) + var(--safe-l));background:linear-gradient(transparent,rgba(6,19,29,.62) 34px,rgba(6,19,29,.9))}
 .narrow.open:not(.riding) .dock{visibility:hidden}
-.home h2{font-size:22px!important;font-weight:700!important;line-height:1.15;font-stretch:104%;letter-spacing:-.005em}
-.legend{display:flex;flex-wrap:wrap;gap:2px 18px;margin:7px 0 13px!important;line-height:1.35}
+.home h2{font-size:21px!important;font-weight:700!important;line-height:1.15;font-stretch:104%;letter-spacing:-.005em}
+.legend{display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 16px;margin:5px 0 11px!important;line-height:1.35}
 .legend li{display:flex;align-items:center;gap:6px;color:var(--ink2)}
 .legend i{width:16px;height:5px;background:#fff;margin-top:-4px;margin-right:2px}
 .legend .track i{background:var(--rail)}.legend .plan i{background:repeating-linear-gradient(90deg,var(--light) 0 4px,transparent 4px 6px)}
-.legend b{font-size:18px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums}
-.home-act{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
+.legend b{font-size:16px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums}
 .as{font-size:13.5px!important;color:var(--ink2)}
-.narrow .home .btn{flex:1 0 100%}
-.narrow .home .as{display:none}
+.narrow .home .asof,.short .home .asof{display:none}.legend .asof{margin-left:auto}
 .here{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:48px;line-height:1.3}
 .here>div{min-width:0}
 .here b{display:block;font-size:17px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .here span{font-size:14px;color:var(--ink2);display:block}
 .wide .dock{padding-bottom:10px}
 .wide .dock>:not(.strip){margin-bottom:16px}
-.wide .home h2{font-size:29px!important}
-.wide .legend{margin:6px 0 12px!important}
-.wide .legend b{font-size:20px}
+.wide .home h2{font-size:27px!important}
+.wide .legend{margin:5px 0 12px!important}
+.wide .legend b{font-size:18px}
 .wide .here{justify-content:flex-start;gap:28px}
 .open.wide:not(.riding) .dock>.home,.open.wide:not(.riding) .dock>.here{display:none}
 
@@ -409,23 +407,14 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;background:#fff;borde
 .short .tabs button{padding:2px 10px 0!important}
 .short .dock{padding-top:24px;padding-bottom:calc(8px + var(--safe-b))}
 .short .dock>*{margin-bottom:0!important}
-.short .home{display:flex;align-items:center;gap:8px 26px;flex-wrap:wrap}.short .home h2{font-size:20px!important;flex:1 0 100%}.short .legend{margin:0!important;flex:1;flex-wrap:nowrap;gap:14px}.short .legend .plan,.short .home .as{display:none}
+.short .home{grid-template-columns:auto 1fr auto;column-gap:22px;align-items:baseline}.short .home h2{font-size:19px!important}.short .home :is(.legend,.live){grid-column:2;grid-row:1;margin:0!important;flex-wrap:nowrap;white-space:nowrap;min-width:0;overflow:hidden}.short .home .whole{grid-column:3}.short .legend .plan{display:none}.short .rail{margin-top:8px}#ui.short .door{flex:0 0 150px;height:78px;max-width:none}.short .door-t{bottom:6px}.short .door-t b{font-size:14px}.short .door-t span{font-size:12px;margin-top:0}
 .short .leave{top:calc(50px + var(--safe-t))!important}
 .short .ride{gap:8px 14px}
 .short .tops{top:calc(46px + var(--safe-t))}
 @media (prefers-reduced-motion:reduce){#ui *,.brand{transition-duration:.01ms!important;animation-duration:.01ms!important}}
 @media (forced-colors:active){.seg button[aria-pressed=true],.tabs button[aria-current]{outline:2px solid}}
 /* ---- today's train and the countdown */
-.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
-#ui .tile{position:relative;display:block;min-width:0;min-height:56px;padding:8px 12px 7px;border-radius:8px;background:var(--sea2);text-align:left;line-height:1.25;transition:transform .16s var(--ease)}
-#ui .tile:active{transform:scale(.97)}
-@media (hover:hover){#ui .tile:hover{background:#1f4259}}
-.tile b,.tile>span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tile b{font-size:15.5px;font-weight:700;font-variant-numeric:tabular-nums}
-.tile>span{white-space:normal;font-size:13.5px;color:var(--ink2);font-variant-numeric:tabular-nums}
 .pulse{position:absolute;right:10px;top:12px;width:8px;height:8px;border-radius:50%;background:#ff7a33}
-.tile .pulse+b{padding-right:14px}
-.wide .home{max-width:600px}
 #ui .now{position:absolute;left:0;top:0;width:0;height:0;opacity:0;visibility:hidden;transition:opacity .25s;pointer-events:none}
 #ui .now.on{opacity:1;visibility:visible}
 .now i{position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:#ff7a33;border:2.5px solid #fff;box-shadow:0 0 0 2px rgba(6,19,29,.75);pointer-events:auto;cursor:pointer}
@@ -442,9 +431,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;background:#fff;borde
 .said li{padding:9px 0;border-top:1px solid var(--rule)}
 .said b{font-weight:700}
 .under .calls{margin:0 0 10px!important;color:var(--ink)}
-.short .home h2{flex:0 0 auto!important}.short .legend{flex:0 0 auto}.short .legend li{white-space:nowrap}.short .tiles{flex:1 1 300px;margin:0}.short .home-act{flex:0 0 auto}#ui.short .tile{min-height:48px;padding:5px 12px}
 /* ---- the daily puzzle */
-.narrow .home-act{flex-wrap:nowrap}.narrow .home .home-act .btn{flex:1 1 0;padding:1px 8px 0}
 .quiz>:is(.tabs,.utils,.dock,.sheet,.labels,.tops,.now){display:none!important}
 #ui:not(.quiz)>:is(.pz,.pz-veil,.pzq),.quiz>.leave:not(.pzq),.narrow.quiz>.brand{display:none!important}
 .pz-veil{position:absolute;inset:0;background:#0a1b27;opacity:0;transition:opacity .25s;z-index:3;pointer-events:none}.pz-veil.on{opacity:1}
@@ -473,4 +460,29 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;background:#fff;borde
 .pz-foot{margin-top:12px!important;font-size:14px!important;color:var(--ink2)}
 @media (max-height:480px){.pz-ask{font-size:20px!important}.pz-hint{min-height:1.4em}.pz-play{display:flex;gap:26px;align-items:center}.pz-track{flex:1}#ui .pz-play .btn{width:auto}.pz{padding-top:40px;padding-bottom:8px}}
 @media (prefers-reduced-motion:reduce){.pz-veil{transition:none}}
-@media (max-width:371px){#ui .home-act{gap:6px}#ui .home-act .btn{flex:1 1 auto;min-width:0;padding-left:8px;padding-right:8px;gap:6px;font-size:14px;white-space:nowrap}}
+
+/* ---- the first screen: a headline, one line under it, and a row of pictures that are doors */
+.home{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px}
+.home :is(.legend,.live,.rail){grid-column:1/-1}.home .whole{grid-column:2;grid-row:1}
+#ui .home:not(.hero) :is(.live,.whole),#ui .home.hero .legend{display:none}
+.live{display:flex;align-items:baseline;gap:10px;margin:5px 0 11px!important;min-height:23px;line-height:1.3;color:var(--ink);font-variant-numeric:tabular-nums}
+.live .pulse{position:relative;right:auto;top:auto;flex:none;margin-left:3px;align-self:center}.live.still .pulse{display:none}
+#ui .live .live-b{color:var(--ink2);font-size:14px;white-space:nowrap}.live .live-b:empty{display:none}
+.narrow .live{flex-wrap:wrap;row-gap:0;margin:3px 0 8px!important;min-height:0}.narrow .live .pulse{align-self:auto;transform:translateY(-1px)}#ui.narrow .live .live-b{flex:1 0 100%;padding-left:21px;font-size:12.5px;line-height:1.25}.narrow .live.still .live-b{padding-left:0}
+@media (hover:hover) and (pointer:fine){.rail{scroll-snap-type:none}} /* a wheel step is shorter than the pull back to the last card */
+.narrow .home h2{font-size:20px!important}.narrow .legend{gap:1px 9px}.narrow .legend li{gap:4px;font-size:13px}.narrow .legend b{font-size:14.5px}.narrow .legend i{width:12px;margin-right:1px}
+@media (max-width:371px){.narrow .home h2{font-size:18px!important}}
+.rail{display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;margin:0 calc(-1*var(--gut) - var(--safe-r)) 0 calc(-1*var(--gut) - var(--safe-l));padding:2px calc(var(--gut) + var(--safe-r)) 2px calc(var(--gut) + var(--safe-l));scroll-padding:0 var(--gut)}
+.rail::-webkit-scrollbar{display:none}
+#ui .door{position:relative;flex:0 0 150px;height:98px;border-radius:10px;overflow:hidden;background:var(--sea2);text-align:left;scroll-snap-align:start;transition:transform .16s var(--ease)}
+.door img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .5s var(--ease)}
+.door::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(rgba(6,19,29,0) 42%,rgba(6,19,29,.7) 74%,rgba(6,19,29,.93));box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.door-t{position:absolute;z-index:1;left:10px;right:9px;bottom:8px;line-height:1.2}
+.door-t{text-shadow:0 1px 3px rgba(3,10,16,.7)}
+.door-t b{display:block;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.door-t span{display:block;margin-top:1px;font-size:12.5px;color:rgba(255,255,255,.84);font-variant-numeric:tabular-nums}
+.door .pulse{z-index:1;right:10px;top:10px}
+#ui .door:active{transform:scale(.97)}
+#ui .door:focus-visible{outline-offset:-2px}
+@media (hover:hover){.door:hover img{transform:scale(1.06)}}
+.wide .rail{gap:10px}#ui.wide .door{flex:1 1 0;min-width:150px;max-width:214px;height:112px}

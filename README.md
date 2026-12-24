@@ -39,6 +39,7 @@ A plain `/#surat` link always shows the home picture, because browsers never sen
 - **Address of the site:** `homepage` in `package.json`, the only place. After changing it: `node tools/share.mjs`.
 - **Titles, lines, words on the pictures, list of places:** `tools/share.mjs`. Run it after a change; `npm run pack` writes the pages.
 - **Pictures:** `node tools/share-pictures.mjs [id ...]` with the dev server running. They show the line on the day they were made, so make them again after updating the progress figures.
+- **Pictures on the first screen:** `node tools/share-pictures.mjs --cards [id ...]` writes `public/home/`.
 - **Icons:** `public/icons/icon.svg`, then `node tools/icons.mjs`.
 
 ## Rebuilding from scratch
