@@ -69,16 +69,19 @@ export function makeSession({ table, api = API, wsBase } = {}) {
   async function getJSON(path, ms = 6000) { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); try { const r = await fetch(api + path, { signal: c.signal, cache: 'no-store' }); if (!r.ok) return { error: r.status }; return await r.json(); } catch { return { error: 'net' }; } finally { clearTimeout(t); } }
   async function connect(first) {
     const me = gen, w = want; if (!w) return;
-    if (first) { const f = await getJSON('/flags'); if (me !== gen) return; if (f.error || !f.party) return toSolo(f.error ? 'unreachable' : 'off'); st.flags = { party: true, voice: !!f.voice, publicVoice: !!f.publicVoice }; if (f.v && w.engineV && f.v !== w.engineV) return status('version'); }
-    if (w.kind === 'pub' && (first || w.reseat)) { const s = await getJSON(`/seat?train=${w.dep}`); if (me !== gen) return; if (s.error === 410 || s.error === 425) { w.dep = tripOf(); w.reseat = true; return retry(); } if (s.error || s.full || !s.coach) return toSolo(s.full ? 'full' : 'unreachable'); w.room = s.coach; w.reseat = false; }
+    const t0 = nowLocal(), f = await getJSON('/flags'); if (me !== gen) return; if (!f.error && !f.party) return toSolo('off'); if (f.error) { if (first || tries >= RETRY.length + 2) return toSolo('unreachable'); return retry(); }
+    st.flags = { party: true, voice: !!f.voice, publicVoice: !!f.publicVoice }; if (f.v && w.engineV && f.v !== w.engineV) { want = null; return status('version'); }
+    if (first && f.now > 0) S.skew = f.now + (nowLocal() - t0) / 2 - nowLocal(); // a device with a wrong clock still finds the right train
+    if (tripOf() !== w.dep) { w.dep = tripOf(); w.reseat = true; } // the train has gone on while the page was asleep
+    if (w.kind === 'pub' && (first || w.reseat)) { const s = await getJSON(`/seat?train=${w.dep}`); if (me !== gen) return; if (s.error === 410 || s.error === 425) { if ((w.late = (w.late || 0) + 1) > 3) return toSolo('unreachable'); w.dep = tripOf(); w.reseat = true; return retry(); } if (s.error || s.full || !s.coach) return toSolo(s.full ? 'full' : 'unreachable'); w.room = s.coach; w.reseat = false; }
     let sock; try { sock = new WebSocket(wsUrl(w.dep, w.room)); } catch { return retry(); }
     ws = sock; let open = false;
     sock.onopen = () => { if (ws !== sock) return; open = true; sock.send(JSON.stringify({ t: 'hello', key: rider.key, name: w.name, v: w.engineV })); clearInterval(ka); ka = setInterval(() => { if (sock.readyState === 1) { if (sock.kaSent && nowLocal() - sock.kaSent > 70) return sock.close(); /* nothing came back twice: dead */ sock.kaSent ||= nowLocal(); sock.send(KA); } }, 27000); };
     sock.onmessage = e => { if (ws !== sock || typeof e.data !== 'string') return; sock.kaSent = 0; if (e.data === KA) return; let m; try { m = JSON.parse(e.data); } catch { return; } if (m.t === 'welcome') { tries = 0; pinged = nowLocal(); sock.send('{"t":"ping"}'); /* only once seated: before that the room has nobody to answer */ } hear(m); };
     sock.onclose = e => { if (ws !== sock) return; ws = null; clearInterval(ka); const c = e.code;
-      if (!want) return; if (c === 4001) { want = null; return status('moved'); } if (c === 4002) { want = null; return status('version'); } if (c === 4005) return toSolo('off'); if (c === 4009) return toSolo('busy');
+      if (!want) return; if (c === 4001) { want = null; return status('moved'); } if (c === 4002) { want = null; return status('version'); } if (st.status === 'ended') return; /* the summary stays until the rider moves on */ if (c === 4005) return toSolo('off'); if (c === 4009) return toSolo('busy');
       if (c === 4003) { if (w.kind === 'pub' && (w.fulls = (w.fulls || 0) + 1) < 4) { w.reseat = true; return retry(0); } return toSolo('full'); }
-      if (c === 4004) { if (st.status === 'ended') return; /* the summary stays until the rider moves on */ w.dep = tripOf(); w.reseat = true; return retry(0); }
+      if (c === 4004) { w.dep = tripOf(); w.reseat = true; return retry(0); }
       if (c === 4000 || c === 4006 || c === 4008 || c === 1008 || c === 1009) { return toSolo('refused'); }
       if (!open && st.status === 'connecting' && tries >= 2) return toSolo('unreachable'); // never got in: do not keep the rider waiting
       if (tries >= RETRY.length + 2) return toSolo('unreachable'); retry(); };
@@ -98,9 +101,10 @@ export function makeSession({ table, api = API, wsBase } = {}) {
   function closeSocket() { clearTimeout(timer); clearInterval(ka); const s = ws; ws = null; if (s) { s.onclose = s.onmessage = s.onerror = s.onopen = null; try { s.close(1000); } catch { } } if (solo) solo.stop(); }
   // ---- the rider's side
   async function join({ kind = 'pub', code = null, name }) {
-    ++gen; closeSocket(); tries = 0; best = Infinity; st.kind = kind; st.code = kind === 'pvt' ? code : null; st.summary = null; st.you = null; st.seats = []; st.calls = new Map(); st.log = []; st.orders = []; st.roles = st.menu = st.phase = null; st.mode = kind === 'solo' ? 'solo' : 'coach'; st.why = null; status('connecting');
+    const me = ++gen; want = null; closeSocket(); tries = 0; best = Infinity; st.kind = kind; st.code = kind === 'pvt' ? code : null; st.summary = null; st.you = null; st.seats = []; st.calls = new Map(); st.log = []; st.orders = []; st.roles = st.menu = st.phase = null; st.mode = kind === 'solo' ? 'solo' : 'coach'; st.why = null; status('connecting');
     let V = 0; try { V = (await import('./engine.js')).V; } catch { } // also warms the engine for the solo coach
-    want = { kind, code, name, engineV: V, dep: tripOf(nowLocal()), room: kind === 'pvt' ? await roomOf(code) : null };
+    const room = kind === 'pvt' ? await roomOf(code) : null; if (me !== gen) return; // the rider has changed their mind
+    want = { kind, code, name, engineV: V, dep: tripOf(nowLocal()), room };
     if (kind === 'solo') return toSolo('asked'); return connect(true);
   }
   function leave() { ++gen; want = null; closeSocket(); st.mode = null; st.you = null; st.seats = []; st.calls = new Map(); st.summary = null; S.skew = 0; st.why = null; status('idle'); }

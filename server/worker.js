@@ -1,7 +1,7 @@
 // The Worker in front of the party train. Static files never come here (Cloudflare serves them itself, free of charge);
 // only addresses under /api/ do, and addresses that match no file, which get the same 404 as before.
 //   GET /api/health                     is the server there
-//   GET /api/flags                      the owner's switches: { party, voice, publicVoice, v }
+//   GET /api/flags                      the owner's switches: { party, voice, publicVoice, v, now }
 //   GET /api/trains                     the trains that can be boarded and how many people are aboard
 //   GET /api/seat?train=<dep>           the public coach a newcomer should take
 //   GET /api/ice?train=<dep>&coach=<c>  STUN servers; TURN credentials too for a rider with a seat, when the owner has set the keys
@@ -39,7 +39,7 @@ export default {
     const hooks = L.hooksOn(env, url), flags = L.flagsOf(env), skew = hooks ? L.testOpts(url.searchParams).skew || 0 : 0, now = (Date.now() + skew) / 1000;
 
     if (p === '/api/health') return json({ ok: true, v: E.V, now: Date.now() / 1000 });
-    if (p === '/api/flags') return json({ party: flags.party, voice: flags.voice, publicVoice: flags.publicVoice, v: E.V });
+    if (p === '/api/flags') return json({ party: flags.party, voice: flags.voice, publicVoice: flags.publicVoice, v: E.V, now });
 
     if (p === '/api/trains') {
       const t = Date.now(); if (listed && t - listed.at < 15000 && !skew) return json(listed.body, 200, 'public, max-age=15');

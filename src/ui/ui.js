@@ -67,7 +67,7 @@ export async function create(ctx) {
   let party = null; const noParty = ctx.query.has('live') || ctx.query.has('shot');
   Object.assign(api, { toast: t => toast('', t, '', 3600), sound: k => audio.play(k), duck: k => audio.duck(k),
     partying(on) { root.classList.toggle('partying', on); if (on) { hero.stop(true); if (cur || open) api.close(); } else { hash(''); if (riding()) api.mode('orbit'); overview(1.4); } paint(); },
-    party(code) { if (noParty) return; endFilm(); puzzle.stop(); if (open) api.close(); hash('party'); import('../party/index.js').then(m => m.openParty(ctx, api, { table: now.table, code })).then(p => { party = p; }).catch(e => { console.error('party', e); toast('', 'Ride together could not load. Check the connection and try again.', '', 6000); }); },
+    party(code) { if (noParty) return; endFilm(); puzzle.stop(); if (open) api.close(); hash(code ? `party=${code}` : 'party'); import('../party/index.js').then(m => m.openParty(ctx, api, { table: now.table, code })).then(p => { party = p; }).catch(e => { console.error('party', e); toast('', 'Ride together could not load. Check the connection and try again.', '', 6000); }); },
   });
   // ---- the opening shot beside today's train, see hero.js
   const hero = makeHero(ctx, { table: now.table, places, fit: () => fit(), busy: () => !!open && open !== 'more' /* the way to Take a picture on a phone */ || !!cur || film || puzzle.on || riding() || targetT > 0 || !TODAY(ctx.clock.date) || !!wish, home: sec => { hash(''); overview(sec); }, back: () => { if (D.mode === 'orbit' && !D.trip && !film && !puzzle.on && !riding()) overview(1.6); }, changed: () => paint() });

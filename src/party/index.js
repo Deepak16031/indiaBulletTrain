@@ -27,7 +27,7 @@ async function build(ctx, api, { table }) {
   const address = to => { try { history.replaceState(null, '', to ? `#${to}` : location.pathname + location.search); } catch { } };
   const host = {
     aboard: () => crowd,
-    async view(v) { want = v; const T = await ride(); if (!T || !seat) return; if (v === 'cab') return api.mode('cab'); if (v === 'outside') return api.mode('chase'); loadCoach(); coach?.view(v, seat); api.mode('window'); },
+    async view(v) { want = v; if (!seat) return; /* nobody aboard: the rider's own train is left alone */ const T = await ride(); if (!T || !seat) return; if (v === 'cab') return api.mode('cab'); if (v === 'outside') return api.mode('chase'); loadCoach(); coach?.view(v, seat); api.mode('window'); },
     toast: t => api.toast?.(t), sound: k => api.sound?.(k), souvenir: () => api.souvenir(), narrow: () => innerWidth < 760,
     async share(o) { try { if (navigator.share) { await navigator.share(o); return 'shared'; } } catch (e) { if (e?.name === 'AbortError') return 'no'; } try { await navigator.clipboard.writeText(o.url || o.text); api.toast?.('Link copied'); return 'copied'; } catch { return 'no'; } },
     train() { const T = ctx.train, n = T?.next?.(); return { kmh: T ? Math.round(T.v * 3.6) : 0, next: n ? { id: n.id, name: NAMES[n.id]?.en || n.id, eta: T.live ? T.eta : null, d: n.d } : null, dwell: T?.dwell || 0 }; },
@@ -36,11 +36,12 @@ async function build(ctx, api, { table }) {
   party.on?.('open', () => { if (!seat) count(); });
   party.on?.('close', () => { if (!seat && location.hash.startsWith('#party')) address(''); });
   // ---- boarding and leaving
-  function board() { const y = st.you; if (!y || seat === y.seat) return; seat = y.seat; ui.classList.add('partying'); api.partying?.(true); address(st.kind === 'pvt' && st.code ? `party=${showCode(st.code)}` : 'party'); /* a reload comes back to the same party */ ride().then(() => { if (!seat) return; loadCoach(); coach?.enter(seat); host.view(y.role === 'driver' ? 'cab' : inside(want) ? want : 'seat'); }); }
+  const party_ = () => st.code ? `party=${showCode(st.code)}` : 'party';
+  function board() { const y = st.you; if (!y) return; if (ui.classList.contains('partying') && location.hash !== `#${party_()}`) address(party_()); if (seat === y.seat) return; seat = y.seat; ui.classList.add('partying'); api.partying?.(true); address(party_()); /* a reload comes back to the same party */ ride().then(() => { if (!seat) return; loadCoach(); coach?.enter(seat); host.view(y.role === 'driver' ? 'cab' : inside(want) ? want : 'seat'); }); }
   function alight() { if (!seat) return; seat = 0; people = []; ctx.skew = 0; coach?.leave(); ui.classList.remove('partying'); api.partying?.(false); }
   session.on('change', () => {
     if (st.mode === 'coach') ctx.skew = session.skew;
-    if (st.you && (st.status === 'aboard' || st.status === 'reconnecting' || st.status === 'ended')) board(); else if (st.status === 'idle' || st.status === 'moved' || st.status === 'version' || st.status === 'off') alight();
+    if (st.you && (st.status === 'aboard' || st.status === 'reconnecting' || st.status === 'ended')) board(); else if (st.status === 'idle' || st.status === 'moved' || st.status === 'version' || st.status === 'off') { alight(); if (st.status !== 'idle') address(party_()); /* Reload and Ride here lead back to the same party */ }
     if (seat) stage.setPeople(st.seats.map(p => ({ seat: p.seat, hue: hue(p.seat), role: p.role || null, sim: !!p.sim, standing: p.role === 'tt' || p.role === 'pantry' })));
   });
   session.on('fx', m => { if (m.kind === 'horn') { api.sound?.('horn'); if (ctx.train) ctx.train.flash = 1; } else if (m.kind === 'chime' || m.kind === 'chart') api.sound?.('chime'); else if (m.kind === 'flag') stage.act('wave', m.seat); });

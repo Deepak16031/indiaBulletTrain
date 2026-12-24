@@ -173,8 +173,8 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
     setText(tk.when, `${fill(T.from, { time: clockText(tr.dep), station: stationName(a.id) })}. ${w}`); if (party) setText(tk.code, showCode(party));
     const n = host.aboard?.(); show(tk.many, n > 0); if (n > 0) setText(tk.many, fill(WELCOME.platform.aboard, { n }));
   }
-  function go(w) { want = w; keep(); if (!rider.agreed) boarding('notice'); else join(); }
-  function join() { boarding('wait'); muted.clear(); S.join({ kind: want.kind, code: want.code || null, name: nameNow(want.kind === 'pvt') }); }
+  function go(w) { want = w; if (!rider.agreed) boarding('notice'); else join(); }
+  function join() { keep(); boarding('wait'); muted.clear(); S.join({ kind: want.kind, code: want.code || null, name: nameNow(want.kind === 'pvt') }); }
   const again = () => { want ||= { kind: st.kind || 'pub', code: st.code, from: 'home' }; join(); };
   function cancel() { S.leave(); boarding(want?.from || 'home'); }
   function leave() { talk?.leave(); api.close(); }
@@ -310,7 +310,7 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
     else { if (view === DUTY[m.role]) setView('seat'); note(m.ev === 'over' ? `${fill(WELCOME.shift.over, { role })}${earned > 0 ? ` ${fill(T.earned, { n: earned })}` : ''}` : WELCOME.shift[m.ev], true, 4); } } };
   S.on('shift', word.shift);
   S.on('wallet', m => { if (st.you?.role && m.d > 0 && m.why !== 'stamp') earned += m.d; if (!m.d) return; setText(delta, m.d > 0 ? fill(T.plus, { n: m.d }) : `−${-m.d}`); delta.getAnimations?.().forEach(a => a.cancel()); delta.animate(still.matches ? [{ opacity: 1 }, { opacity: 1, offset: .8 }, { opacity: 0 }] : [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none', offset: .15 }, { opacity: 1, transform: 'none', offset: .8 }, { opacity: 0, transform: 'translateY(-4px)' }], { duration: 1500, easing: 'cubic-bezier(.23,1,.32,1)' }); });
-  S.on('welcome', () => { for (const s of st.you?.mutes || []) muted.add(s); for (const s of st.you?.stamps || []) book.add('stamps', s); if (st.status === 'ended') return; const k = host.train?.()?.kmh || 0; if (panel?.mid) { view = DUTY[st.you?.role] || 'seat'; host.view?.(view); note(st.phase?.p === 'boarding' ? WELCOME.platform.hands : k > 5 ? fill(WELCOME.late, { kmh: Math.round(k) }) : WELCOME.lateStanding, true, 4); hide(false); hud.hidden = false; dChart.focus({ preventScroll: true }); } });
+  S.on('welcome', () => { muted.clear(); for (const s of st.you?.mutes || []) muted.add(s); for (const s of st.you?.stamps || []) book.add('stamps', s); if (st.status === 'ended') return; const k = host.train?.()?.kmh || 0; if (panel?.mid) { view = DUTY[st.you?.role] || 'seat'; host.view?.(view); note(st.phase?.p === 'boarding' ? WELCOME.platform.hands : k > 5 ? fill(WELCOME.late, { kmh: Math.round(k) }) : WELCOME.lateStanding, true, 4); hide(false); hud.hidden = false; dChart.focus({ preventScroll: true }); } });
   S.on('full', () => { if (st.kind === 'pub') host.toast?.(WELCOME.errors.full); });
   S.on('log', m => { if (told && told.key === `${m.src} ${m.id}` && performance.now() - told.at < 2500) return; /* the call card has just said it to this rider */ if (m.v?.name && muted.has(m.v.seat)) return; note(textOf(m.src, m.id, m.v), false, 1, m.src === 'LOG'); });
   S.on('said', m => { if (muted.has(m.seat)) return; const p = st.seats.find(s => s.seat === m.seat), who = m.pa ? roleOf('announcer') : m.seat === st.you?.seat ? T.you : m.sim ? find(BOTS, m.bot)?.name || RULES.simulated : personName(p); note(`${who}: ${textOf(m.src, m.line, {})}`, false, 2); const b = bay.querySelector(`[data-seat="${m.seat}"]`); if (b && !still.matches) b.firstChild.animate([{ transform: 'none' }, { transform: 'translateY(-4px)', offset: .3 }, { transform: 'none' }], { duration: 240, easing: 'ease-out' }); });

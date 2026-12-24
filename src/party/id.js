@@ -4,7 +4,7 @@ const KEY = 'line508.rider', CODE = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 32 sy
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 const rand = n => crypto.getRandomValues(new Uint8Array(n));
 let mem = null; // private windows may refuse storage: then the rider lasts as long as the page
-function load() { if (mem) return mem; try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && typeof o.key === 'string' && /^[0-9a-f]{32}$/.test(o.key)) return mem = o; } catch { } return mem = save({ key: hex(rand(16)), since: Math.floor(Date.now() / 1000) }); }
+function load() { if (mem) return mem; try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && typeof o.key === 'string' && /^[0-9a-f]{32}$/.test(o.key)) return mem = o; } catch { } return mem = { key: hex(rand(16)), since: Math.floor(Date.now() / 1000) }; /* kept in memory only: written down when the rider joins and something is set */ }
 function save(o) { mem = o; try { localStorage.setItem(KEY, JSON.stringify(o)); } catch { } return o; }
 export const rider = {
   get key() { return load().key; },
