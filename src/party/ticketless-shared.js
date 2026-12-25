@@ -16,7 +16,7 @@
 //   tip      seat            uncaught rider, once: point the TT at that rider
 //   bolt                     uncaught rider, once
 //   check    seat, d         TT: that rider is within CHECK_D on the TT's screen; d = the metres there (optional), which count while the engine is unsure of a place
-//   off                      TT or the rider in the ring: they are more than BREAK_D apart
+//   off                      TT or the rider in the ring: they are more than BREAK_D apart. `far` while the engine is sure that they are not: the page asks again
 //   whistle  coach: 3..5     TT, WHISTLES times: the coach the TT stands in
 //   block    gate: 3 | 4     caught rider, every BLOCK_GAP s: a door of the coach they stand in
 //   excuse   pick: id        caught rider: one of you.excuses.ids, before you.excuses.until (else the first one is taken)
@@ -93,7 +93,7 @@
 // trainplan.js          plan.hush(on)                 no friends and no simulated passengers on the plan          plan.flash(i, ms)   data-flash on the cell of coach i
 // audio.js              play(kind, vol = 1)           new kinds: 'hiccup' 'whistle' 'thunk' 'caught'
 // coaches.js            track(prev | null, mv, now) -> track      spotAt(track, now) -> { x, z }     where a rider probably is: moves towards the last target of `mv` at walk or run speed
-// the hosts             apply(state, ev, now, pl)     pl = { [pid]: { x, z, slack } } (coaches.js placeAt(); slack: metres it may be wrong by) while state.tl is there; a pid without a place, or no pl: distances are not checked
+// the hosts             apply(state, ev, now, pl)     pl = { [pid]: { x, z, slack } } (coaches.js placeAt(); slack: metres it may be wrong by) while state.tl is there; no pl: distances are not checked; a pid without a place is too far for a check, a stamp, a pass and an `off` of its own, but others may still check it
 // session.js            S.state.tl = the public body plus `you`, kept with reduce(); the messages are heard as S.on('tl', m => ...)
 // ticketless.js         makeTicketless({ session, coach: () => coach, host, stage, nameOf }) -> { banner, pad, tags, play, panel, busy, tap(seat) -> bool, update(dt) }
 //
@@ -143,8 +143,8 @@ export const EXCUSES = ['chai', 'pant', 'mummy', 'drop', 'phone', 'platform', 'a
 export const CAUGHT_LINES = ['story', 'face'], CALLS = ['notme', 'thatone', 'help', 'ttaagaya'];
 export const HINTS = { tt: ['wrong', 'whistle', 'nextdoor', 'flash'], rider: ['bolt', 'fake', 'stamp', 'pass'], caught: ['block'] };
 // playing: not while you play (hand, accept) or a round is open (start) · few: under 2 riders · late: the train arrives soon · far: too far away · early: no check in the first HOLD s, no stamp or block so soon ·
-// spent: used up, or the same machine twice · phase: not now, not in your role or state · shared: only in a private or solo coach. The engine's own codes for the rest: busy (a ring is open) seat pick what slow ended
-export const ERRORS = ['playing', 'few', 'late', 'far', 'early', 'spent', 'phase', 'shared'];
+// spent: used up, or the same machine twice · phase: not now, not in your role or state · shared: only in a private or solo coach · shut: a check through a door that is shut for the TT. The engine's own codes for the rest: busy (a ring is open) seat pick what slow ended
+export const ERRORS = ['playing', 'few', 'late', 'far', 'early', 'spent', 'phase', 'shared', 'shut'];
 
 // ----------------------------------------------------------------------------------------------------- helpers
 export const playCoach = z => Math.max(LO, Math.min(HI, coachOf(z)));
