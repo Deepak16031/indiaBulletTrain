@@ -43,7 +43,7 @@ function sensibleActions(state, me) {
   if (puller) return facts.others.length;
   const suspects = Object.values((facts.v3 ? suspicion3 : suspicion)(facts)).filter((p) => p > 0).length;
   if (state.phase === 'vote') return facts.saw ? 1 : suspects + 1; // or nobody
-  if (facts.v3) return (facts.ours ? count(facts.sure) : facts.mates.length) + (facts.mayLook ? suspects : 0) + Math.max(1, suspects); // to vouch, to look at, to blame
+  if (facts.v3) return (facts.ours ? [facts.sure ?? []].flat().length : facts.mates.length) + (facts.mayLook ? suspects : 0) + Math.max(1, suspects); // to vouch, to look at, to blame
   const friends = facts.places.includes(facts.myPlace) ? 0 : facts.mates.length;
   const looks = facts.saw ? 1 : suspects; // a look can also convince the others
   return friends + looks + count(suspects > 0);

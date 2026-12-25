@@ -43,27 +43,25 @@ export function roam(view, rng, { eats = view.facts.sim ? 0 : 0.6 } = {}) {
 export function suspicion3(facts) {
   const list = names(facts);
   const weight = Object.fromEntries(facts.others.map((o) => [o.name, o.lot]));
-  const mine = { from: facts.me, ours: facts.ours, mates: facts.mates, ate: facts.ate, sure: facts.sure };
+  const mine = { from: facts.me, ours: facts.ours, mates: facts.mates, ate: facts.ate, sure: facts.sure, gave: facts.gave };
   const stories = [mine, ...(facts.shared ?? []).filter((r) => r.from !== facts.me)];
   const scene = stories.find((r) => r.ours && r.mates.length + (r === mine ? 0 : 1) > 0 && (r === mine || r.mates.length));
   if (scene) for (const n of list) if (!scene.mates.includes(n) && n !== scene.from) weight[n] = 0;
   for (const r of stories) {
-    if (r.sure) {
-      if (r.sure in weight) weight[r.sure] = 0;
-      if (r.from in weight) weight[r.from] = 0; // the other one says so too
-    }
+    for (const n of [r.sure ?? []].flat()) if (n in weight) weight[n] = 0;
+    if (r.sure && !facts.v4 && r.from in weight) weight[r.from] = 0; // v3: the other one says so too
     if (r.ours) continue;
     for (const n of r.mates) if (n in weight) weight[n] = 0;
     if (r !== mine && !r.mates.length && r.from in weight) weight[r.from] *= ALONE;
   }
-  const ate = new Set(stories.flatMap((r) => r.ate));
+  const ate = new Set(stories.flatMap((r) => [...r.ate, ...(r.gave ? [r.gave] : []), ...(facts.v4 ? [r.sure ?? []].flat() : [])]));
   const seen = new Set(stories.flatMap((r) => [...r.mates, ...(r.mates.length && r !== mine ? [r.from] : [])]));
   const looked = new Set();
   const heard = new Set();
   for (const s of facts.says) {
     if (s.kind === 'look' && s.to in weight && !looked.has(s.to)) {
       looked.add(s.to);
-      weight[s.to] *= !s.oily ? 0 : facts.oilTells ? 100 : ate.has(s.to) ? 1 : 1 / (seen.has(s.to) ? NEVER_ATE : UNSEEN);
+      weight[s.to] *= !s.oily ? 0 : facts.oilTells ? 100 : ate.has(s.to) ? 1 : 1 / (seen.has(s.to) && !facts.v4 ? NEVER_ATE : UNSEEN);
     }
     // Saying it louder makes it no truer.
     const key = `${s.kind}:${s.from}:${s.to}`;
@@ -87,12 +85,16 @@ function top(odds, rng) {
 }
 const lookedAt = (facts) => facts.says.filter((s) => s.kind === 'look').map((s) => s.to);
 
+/** The sims judge: show them the hands of the other one too, once. */
+const showsHands = (facts) => facts.jury && facts.mayLook && facts.asked === 1;
+
 function ask(facts, rng) {
   const odds = suspicion3(facts);
   const first = top(odds, rng);
+  if (showsHands(facts)) return at('look', first.name);
   if (first.odds > 0.7) return at('blame', first.name);
   const vouched = facts.says.filter((s) => s.kind === 'vouch').map((s) => s.to);
-  const friends = (facts.ours ? [facts.sure].filter(Boolean) : facts.mates).filter((n) => !vouched.includes(n));
+  const friends = (facts.ours ? [facts.sure ?? []].flat() : facts.mates).filter((n) => !vouched.includes(n));
   const open = Object.fromEntries(Object.entries(odds).filter(([n, p]) => p > 0 && !lookedAt(facts).includes(n)));
   if (friends.length && rng.chance(0.5)) return at('vouch', rng.pick(friends));
   if (facts.mayLook && Object.keys(open).length) return at('look', top(open, rng).name);
@@ -115,6 +117,7 @@ export function group3(facts, rng) {
   if (facts.phase === 'vote') return worthIt(top(odds, rng), facts.points);
   const open = Object.keys(odds).filter((n) => odds[n] > 0 && !lookedAt(facts).includes(n)).sort((a, b) => odds[b] - odds[a] || (a < b ? -1 : 1));
   const sure = top(odds, rng);
+  if (showsHands(facts)) return at('look', sure.name);
   if (facts.mayLook && open.length && sure.odds < 0.95) return at('look', open[facts.rank % open.length]);
   return sure.odds > 0.6 ? at('blame', sure.name) : { action: 'quiet' };
 }
@@ -134,11 +137,13 @@ export function persona3(facts, rng) {
     if (accused) return at('point', accused.to);
     return dirty.length ? at('point', rng.pick(dirty)) : { action: 'nobody' };
   }
-  const open = [...fasting, ...could.filter((n) => ate.has(n))].filter((n) => !(n in hands));
-  if (facts.mayLook && open.length) return at('look', open[facts.rank % open.length]);
-  const guilty = could.filter((n) => hands[n] && !ate.has(n));
+  if (showsHands(facts)) return at('look', rng.pick(could));
+  const guilty = fasting.filter((n) => hands[n]);
   if (guilty.length) return at('blame', guilty[0]);
-  return facts.asked && could.length < 3 ? at('blame', rng.pick(could)) : { action: 'quiet' };
+  const open = fasting.filter((n) => !(n in hands));
+  if (facts.mayLook && open.length) return at('look', open[facts.rank % open.length]);
+  // No hands left that could tell anything: shout a name, unless somebody already did.
+  return facts.says.some((s) => s.kind === 'blame') ? { action: 'quiet' } : at('blame', rng.pick(could));
 }
 
 // ---------- pulling ----------
@@ -168,6 +173,11 @@ export const pullWhen = (chance, eats = 1.2) => ({
 
 const friendsHere = (facts) => facts.here.filter((p) => !facts.friendly || !p.sim).length;
 export const pullers3 = {
-  careful: pullWhen((facts) => (facts.oily || facts.oilTells ? [0.1, 0.2, 0.95][Math.min(friendsHere(facts), 2)] : 0.05)),
+  careful: pullWhen((facts) => {
+    if (!facts.oily && !facts.oilTells) return 0.05;
+    // Two friends as company; when there is only one in the game, that one will do.
+    if (facts.friendly && facts.others.length === 1) return friendsHere(facts) ? 0.95 : 0.1;
+    return [0.1, 0.2, 0.95][Math.min(friendsHere(facts), 2)];
+  }),
   careless: pullWhen(() => 0.6, 0),
 };

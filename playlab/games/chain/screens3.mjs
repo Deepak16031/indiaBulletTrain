@@ -3,10 +3,10 @@ import { AWARD_WORDS } from './content.mjs';
 import { laterTurns } from './ride3.mjs';
 import { all, coachesOfHalf, coachExists, halfOf, humansOf, investigates, jury, label, matesOf, mayPull, others, roleOf, suspectsOf } from './state.mjs';
 
-const listed = (people) => people.map(label).join(', ');
+export const listed = (people) => people.map(label).join(', ');
 const either = (people) => people.map(label).join(' or ');
-const signed = (n) => (n > 0 ? `+${n}` : String(n));
-const friendsOnly = (state) => state.humans.length > 1;
+export const signed = (n) => (n > 0 ? `+${n}` : String(n));
+export const friendsOnly = (state) => state.humans.length > 1;
 /** Who could still be the puller, as everybody can work out: who was caught has had the turn. */
 const candidates = (state, me) => suspectsOf(state).filter((p) => p !== me && !p.caught);
 
@@ -42,14 +42,14 @@ function rideActions(state, me) {
 
 const names = (people) => people.map((p) => p.name);
 
-const askActions = (state, me) => [
+export const askActions = (state, me) => [
   { id: 'quiet', label: 'press nothing, just talk', default: true },
   ...(investigates(state, me) && !me.sim && !me.looked ? [{ id: 'look', label: 'look at the hands of one person (once per stop); everybody sees the answer', args: { name: names(suspectsOf(state).filter((p) => p !== me)) } }] : []),
   { id: 'vouch', label: 'tell all: "This person was with me: innocent!"', args: { name: names(others(state, me)) } },
   { id: 'blame', label: 'tell all: "It was this person!"', args: { name: names(others(state, me)) } },
 ];
 
-const voteActions = (state, me) => [
+export const voteActions = (state, me) => [
   { id: 'nobody', label: 'point at nobody', default: true },
   { id: 'point', label: 'point at one person; nobody sees it before the end', args: { name: names(suspectsOf(state).filter((p) => p !== me)) } },
 ];
@@ -103,7 +103,7 @@ function hintFor(state, me) {
 }
 
 /** "2 friends, 1 sim": enough to choose where to go. */
-function crowd(state, coach) {
+export function crowd(state, coach) {
   const there = all(state).filter((p) => p.coach === coach);
   const [friends, sims] = [there.filter((p) => !p.sim).length, there.filter((p) => p.sim).length];
   return [friends && `${friends} friend${friends === 1 ? '' : 's'}`, sims && `${sims} sim${sims === 1 ? '' : 's'}`].filter(Boolean).join(', ') || 'empty';
@@ -140,7 +140,7 @@ function stopLines(state, me) {
   return [...lines, ...said(state)];
 }
 
-function said(state) {
+export function said(state) {
   const gather = (kind, text) => [...new Set(state.says.filter((s) => s.kind === kind).map(text))].join(', ');
   const [clean, oily] = [false, true].map((x) => [...new Set(state.says.filter((s) => s.kind === 'look' && s.oily === x).map((s) => s.to))].join(', '));
   const vouched = gather('vouch', (s) => `${s.from} for ${s.to}`);
@@ -153,7 +153,7 @@ function said(state) {
 }
 
 /** The knowledge of the screens above, for bots. */
-function factsFor(state, me) {
+export function factsFor(state, me) {
   const { stop, params } = state;
   const pool = suspectsOf(state).filter((p) => p !== me);
   const inPool = (people) => people.filter((p) => pool.includes(p)).map((p) => p.name);

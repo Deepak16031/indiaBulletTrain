@@ -3,14 +3,18 @@
 import { AWARD_WORDS, roleText } from './content.mjs';
 import { laterTurns } from './ride3.mjs';
 import { resultScreen3, view3 } from './screens3.mjs';
+import { resultScreen4, view4 } from './screens4.mjs';
 import { all, coachesOfHalf, coachExists, guardsOf, halfOf, steps, humansOf, investigates, label, matesOf, mayPull, others, playing, roleOf } from './state.mjs';
 
+const VIEWS = { share: view3, plates: view4 };
+const RESULTS = { share: resultScreen3, plates: resultScreen4 };
+
 export function view(state, id) {
-  if (state.params.ride === 'share' && playing(state)) return view3(state, state.people[id]);
+  if (VIEWS[state.params.ride] && playing(state)) return VIEWS[state.params.ride](state, state.people[id]);
   const me = state.people[id];
   const over = state.phase === 'over';
   if (over || state.phase === 'result') {
-    return { over, screen: (state.params.ride === 'share' || (over && state.order) ? resultScreen3 : resultScreen)(state, me, over), actions: over ? [] : resultActions(state, me), facts: { phase: 'result' } };
+    return { over, screen: (over && state.told.length && state.rounds.some((r) => VIEWS[r.ride]) ? resultScreen3 : RESULTS[state.params.ride] ?? resultScreen)(state, me, over), actions: over ? [] : resultActions(state, me), facts: { phase: 'result' } };
   }
   const actions = { ride: rideActions, ask: askActions, vote: voteActions }[state.phase](state, me);
   const clear = state.params.clear;

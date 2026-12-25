@@ -70,7 +70,7 @@ export function rideShare(turn) {
 }
 
 /** At most one sentence each about eating, coming and going. */
-function seePeople(state, me, before) {
+export function seePeople(state, me, before) {
   const rest = all(state).filter((p) => p !== me);
   const [was, is] = [before[me.id], me.coach];
   const names = (list) => list.map(label).join(', ');

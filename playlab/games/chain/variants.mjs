@@ -62,6 +62,18 @@ const v3 = {
   points: { friend: 2, sim: 1, right: 5, wrong: -2, away: 15, onTime: 2, caught: -5, oneChai: true },
 };
 
+/** After the third pilot: anybody can be the puller again, the truth comes after every round, and a plate always works. */
+const v4 = {
+  ...v3,
+  ride: 'plates', // who offers a plate eats it with the other one, whatever that one does
+  turns: 'lot', // a human, drawn afresh in every round; the lot is halved for who has pulled
+  simLot: 0,
+  secretAway: false,
+  startTogether: true, // in the first two coaches
+  coaches: 3,
+  swear: false,
+};
+
 const candidate = (expect, params) => ({ mutant: false, expect, params });
 const mutant = (expect, params) => ({ mutant: true, expect, params });
 /** Two rules in one game: one round each, for a comparison by the same players. */
@@ -84,6 +96,16 @@ const all = {
   'v3-m-idle': mutant('everybody is bored on the ride: there is only waiting', { ...v3, idle: true, snackP: 0.35 }),
   'v3-m-oil': mutant('the puller feels doomed: one look at the hands settles it', { ...v3, oilTells: true }),
 
+  v4: candidate('everybody eats together, anybody can be the puller again, and the truth is told after the shouting', v4),
+  'v4-m-idle': mutant('everybody is bored on the ride: there is only waiting', { ...v4, idle: true, snackP: 0.35 }),
+  'v4-m-oil': mutant('the puller feels doomed: one look at the hands settles it', { ...v4, oilTells: true }),
+
+  'p-v4-v3': pair(['v4', 'v3'], false, 'round 1 is better: sharing works, and the truth comes at once'),
+  'p-v3-v4': pair(['v3', 'v4'], false, 'round 2 is better: sharing works, and the truth comes at once'),
+  'p-v4-idle': pair(['v4', 'v4-m-idle'], true, 'round 1 is better: in the other one the ride is only waiting'),
+  'p-idle-v4': pair(['v4-m-idle', 'v4'], true, 'round 2 is better: in the other one the ride is only waiting'),
+  'p-v4-oil': pair(['v4', 'v4-m-oil'], true, 'round 1 is better: in the other one the hands give the puller away'),
+  'p-oil-v4': pair(['v4-m-oil', 'v4'], true, 'round 2 is better: in the other one the hands give the puller away'),
   'p-v3-v2': pair(['v3', 'v2'], false, 'round 1 is better: a choice of people on the ride, clues to argue with'),
   'p-v2-v3': pair(['v2', 'v3'], false, 'round 2 is better: a choice of people on the ride, clues to argue with'),
   'p-v3-idle': pair(['v3', 'v3-m-idle'], true, 'round 1 is better: in the other one the ride is only waiting'),
@@ -104,12 +126,12 @@ export const variants = Object.fromEntries(Object.entries(all).map(([rules, vari
 /** The parameters of every round of a game. */
 export function roundsOf(params, humans) {
   // v3: as many rounds as humans, so that everybody pulls once.
-  if (params.turns === 'once') {
+  if (params.turns) {
     const rounds = humans === 1 ? 3 : Math.min(humans, MOST_ROUNDS);
     return Array.from({ length: rounds }, () => ({ ...params, rounds }));
   }
   if (!Array.isArray(params.rounds)) return Array.from({ length: params.rounds }, () => params);
   // Next to a round of v3 the other one has a human puller too, and says so.
-  const friends = humans > 1 && params.rounds.some((name) => variants[name].params.turns === 'once') ? { friendsPull: true, simLot: 0 } : {};
+  const friends = humans > 1 && params.rounds.some((name) => variants[name].params.turns) ? { friendsPull: true, simLot: 0 } : {};
   return params.rounds.map((name) => ({ ...base, ...variants[name].params, rounds: params.rounds.length, ...friends }));
 }

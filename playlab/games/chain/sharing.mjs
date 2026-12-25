@@ -9,7 +9,7 @@ import { group3, persona3 } from './bots3.mjs';
 const report = ({ me, myPlace, mates, sawDeliver, guarded, watchedInVain, known, saw }) => ({ from: me, coach: myPlace, mates, sawDeliver, guarded: guarded || watchedInVain, known, saw });
 
 /** v3: everybody tells a story, the puller too: the truth where a friend could object, else "it was not my coach". */
-const story = ({ me, ours, mates, ate, sure, role }) => ({ from: me, sure, ours: ours && (role !== 'puller' || mates.length > 0), mates, ate });
+const story = ({ me, ours, mates, ate, sure, gave, role }) => ({ from: me, sure, gave, ours: ours && (role !== 'puller' || mates.length > 0), mates, ate });
 
 /** Plays games in which the passengers share everything. Returns {stops, away, right, fingers, byRound}. */
 export function playShared({ rules, variant, players, games, accuser = 'group', puller = 'clue+careful' }) {
@@ -21,7 +21,7 @@ export function playShared({ rules, variant, players, games, accuser = 'group', 
     let state = rules.setup({ players: seats, seed, params: paramsOf(rules, variant) });
     for (let n = 0; !rules.over(state); n++) {
       const views = seats.map(({ id }) => [id, rules.view(state, id)]);
-      const three = state.params.ride === 'share';
+      const three = ['share', 'plates'].includes(state.params.ride);
       const team = views.filter(([id, v]) => id !== state.puller && (three ? v.facts.says : v.facts.places));
       const reports = three ? views.filter(([, v]) => v.facts.says).map(([, v]) => story(v.facts)) : team.map(([, v]) => report(v.facts));
       const moves = Object.fromEntries(views.map(([id, view]) => {

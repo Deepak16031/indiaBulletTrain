@@ -4,6 +4,7 @@ import { ANNOUNCEMENTS, COACH_NAMES, SIM_NAMES } from './content.mjs';
 import { bots } from './bots.mjs';
 import { view } from './screens.mjs';
 import { drawTurns, rideShare, swapTurns } from './ride3.mjs';
+import { rideTogether, seatTogether, servePlates } from './ride4.mjs';
 import { award, log, tell, tellAll } from './turn.mjs';
 import { roundsOf } from './variants.mjs';
 import { all, byName, coachesOfHalf, guardsOf, halfOf, humansOf, steps, investigates, label, matesOf } from './state.mjs';
@@ -70,6 +71,7 @@ function startRound(state) {
     if (params.errands !== 'person') person.errand = newErrand(state, person, rng);
   }
   if (params.errands === 'person') for (const person of people) person.errand = newErrand(state, person, rng); // now everybody has a place
+  if (params.startTogether) seatTogether(state, rng);
   meet(state);
   // Only now, so that the lots on the screens are those of this draw.
   state.people[state.puller].turns += 1;
@@ -108,9 +110,12 @@ function ride(turn) {
   }
   const puller = state.people[state.puller];
   if (actionOf(puller) === 'pass') (state.order ? swapTurns : passLot)(turn, puller);
-  if (actionOf(puller) === 'pull') return pull(turn, puller);
-  if (state.params.ride === 'share') {
-    rideShare(turn);
+  if (actionOf(puller) === 'pull') {
+    if (state.params.ride === 'plates') servePlates(turn, true);
+    return pull(turn, puller);
+  }
+  if (['share', 'plates'].includes(state.params.ride)) {
+    (state.params.ride === 'share' ? rideShare : rideTogether)(turn);
     meet(state);
     if (state.step >= state.params.rideSteps) onTime(turn);
     return;
@@ -231,6 +236,7 @@ function pull(turn, puller) {
   state.phase = 'ask';
   if (params.tellCoach) {
     state.stop.pairs = params.swear ? pairsOf(turn) : {};
+    state.stop.gave = turn.gave ?? {};
     for (const p of all(state)) {
       p.news = [];
       tell(p, 'SCREECH! Somebody pulled the chain! The train stops.');
