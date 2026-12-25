@@ -789,7 +789,7 @@ export const TICKETLESS = freeze({
     staff: 'Staff only during Ticketless', shut: 'The TT whistled: this door is shut for {sec} s', blocked: '{who} holds this door shut',
   },
   excuseCard: { title: 'Pakde gaye! Pick your excuse.', note: 'The whole train hears it.' },
-  tip: { title: 'Snitch on a rider', text: 'Once a round. If the TT catches them soon you get +{samosa} for a samosa, but not the +{team} of the team.', none: 'Nobody is left to snitch on.', no: 'Keep quiet' },
+  tip: { title: 'Snitch on a rider', text: 'Once a round. If the TT then catches them, you get +{samosa} for a samosa, but not the +{team} of the team.', none: 'Nobody is left to snitch on.', no: 'Keep quiet' },
   help: { title: 'Ticketless', lines: ['Riders with no ticket hiccup. Riders see a blue drop on them, the TT does not.', 'A ticket holder can fake one hiccup, or give the ticket away.', 'Stamps in {n} different coaches make you safe. Each pays +{pay}.', 'When the TT checks you: run away or bolt before the ring closes.', 'One ticketless rider gets away: +{team} for every rider.'], leave: 'Leave the round', back: 'Back to the round', close: 'Close' },
   excuses: [
     { id: 'chai', text: 'Ticket chai mein gir gaya. It fell in the chai!' }, { id: 'pant', text: 'My ticket is in the other pant.' }, { id: 'mummy', text: 'Mummy has the ticket. Mummy is at home.' }, { id: 'drop', text: 'I am only here to drop my friend.' },
@@ -803,7 +803,7 @@ export const TICKETLESS = freeze({
     why: { none: 'No ticketless rider is left to catch.', checks: 'The TT has no checks left.', time: 'Time is up.', left: 'Too few players are left.' },
     yours: 'Your round', got: '{n} chillar', bare: 'Who had no ticket', fate: { caught: 'Caught', safe: 'Earned a ticket with stamps', free: 'Never caught', left: 'Left the round', given: 'Got a ticket from a friend' },
     passes: 'Tickets given', pass: '{who} gave a ticket to {whom}.',
-    tips: 'Tips', informer: '{who} gave {whom} away with a secret tip. Informer!', decoy: '{who} pointed the TT at {whom}, who had a ticket. Decoy!', none: '{who} pointed the TT at {whom}, but it led to no catch.',
+    tips: 'Tips', informer: '{who} gave {whom} away with a secret tip. Informer!', decoy: '{who} pointed the TT at {whom}, who had a ticket. Decoy!', none: '{who} pointed the TT at {whom}, who was not caught.',
     excuses: 'Excuses', pay: 'Chillar, play money', total: 'The match so far', next: 'Next TT: {who}', nextSim: 'Next TT: a simulated passenger',
     again: 'Again', more: 'Play another match', leave: 'Leave', in: 'You are in. Next round in {sec} s.', wait: 'Next round in {sec} s', alone: 'Press Again: the next round starts at once', waitLast: 'This closes in {sec} s',
     stamps: 'Stamps: {n}, +{pay} each', parts: { stamp: 'Stamps', team: 'A ticketless rider got away', samosa: 'Samosa for a tip', catch: 'Catches', all: 'All ticketless riders caught', wrong: 'Wrong checks' }, nothing: 'Nothing this time',
