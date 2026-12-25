@@ -63,14 +63,19 @@ export async function create(ctx) {
   // Automatic resolution: the median of 45 frames decides. Over 20 ms the render scale drops a step at once; at a steady 17.5 ms or less it
   // climbs back a step after a wait, and the wait doubles each time a climb had to be undone. The canvas keeps its size. Never under ?shot.
   const STEPS = [1, .85, .72, .6, .5], times = [], auto = ctx.autoScale = { on: !ctx.query.has('shot'), step: 0, wait: 4, median: 0, target: 16.7 }; let since = 0, climbed = 0, probe = 0, slow = 0;
+  // Phones: a ride that cannot hold 60 pictures a second is given a steady 30 instead, at full sharpness. Chasing 60 heats a phone until it slows itself down (an iPhone 15 Plus
+  // went from 13 to 45 ms a picture within a minute), and a pace that wanders looks worse than an even one. The map keeps its full rate. main.js reads ctx.pace.
+  let calm = false; ctx.pace = 1; function pace() { if (!mobile || !auto.on) return; const want = calm && ctx.director?.mode !== 'orbit' ? 2 : 1; if (want === ctx.pace) return; ctx.pace = want; auto.target = want > 1 ? 33.3 : 16.7; auto.step = 0; quality.dpr = base; times.length = 0; since = climbed = probe = slow = 0; auto.wait = 4; }
   function autoScale(ms) {
+    pace();
     if (!auto.on || ctx.paused || !ctx.ready || ms > 250 || document.hidden) { times.length = 0; return; }
     since += ms / 1000; times.push(ms); if (times.length < 45) return; times.sort((a, b) => a - b); const m = auto.median = times[22], even = times[40] - times[4] < 3; times.length = 0;
     const floor = mobile ? .7 : .75, go = d => { const v = max(floor, base * STEPS[auto.step + d]); if (STEPS[auto.step + d] === undefined || v === quality.dpr) return false; auto.step += d; quality.dpr = v; since = 0; return true; };
     // Low Power Mode and battery savers hold the page at an even 30 frames a second. Fewer pixels cannot change that, so try the lowest step once: if the pace stays, it is the display's own
-    if (probe) { const same = abs(m - probe) < 1.5; probe = 0; if (same) { auto.target = m; go(-auto.step); return; } } else if (m < 20) auto.target = 16.7;
+    if (probe) { const same = abs(m - probe) < 1.5; probe = 0; if (same) { auto.target = m; go(-auto.step); return; } } else if (m < 20 && ctx.pace < 2) auto.target = 16.7;
     else if (even && m > 31.5 && m < 35 && auto.target < 20) { probe = m; go(STEPS.length - 1 - auto.step); return; }
     if (m <= auto.target * 1.2) slow = 0; else if (++slow < 3 && ctx.mods.terrain && !ctx.mods.terrain.idle) return; // loading makes frames late for a moment; that alone is no reason to blur
+    if (mobile && ctx.pace < 2 && auto.step > 0 && auto.target < 20 && m > 20 && ctx.director?.mode !== 'orbit') { calm = true; return pace(); }
     if (m > auto.target * 1.2) { slow = 0; if (auto.step < STEPS.length - 1 && go(1) && climbed) { auto.wait = min(120, auto.wait * 2); climbed = 0; } }
     else if (m < auto.target * 1.05 && auto.step > 0 && since > auto.wait) climbed = go(-1) ? 1 : 0;
     else if (climbed && since > 10) { climbed = 0; auto.wait = max(4, auto.wait / 2); }

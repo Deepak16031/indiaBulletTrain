@@ -48,11 +48,12 @@ ctx.bus.on('place', () => { if (staged) for (const k of ['track', 'life']) ctx.n
 
 function resize() { const w = innerWidth, h = innerHeight; ctx.renderer.setPixelRatio(ctx.baseDpr ??= ctx.quality.dpr); /* the scaler lowers quality.dpr; the canvas keeps its size */ ctx.renderer.setSize(w, h, false); ctx.camera.aspect = w / h; ctx.camera.updateProjectionMatrix(); ctx.bus.emit('resize', [w, h]); }
 addEventListener('resize', resize);
-let last = 0, basic, stillAt = 0, odd = false; const seenFrom = new THREE.Matrix4(); addEventListener('pointerdown', () => { stillAt = last; }, { capture: true, passive: true });
+let last = 0, cost = 0, basic, stillAt = 0, odd = false; const seenFrom = new THREE.Matrix4(); addEventListener('pointerdown', () => { stillAt = last; }, { capture: true, passive: true });
 // A phone rests while nobody touches it and the view stands still, or only drifts: every second frame is left out, for the battery and the heat
 function resting(now) { const a = ctx.camera.matrixWorld.elements, b = seenFrom.elements, far = 2e-3 * Math.max(5, Math.abs(ctx.director.alt || 0)); let turn = 0, go = 0; for (let i = 0; i < 11; i++) turn = Math.max(turn, Math.abs(a[i] - b[i])); for (let i = 12; i < 15; i++) go = Math.max(go, Math.abs(a[i] - b[i])); seenFrom.copy(ctx.camera.matrixWorld); if (turn > 1.5e-3 || go > far) stillAt = now; return now - stillAt > 4000 && (odd = !odd); }
 function loop(now) {
-  requestAnimationFrame(loop); if (ctx.paused || ctx.mobile && resting(now)) return; const dt = Math.min(.1, (now - last) / 1000 || 0); last = now; frame(dt);
+  requestAnimationFrame(loop); if (ctx.paused || (ctx.pace > 1 ? now - last < 28 : ctx.mobile && resting(now))) return; /* a steady 30 on any display: 60, 90 or 120 Hz */ if (ctx.urgent && cost > 14 && now - last < Math.min(100, cost * 3)) return; // somebody waits for the train on a slow machine: drawing without a pause leaves no time for loading (22 s instead of 2)
+  const dt = Math.min(.1, (now - last) / 1000 || 0), t = performance.now(); last = now; frame(dt); cost += (performance.now() - t - cost) * .2;
 }
 let skyAt = 0;
 function frame(dt) {
