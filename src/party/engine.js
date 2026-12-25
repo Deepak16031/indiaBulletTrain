@@ -7,7 +7,8 @@
 //                                                                        // as that trip). cap: seats, 1..16 (default 6 pub, 8 pvt).
 //                                                                        // voice: false = no voice here (`voice` and `rtc` are refused). A public
 //                                                                        // coach has voice only with voice: true; a private one unless false.
-//   const out = apply(st, { t: 'join', pid, name, v: V }, now);          // out: [{ to, m }] in order. The host only delivers
+//   const out = apply(st, { t: 'join', pid, name, v: V }, now, pl);      // out: [{ to, m }] in order. The host only delivers
+//                                                                        // pl (optional, while st.tl): { [pid]: { x, z } }, where riders are on the floor
 //   const wake = due(st);                                                // call apply(st, { t: 'tick' }, now) at that time (Infinity: never)
 //   const snap = view(st, pid, now);                                     // the `welcome` body for one player
 //   const { humans, seats } = count(st);                                 // connected people, seats in the coach
@@ -47,6 +48,7 @@
 //   { t: 'mute', seat, on }                vote to mute a seat (the local mute is the client's own business)
 //   { t: 'rtc', to: seat, data }           voice signalling for one other seat
 //   { t: 'ping' }                          answered with `pong`
+//   { t: 'tl', do, ... }                   Ticketless, a game of the whole coach: everything about it is in ticketless-shared.js
 //
 // ===================================================================================================== messages out
 // Lines of text never travel. A line is { src, id }: `src` is a path into content.js ('DRIVER.fail', 'TICKETS.results.catch',
@@ -66,7 +68,8 @@
 //               menu:   { at: station id, items: [{ id, price, stock? }] },                      stock only on the station special
 //               orders: [{ id, seat, sim?, item, n, treat?, at }],                               open orders, oldest first. seat 0: somebody further down the coach
 //               log:    [{ at, src, id, v }],                                                    the last LOG_MAX lines
-//               phase:  see `phase` }
+//               phase:  see `phase`,
+//               tl:     null | the round of Ticketless, with your own `you` in it (ticketless-shared.js) }
 //   call      { t, id, kind, at, ttl, ... }  answer before at + ttl with { t: 'answer', call: id, pick, ms }. One result follows (two for a human
 //             passenger the TT waves on: see `result`). Kinds:
 //               card      driver   { card, v: { station?, bridge? } }   content DRIVER.calls id. pick: a control id. ms: your reaction time (optional)
@@ -93,7 +96,7 @@
 //             { t, order, item, n, by: seat | null, grade, line, treat?: seat }   your order (or somebody's treat) was served: add item to the thali
 //             { t, ticket: n, how: 'caught' | 'sorry' | 'waved' | 'bluff', pay, until? }  what happened to your hidden ticket. 'waved' carries
 //               `until`, the moment the TT is told; a faulty ticket that was waved on earns 'bluff' (+PAY_BLUFF) at that moment
-//   wallet    { t, v, d, why }             your wallet is now v (changed by d). why: 'stamp' 'stop' 'call' 'fine' 'sorry' 'bluff' 'wave' 'order' 'horn' 'flag' 'announce' 'pour'
+//   wallet    { t, v, d, why }             your wallet is now v (changed by d). why: 'stamp' 'stop' 'call' 'fine' 'sorry' 'bluff' 'wave' 'order' 'horn' 'flag' 'announce' 'pour' 'ticketless'
 //   offer     { t, role, ttl, until }      your turn: { t: 'accept' } before `until` (OFFER_TTL s). ttl 0: the offer is withdrawn
 //   shift     { t, role, ev, ends?, until? }  news about YOUR place on the chart. ev (the keys of content WELCOME.shift where one exists):
 //               'up' you hold the role now · 'renewed' nobody waited · 'over' the shift ended or you dropped it · 'queued' your hand is up
@@ -111,6 +114,7 @@
 //   moved     { t }                        this id joined from another connection
 //   err       { t, code, role?, until? }   codes: version closed pid nojoin slow what ended role holding locked cool norole nooffer nocall pick
 //                                          item stock broke orders staff busy wait line novoice muted seat rtc
+//                                          and those of Ticketless: playing (no hand, no role while you play) few late far early spent phase shared
 //   end       { t, summary: { stamps: [id], chillar, shifts, best: null | { m, station }, caught, bluffs, tasted: [id], served, record: null | { m, station, at } } }
 //
 // ---- to the coach
@@ -138,6 +142,7 @@
 //                                          computer) · station · role · item, n · m (metres, one decimal, text), time (epoch s), bonus ·
 //                                          km0, km1 (where the ticket was dealt, where we are now), fault
 //   stamp     { t, station, pay }          the train stopped: everybody aboard has this stamp and `pay` chillar
+//   tl        { t, ev, ... }               Ticketless: ticketless-shared.js. Some go to one player or to the riders only
 //
 // ===================================================================================================== state
 // { v, seed, rng, dep, dir, kind, cap, voice,       as created; rng is the generator's state (uint32)
@@ -150,6 +155,7 @@
 //   calls: [{ id, k, pid | pids, at, until, role?, m: {public part}, ...private }],   open calls
 //   orders: [{ id, pid | null, seat, sim, item, n, paid, at, due, treat }],            open orders
 //   menu: { at, ids: [4 item ids], stock }, log: [...], bot: { perm, t, last }, ann, hr, stop, rec, fin, ttn,
+//   tl, tln: the round of Ticketless (ticketless-rules.js) and how many there were,
 //   steps (timers fired by the last apply), bug? (errors caught: must stay absent) }
 // player: { pid, seat, nm, on, at, off, gr (grace ends), w (wallet), sh (shifts), st (stamps, bit per station), ta (tasted),
 //           bk, bt, rk, rt (token buckets), g (last say / horn / name / hand / err), vo, cm, mv (pids who muted me), lk (lockouts),
@@ -158,6 +164,7 @@
 import { makeTimetable, VMAX, clockText } from '../core/timetable.js';
 import { ROUTE } from './route.js';
 import * as CONTENT from './content.js';
+import { makeRules } from './ticketless-rules.js';
 
 export const V = 1;
 
@@ -179,6 +186,7 @@ const OFFER_TTL = 20, OFFER_MISSES = 2; // s to accept; offers missed in a row b
 const GRACE = 10;                       // s a role waits for a holder whose socket closed
 const MISSES = 3, LOCKOUT = 60;         // calls missed in a row that relieve a holder; s locked out of that role
 const CHART_LEAD = 60;                  // s before the departure at which the first crew is drawn
+const MIN_REST = 30;                    // s of its shift that a role still has after a round of Ticketless, at least
 const ROLE_COOL = 10;                   // s after `drop` before the same person is granted a vacant role at once
 const HAND_GAP = 1, NAME_GAP = 3;       // s between two hand events / two renames of one player
 // driver
@@ -313,10 +321,13 @@ function simSeats(s) { if (!BOTS.length) return []; const out = []; for (let k =
 const botAt = (s, seat) => seat >= 1 && seat <= BAY && BOTS.length ? BOTS[s.bot.perm[seat - 1] % BOTS.length] : null;
 const active = s => s.ph.p === 'running' || s.ph.p === 'approach' || s.ph.p === 'station';
 
+const TL = makeRules({ rnd, span, any, pay, tell, all, send, fail, find, humans, simSeats, ms, pause: (...a) => pause(...a), resume: (...a) => resume(...a), arrival: s => scheduleOf(s.dep).arr });
+const idle = (s, p) => !roleOf(s, p.pid) && !TL.playing(s, p.pid);       // neither at work nor in a round of Ticketless
+
 // ----------------------------------------------------------------------------------------------------- the public face
 export function create({ seed, dep, kind, cap, voice } = {}) {
   // voice: a public coach has it only when the host says so, a private one unless the host says no
-  const s = { v: V, seed: seed >>> 0, rng: seed >>> 0, dep: 0, dir: 1, kind: kind === 'pvt' ? 'pvt' : 'pub', cap: 6, voice: kind === 'pvt' ? voice !== false : voice === true, t: 0, mk: 0, ph: { p: 'boarding', i: 0 }, n: 0, P: [], old: [], R: {}, calls: [], orders: [], menu: { at: null, ids: [], stock: STOCK }, log: [], bot: { perm: [], t: null, last: null }, ann: 0, hr: null, stop: null, rec: null, fin: 0, ttn: 0, steps: 0 };
+  const s = { v: V, seed: seed >>> 0, rng: seed >>> 0, dep: 0, dir: 1, kind: kind === 'pvt' ? 'pvt' : 'pub', cap: 6, voice: kind === 'pvt' ? voice !== false : voice === true, t: 0, mk: 0, ph: { p: 'boarding', i: 0 }, n: 0, P: [], old: [], R: {}, calls: [], orders: [], menu: { at: null, ids: [], stock: STOCK }, log: [], bot: { perm: [], t: null, last: null }, ann: 0, hr: null, stop: null, rec: null, fin: 0, ttn: 0, tl: null, tln: 0, steps: 0 };
   s.cap = Number.isInteger(cap) && cap >= 1 && cap <= 16 ? cap : s.kind === 'pvt' ? 8 : 6;
   const a = TABLE.at(Number.isFinite(dep) ? dep : 0); s.dep = a.dep; s.dir = a.dir; // a time that is not a departure becomes the departure of the trip it falls in
   for (const r of ROLE_IDS) s.R[r] = { pid: null, since: 0, ends: null, q: [], offer: null, pass: [], next: null, miss: 0, lc: 0, last: null, wait: null };
@@ -325,9 +336,9 @@ export function create({ seed, dep, kind, cap, voice } = {}) {
   return s;
 }
 
-export function apply(state, ev, now) {
+export function apply(state, ev, now, pl) {
   const out = [];
-  try { run(state, ev, now, out); } catch (e) { try { state.bug = (state.bug || 0) + 1; state.bugText = String(e && e.message).slice(0, 200); } catch { } }
+  try { run(state, ev, now, out, pl); } catch (e) { try { state.bug = (state.bug || 0) + 1; state.bugText = String(e && e.message).slice(0, 200); } catch { } }
   return out;
 }
 
@@ -351,7 +362,7 @@ export function view(state, pid, now) {
       mutes: s.P.filter(q => q.seat && q.mv.includes(p.pid)).map(q => q.seat), lock: Object.fromEntries(Object.entries(p.lk).filter(([, u]) => u > t)),
       calls: s.calls.filter(k => k.pid === p.pid || (k.pids && k.pids.includes(p.pid))).map(callBody),
     },
-    seats: seatsBody(s), roles: rolesBody(s), menu: menuBody(s), orders: ordersBody(s), log: s.log.slice(), phase: phaseBody(s),
+    seats: seatsBody(s), roles: rolesBody(s), menu: menuBody(s), orders: ordersBody(s), log: s.log.slice(), phase: phaseBody(s), tl: TL.view(s, p),
   };
 }
 
@@ -383,12 +394,12 @@ const ticketBody = tk => ({ t: 'ticket', n: tk.n, no: tk.no, ok: !tk.f, fault: t
 function summary(s, p) { return { stamps: stationsOf(p), chillar: p.w, shifts: p.sh, best: p.best === null ? null : { m: p.best, station: p.bestAt }, caught: p.ca, bluffs: p.bl, tasted: p.ta.slice(), served: p.sv, record: s.rec }; }
 
 // ----------------------------------------------------------------------------------------------------- one event
-function run(s, ev, now, out) {
+function run(s, ev, now, out, pl) {
   if (!s || typeof s !== 'object' || !Array.isArray(s.P)) return;
   now = typeof now === 'number' && Number.isFinite(now) ? now : s.t;
   if (!(now > 0)) return;                      // no clock yet
   if (now < s.t) now = s.t;                    // never backwards
-  const c = { s, now, out, quiet: false };
+  const c = { s, now, out, quiet: false, pl: pl && typeof pl === 'object' ? pl : null };
   s.steps = 0;                                 // timers fired by this apply: a measure of the work, for the checker
   if (!s.t) boot(c);
   else {
@@ -424,7 +435,7 @@ function timers(s, f) {
   const tr = scheduleOf(s.dep), M = tr.marks;
   if (s.mk < M.length) {
     let w = Infinity; // the first mark that somebody will see
-    for (let j = s.mk; j < M.length; j++) { const k = M[j].k; if (k === 'flag' ? s.P.some(p => p.on && !roleOf(s, p.pid)) : k === 'brakecall' || k === 'departcall' ? s.P.some(p => p.on && s.R.driver.pid === p.pid) : true) { w = M[j].t; break; } }
+    for (let j = s.mk; j < M.length; j++) { const k = M[j].k; if (k === 'flag' ? s.P.some(p => p.on && idle(s, p)) : k === 'brakecall' || k === 'departcall' ? s.P.some(p => p.on && s.R.driver.pid === p.pid) : true) { w = M[j].t; break; } }
     f(M[s.mk].t, w, 'mark', M[s.mk]);
   }
   for (const r of ROLE_IDS) { const R = s.R[r]; if (R.ends !== null) f(R.ends, R.ends, 'ends', r); if (R.offer) f(R.offer.until, R.offer.until, 'offer', r); if (R.next !== null) f(R.next, R.next, 'next', r); }
@@ -432,6 +443,7 @@ function timers(s, f) {
   for (const o of s.orders) if (o.due !== null) { const b = o.pid && find(s, o.pid); f(o.due, b && b.on ? o.due : Infinity, 'serve', o); }
   if (s.bot.t !== null) f(s.bot.t, s.bot.t + BOT_SLACK, 'bot', null);
   if (s.hr && s.hr.until != null) f(s.hr.until, s.hr.until, 'honk', null);
+  if (s.tl) TL.timers(s, f);
 }
 function advance(c) {
   const s = c.s;
@@ -451,6 +463,7 @@ function advance(c) {
     else if (bk === 'reveal') reveal(c, br, bt);
     else if (bk === 'bot') botLine(c, c.now);
     else if (bk === 'honk') { const q = find(s, s.hr.pid); s.hr = null; honk(c, bt, null, q); }
+    else if (bk === 'tl') TL.fire(c, br, bt);
   }
   s.bug = (s.bug || 0) + 1; s.bugText = 'advance: too many steps';
 }
@@ -462,7 +475,7 @@ function mark(c, m, t) {
     for (const r of ['driver', 'tt']) if (!R[r].pid && !R[r].offer) { const x = eligible(s, r, t)[0]; if (x) grant(c, r, x.p, t); }
     all(c, { t: 'fx', kind: 'chart' }); log(c, t, 'WELCOME.platform', 'chart', {}); all(c, { t: 'roles', roles: rolesBody(s) });
   } else if (m.k === 'flag') {
-    const pids = s.P.filter(p => p.on && !roleOf(s, p.pid)).map(p => p.pid);
+    const pids = s.P.filter(p => p.on && idle(s, p)).map(p => p.pid);
     if (pids.length) { const k = { id: ++s.n, k: 'flag', pids, at: t, until: ms(t + FLAG_TTL), m: { station: st[m.i].id } }; s.calls.push(k); for (const pid of pids) send(c, pid, callBody(k)); }
   } else if (m.k === 'departcall') {
     const p = R.driver.pid && find(s, R.driver.pid);
@@ -489,7 +502,7 @@ function mark(c, m, t) {
     else { s.stop = null; if (humans(s).length) stopResult(c, t, m.i, Math.round((.1 + rnd(s) * 2.3) * 10) / 10, rnd(s) < .5 ? -1 : 1, null); }
     if (m.i === last) finish(c, t);
   } else if (m.k === 'close') {
-    s.ph = { p: 'closed', i: last }; s.calls = []; s.orders = []; s.bot.t = null; s.hr = null; for (const r of ROLE_IDS) { R[r].ends = R[r].next = R[r].offer = null; } for (const p of s.P) { p.gr = null; if (p.tk) p.tk.turn = null; }
+    s.ph = { p: 'closed', i: last }; s.calls = []; s.orders = []; s.tl = null; s.bot.t = null; s.hr = null; for (const r of ROLE_IDS) { R[r].ends = R[r].next = R[r].offer = null; } for (const p of s.P) { p.gr = null; if (p.tk) p.tk.turn = null; }
     all(c, { t: 'phase', phase: phaseBody(s) });
   }
 }
@@ -505,7 +518,7 @@ function stopResult(c, t, i, m, sg, p) {
   if (!s.rec || m < s.rec.m) { s.rec = { m, station: id, at: ms(t) }; if (!p) s.rec.sim = true; log(c, t, 'DRIVER', 'record', { m: m.toFixed(1), station: id, time: ms(t), ...(p ? who(p) : { sim: true }) }); }
 }
 function finish(c, t) {
-  const s = c.s;
+  const s = c.s; TL.stop(c);
   for (const r of ROLE_IDS) { const R = s.R[r]; if (R.offer) { tell(c, find(s, R.offer.pid), { t: 'offer', role: r, ttl: 0, until: t }); R.offer = null; } }
   ttSettle(c, t);
   for (const k of s.calls.filter(k => k.k !== 'brake')) voidCall(c, k);
@@ -528,12 +541,12 @@ function cleanName(s, raw, prev, pid) {
   }
   return nm;
 }
-function takeSeat(c, t) { // the lowest free seat; when none is free, the seat of whoever has been away longest
+function takeSeat(c, t) { // the lowest free seat, if possible not one where a simulated passenger plays Ticketless; when none is free, the seat of whoever has been away longest
   const s = c.s;
-  for (let k = 1; k <= s.cap; k++) if (!s.P.some(p => p.seat === k)) return k;
+  for (const any of [false, true]) for (let k = 1; k <= s.cap; k++) if (!s.P.some(p => p.seat === k) && (any || !TL.sim(s, k))) return k;
   const away = s.P.filter(p => !p.on && p.seat).sort((a, b) => (roleOf(s, a.pid) ? 1 : 0) - (roleOf(s, b.pid) ? 1 : 0) || a.off - b.off)[0];
   if (!away) return 0;
-  const k = away.seat; away.gr = null; leaveChart(c, away, t); away.seat = 0; all(c, { t: 'roles', roles: rolesBody(s) }); return k;
+  const k = away.seat; away.gr = null; TL.gone(c, away, true); leaveChart(c, away, t); away.seat = 0; all(c, { t: 'roles', roles: rolesBody(s) }); return k;
 }
 function join(c, ev) {
   const s = c.s, pid = ev.pid, t = c.now;
@@ -549,6 +562,7 @@ function join(c, ev) {
       const o = s.old.find(x => x[0] === pid);                             // somebody who was here long ago: the same money, no second grant
       p = { pid, seat: 0, nm: null, on: false, at: t, off: null, gr: null, w: o ? o[1] : START, sh: o ? o[2] : 0, st: o ? o[3] : 0, ta: [], bk: BURST, bt: t, rk: RTC_RATE, rt: t, g: {}, vo: false, cm: false, mv: [], lk: {}, tk: null, ps: 0, cool: 0, best: null, bestAt: null, ca: 0, bl: 0, sv: 0 };
     }
+    if (p.seat && TL.sim(s, p.seat)) p.seat = 0;                           // a simulated passenger plays there by now
     if (!p.seat) { if (humans(s).length >= s.cap) return send(c, pid, { t: 'full' }); p.seat = takeSeat(c, t); if (!p.seat) return send(c, pid, { t: 'full' }); }
     if (fresh) { const k = s.old.findIndex(x => x[0] === pid); if (k >= 0) s.old.splice(k, 1); s.P.push(p); }
     if (fresh) { // nobody's name may carry the newcomer's id (somebody typed it before it was an id here)
@@ -557,7 +571,7 @@ function join(c, ev) {
       for (const e of s.log) if (e.v.name) e.v.name = bare(e.v.name);
       for (const k of s.calls) if (k.m.name) k.m.name = bare(k.m.name);
     }
-    p.on = true; p.off = null; p.gr = null;
+    p.on = true; p.off = null; p.gr = null; TL.back(c, p);
     if (fresh) fold(s);
   }
   if (ev.name !== undefined || !p.nm) p.nm = cleanName(s, ev.name, p.nm, pid);
@@ -595,6 +609,7 @@ function gone(c, ev) {
   for (const x of ROLE_IDS) if (s.R[x].offer && s.R[x].offer.pid === p.pid) { s.R[x].offer = null; offerNext(c, x, t); changed = true; } // an offer does not wait for somebody who left
   if (r || waiting) p.gr = ms(t + GRACE);
   if (changed || r) all(c, { t: 'roles', roles: rolesBody(s) });
+  TL.gone(c, p);
   muteCheck(c); botClock(c, t);
 }
 // Out of the chart for good (grace over, or the seat was needed): the role passes on, the hand comes down.
@@ -619,7 +634,8 @@ function player(c, ev) {
   switch (ev.t) {
     case 'name': if (t - p.g.name < NAME_GAP) return fail(c, pid, 'wait'); p.g.name = t; p.nm = cleanName(s, ev.name, p.nm, pid); return all(c, { t: 'rename', seat: p.seat, name: p.nm });
     case 'hand': return hand(c, p, ev);
-    case 'accept': { const r = ROLE_IDS.find(x => s.R[x].offer && s.R[x].offer.pid === pid); if (!r) return fail(c, pid, 'nooffer'); grant(c, r, p, t); return all(c, { t: 'roles', roles: rolesBody(s) }); }
+    case 'tl': return TL.event(c, p, ev);
+    case 'accept': { if (TL.playing(s, pid)) return fail(c, pid, 'playing'); const r = ROLE_IDS.find(x => s.R[x].offer && s.R[x].offer.pid === pid); if (!r) return fail(c, pid, 'nooffer'); grant(c, r, p, t); return all(c, { t: 'roles', roles: rolesBody(s) }); }
     case 'drop': return drop(c, p);
     case 'answer': return answer(c, p, ev);
     case 'order': return orderEv(c, p, ev);
@@ -651,7 +667,7 @@ function rtc(c, p, ev) {
 
 // ----------------------------------------------------------------------------------------------------- the chart
 const dequeue = (s, r, pid) => { const q = s.R[r].q, k = q.findIndex(e => e.pid === pid); if (k >= 0) q.splice(k, 1); return k >= 0; };
-const eligible = (s, r, t) => order(s, r).filter(x => x.p.on && !(x.p.lk[r] > t) && !s.R[r].pass.includes(x.p.pid)); // who could be offered the role now, best first
+const eligible = (s, r, t) => order(s, r).filter(x => x.p.on && !TL.playing(s, x.p.pid) && !(x.p.lk[r] > t) && !s.R[r].pass.includes(x.p.pid)); // who could be offered the role now, best first
 function hand(c, p, ev) {
   const s = c.s, t = c.now, r = ev.role;
   if (t - p.g.hand < HAND_GAP) return fail(c, p.pid, 'wait');
@@ -662,6 +678,7 @@ function hand(c, p, ev) {
     return;
   }
   if (!ROLE_IDS.includes(r)) return fail(c, p.pid, 'role');
+  if (TL.playing(s, p.pid)) return fail(c, p.pid, 'playing');
   const R = s.R[r];
   if (R.pid === p.pid) return fail(c, p.pid, 'holding', { role: r });
   if (p.lk[r] > t) return fail(c, p.pid, 'locked', { role: r, until: p.lk[r] });
@@ -683,17 +700,18 @@ function drop(c, p) {
   all(c, { t: 'roles', roles: rolesBody(s) });
 }
 // p takes the role now. Whatever else p held or waited for is let go; whoever held this role steps down.
-function grant(c, r, p, t) {
+// left: p had this shift before a round of Ticketless and works the rest of it, so many seconds: no new shift, no log line.
+function grant(c, r, p, t, left) {
   const s = c.s, R = s.R[r];
   for (const x of ROLE_IDS) { dequeue(s, x, p.pid); if (x !== r && s.R[x].offer && s.R[x].offer.pid === p.pid) { s.R[x].offer = null; offerNext(c, x, t); } if (x !== r && s.R[x].pid === p.pid) { stepDown(c, x, t); passOn(c, x, t); } }
   if (R.pid) { const h = find(s, R.pid); stepDown(c, r, t); tell(c, h, { t: 'shift', role: r, ev: 'over' }); }
   else if (r === 'tt') { ttSettle(c, t); R.ends = null; }            // the simulated TT's round ends here
-  R.pid = p.pid; R.since = t; R.offer = null; R.pass = []; R.miss = 0; R.wait = null; R.lc = t; p.ps = 0; p.sh++;
-  R.ends = ms(Math.max(t, r === 'pantry' ? t : s.dep) + (R.q.length >= BUSY_Q ? SHIFT_BUSY : SHIFT)); // a crew drawn before the departure serves its shift from the departure
+  R.pid = p.pid; R.since = t; R.offer = null; R.pass = []; R.miss = 0; R.wait = null; R.lc = t; p.ps = 0; if (left === undefined) p.sh++;
+  R.ends = left !== undefined ? ms(t + left) : ms(Math.max(t, r === 'pantry' ? t : s.dep) + (R.q.length >= BUSY_Q ? SHIFT_BUSY : SHIFT)); // a crew drawn before the departure serves its shift from the departure
   if (p.tk) { reveal(c, p, t); p.tk = null; tell(c, p, { t: 'ticket', tk: null }); }  // the crew carries no ticket
   s.calls.filter(k => k.pid === p.pid && k.k === 'react').forEach(k => voidCall(c, k));
   tell(c, p, { t: 'shift', role: r, ev: 'up', ends: R.ends });
-  log(c, t, 'LOG', 'roleTaken', { ...who(p), role: r });
+  if (left === undefined) log(c, t, 'LOG', 'roleTaken', { ...who(p), role: r });
   if (r === 'driver') R.next = t + span(s, FIRST_CARD);
   else if (r === 'tt') { if (active(s)) ttStart(c, t); }
   else { R.next = t + span(s, SIM_ORDER_FIRST); for (const o of s.orders) { o.due = null; pourCall(c, p, o, t); } }
@@ -705,6 +723,28 @@ function stepDown(c, r, t) {
   if (r === 'tt') ttSettle(c, t);
   if (r === 'pantry') for (const o of s.orders) o.due = ms(t + span(s, SIM_TAKEOVER));
   R.pid = null; R.ends = null; R.next = null; R.miss = 0; R.wait = null;
+}
+// Ticketless begins for p: open calls are taken back, the hidden ticket is settled, a role goes to simulated staff or to the next in line. What resume() needs to know.
+function pause(c, p, t) {
+  const s = c.s, r = roleOf(s, p.pid), o = { r, left: r ? ms(Math.max(MIN_REST, (s.R[r].ends === null ? t : s.R[r].ends) - t)) : 0 };
+  if (r) { stepDown(c, r, t); passOn(c, r, t); }
+  for (const x of ROLE_IDS) if (s.R[x].offer && s.R[x].offer.pid === p.pid) { s.R[x].offer = null; tell(c, p, { t: 'offer', role: x, ttl: 0, until: t }); offerNext(c, x, t); }
+  for (const k of s.calls.filter(k => k.pid === p.pid)) { voidCall(c, k); if (s.R.tt.wait === k.id) { s.R.tt.wait = null; s.R.tt.next = ms(t + 1); } }
+  for (const k of s.calls.filter(k => k.pids && k.pids.includes(p.pid))) { k.pids.splice(k.pids.indexOf(p.pid), 1); tell(c, p, { t: 'result', call: k.id, ok: false, pay: 0, line: withdrawn(), void: true }); if (!k.pids.length) { close(c, k); all(c, { t: 'fx', kind: 'flag', seat: null, sim: true }); } }
+  if (p.tk) { reveal(c, p, t); p.tk = null; tell(c, p, { t: 'ticket', tk: null }); }
+  all(c, { t: 'roles', roles: rolesBody(s) }); return o;
+}
+// It is over for these people: whoever had a role gets the rest of the shift, or is the first in line when somebody else has it by now.
+function resume(c, list, t) {
+  const s = c.s; if (s.ph.p === 'ended' || s.ph.p === 'closed') return;
+  for (const { pid, r, left } of list) {
+    const p = find(s, pid), R = r && s.R[r]; if (!R || !p || !p.on || roleOf(s, pid)) continue;
+    if (!R.pid && !R.offer) { grant(c, r, p, t, left); continue; }
+    for (const x of ROLE_IDS) dequeue(s, x, pid);
+    R.q.push({ pid, at: 0, r: 0 }); tell(c, p, { t: 'shift', role: r, ev: 'queued' });
+  }
+  for (const r of ROLE_IDS) if (!s.R[r].pid && !s.R[r].offer && (r === 'pantry' || t >= s.dep - CHART_LEAD)) offerNext(c, r, t);
+  ttIdle(c, t); all(c, { t: 'roles', roles: rolesBody(s) });
 }
 // The role is empty: the best of those waiting gets the offer; simulated staff work it until somebody accepts.
 function passOn(c, r, t) {
@@ -919,7 +959,7 @@ function makeTicket(s, faulty) {
 function ttStart(c, t) {
   const s = c.s, R = s.R.tt, n = ++s.ttn, km = Math.round(TABLE.at(t).s / 1000); let dealt = 0;
   for (const p of s.P) {
-    if (!p.on || roleOf(s, p.pid)) { if (p.tk) { p.tk = null; tell(c, p, { t: 'ticket', tk: null }); } continue; }
+    if (!p.on || !idle(s, p)) { if (p.tk) { p.tk = null; tell(c, p, { t: 'ticket', tk: null }); } continue; }
     const x = makeTicket(s, rnd(s) < FAULT_P);
     p.tk = { n, no: 'T' + (100000 + (++s.n) * 7 + Math.floor(rnd(s) * 7)), f: x.f, d: x.d, v: x.v, st: 0, km, turn: null, by: null, r: null, rev: null, call: null }; dealt++;
     if (!R.pid) p.tk.turn = ms(t + span(s, SIM_TURN));
@@ -929,7 +969,7 @@ function ttStart(c, t) {
   else R.ends = dealt ? ms(t + SHIFT) : null;
 }
 // The simulated TT works only while somebody is there to be examined.
-function ttIdle(c, t) { const s = c.s, R = s.R.tt; if (active(s) && !R.pid && R.ends === null && s.P.some(p => p.on && !roleOf(s, p.pid))) ttStart(c, t); }
+function ttIdle(c, t) { const s = c.s, R = s.R.tt; if (active(s) && !R.pid && R.ends === null && s.P.some(p => p.on && idle(s, p))) ttStart(c, t); }
 // The round is over: the truth about everybody who was waved on and has not heard yet, and the tickets are gone.
 function ttSettle(c, t) {
   const s = c.s, R = s.R.tt;
@@ -1029,7 +1069,7 @@ function announce(c, i, t) {
   const s = c.s, id = scheduleOf(s.dep).stops[i].id; let lines = [];
   try { lines = arr(CONTENT.approachLines(id)).map(x => x.id).slice(0, 3); } catch { }
   if (!lines.length || !humans(s).length) return;
-  const can = s.P.filter(p => p.on && !roleOf(s, p.pid)).sort((a, b) => a.seat - b.seat), p = can.find(x => x.seat > s.ann) || can[0];
+  const can = s.P.filter(p => p.on && idle(s, p)).sort((a, b) => a.seat - b.seat), p = can.find(x => x.seat > s.ann) || can[0];
   if (p) { s.ann = p.seat; issue(c, p, { k: 'announce', at: t, until: ms(t + ANNOUNCE_TTL), m: { station: id, lines } }); }
   else { all(c, { t: 'fx', kind: 'chime' }); all(c, { t: 'said', seat: 0, line: any(s, lines), src: 'ANNOUNCE', pa: true, sim: true }); }
 }

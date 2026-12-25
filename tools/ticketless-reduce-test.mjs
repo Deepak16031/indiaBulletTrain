@@ -23,5 +23,5 @@ say('sum', { tl: body('sum', { sum: { why: 'none' } }) }); assert.equal(tl.you.r
 for (const i of [3, 4, 5]) for (const p of [T.STAMPS[i], ...T.SPOTS[i]]) { assert.equal(p.coach, i); assert.equal(T.playCoach(p.z), i); assert.ok(Math.abs(p.lz) < 11.5 && Math.abs(p.x) < 2.1); }
 assert.deepEqual(['3', '4', '5'].map(i => +T.STAMPS[i].z.toFixed(2)), [28.9, 8.15, -26.7]); assert.deepEqual([T.gateZ(2), T.gateZ(3), T.gateZ(4), T.gateZ(5)], [37.5, 12.5, -12.5, -37.5]);
 assert.deepEqual([2, 3, 4, 5, 6, 7].map(n => [T.wtOf(n), T.checksOf(n)]), [[1, 1], [1, 2], [2, 2], [2, 2], [3, 3], [3, 3]]);
-assert.deepEqual(Object.keys(makeRules({})), ['timers', 'fire', 'event', 'view', 'gone', 'back', 'stop', 'playing']); assert.deepEqual(Object.keys(makeTicketless({})), ['banner', 'pad', 'tags', 'play', 'panel', 'busy', 'tap', 'update']);
+assert.deepEqual(Object.keys(makeRules({})), ['timers', 'fire', 'event', 'view', 'gone', 'back', 'stop', 'playing', 'sim']); assert.deepEqual(Object.keys(makeTicketless({})), ['banner', 'pad', 'tags', 'play', 'panel', 'busy', 'tap', 'update']);
 console.log('ticketless reduce: ok');
