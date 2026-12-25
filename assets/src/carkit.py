@@ -92,6 +92,19 @@ def nameboard(q, y=None, x=0., k=1.):
 def display(p, e, x=0., y=None, w=1.10, h=.158):
     """The place of the electric sign; the site writes on it."""
     y = y or F + 2.80; q = Part(); box(q, (x, y, -.045), (w + .10, h + .07, .07), 'ink', .02); p.merge(q, endmat(e)); place('pl_info_' + ('f' if e > 0 else 'r'), (x*e, y, e*(Z1 - .083)), (0, 0, -e), w, h)
+def route(p, z=0., s=1):
+    """The strip with the stations over a window; one in a coach. s: side."""
+    L_ = 2.90; y, x = 3.675, HW*math.sqrt(1 - ((3.675 - SPRING)/(CEIL - SPRING))**2); c = np.array([s*(x - .045), y, z]); box(p, c, (.05, .23, L_ + .08), 'ink', .02); place('pl_route', c + [-s*.0265, 0, 0], (-s, 0, 0), L_, .19)
+def picture(p, e, xc, yc, w, h, shapes, label='', frame='rib'):
+    """A framed picture on an end wall, xc and yc (from the floor) its middle in the wall's own frame. shapes: [(convex points -1..1, material)], drawn one over the other and cut at the frame."""
+    q = Part(); lh = .15 if label else 0; r = [(xc - w/2, F + yc - h/2), (xc + w/2, F + yc - h/2), (xc + w/2, F + yc + h/2), (xc - w/2, F + yc + h/2)]; box(q, (xc, F + yc, -.02), (w + .09, h + .09, .05), frame, .015); bx(q, (xc, F + yc, -.047), (w, h, .004), 'paper', faces='z'); a = [(x, y + lh if i < 2 else y) for i, (x, y) in enumerate(r)]
+    for k, (pts, m) in enumerate(shapes):
+        P = Mural.cut([(xc - u*w/2, F + yc + lh/2 + v*(h - lh)/2) for u, v in pts], a)                                  # u to the right as one looks at it
+        if len(P) < 3: continue
+        ar = sum(P[i][0]*P[(i + 1) % len(P)][1] - P[(i + 1) % len(P)][0]*P[i][1] for i in range(len(P))); P = P if ar < 0 else P[::-1]; o = Part(); o.raw([(x, y, -.0515 - .0018*k) for x, y in P], [(0, 0, -1)]*len(P), [(0, i, i + 1) for i in range(1, len(P) - 1)], m); q.merge(o)
+    if label: text(q, label, (xc, F + yc - h/2 + lh/2, -.0515), Q.facing((0, 0, -1)), .075, 'ink')
+    p.merge(q, endmat(e))
+def round_(x, y, r, n=16, k=1.): return [(x + r*cos(a), y + r*k*sin(a)) for a in np.linspace(0, 2*PI, n, endpoint=False)]
 DOORS_ = {}
 def doorway(p, e, wall='wall', board=True):
     """An end wall with the doorway (clear: 1.2 m by 2.1 m), its sliding doors, the name board and the display."""
@@ -217,7 +230,7 @@ def flicker_test():
             u, w = r.random(2); u, w = (1 - u, 1 - w) if u + w > 1 else (u, w); u, w = .02 + .94*u, .02 + .94*w; c = A[i] + (B[i] - A[i])*u*.97 + (C_[i] - A[i])*w*.97
             for loc, nn, j, dist in b.find_nearest_range(Vector(c), .0015):
                 if j != i and M[j] != M[i] and nn.dot(Vector(N[i])) > .999 and (Vector(c) - loc).length - abs((Vector(c) - loc).dot(nn)) < 1e-5: bad.setdefault((*sorted((M[i], M[j])), *[float(q) for q in np.round(c, 1)]), []).append(1)
-    print(f'flicker: {len(bad)} places', '' if not bad else ', '.join(map(str, list(bad)[:12]))); return len(bad)
+    print(f'flicker: {len(bad)} places', '' if not bad else ', '.join(f'{a} on {b} at {q}' for (a, b), q in {k[:2]: k[2:] for k in bad}.items())); return len(bad)
 def finish(p, f, d, g, spots, home=None, extra=None):
     """p shell, f furniture, d flat things on the floor (they get light but throw no shadow), g glass."""
     i, id, name = ID; L.SPOTS.clear(); L.SPOTS.update(spots); used = {n for q in (p, f, d, g, *DOORS_.values()) for n in q.names}
