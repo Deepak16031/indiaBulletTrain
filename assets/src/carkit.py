@@ -68,7 +68,7 @@ def ringed(q, loop, corners, z, mat, back=False, low=None):
             a, b, c = (np.array(V[s]) for s in t); nz = np.cross(b - a, c - a)[2]
             if abs(nz) > 1e-9: (B if low and all(O[s % n][1] == yl for s in t) else T).append(t if (nz > 0) == back else t[::-1])
     for T, m in ((T, mat), (B, low)):
-        if T: q.raw(V, [(0, 0, 1 if back else -1)]*len(V), T, m)
+        if T: u = sorted({i for t in T for i in t}); q.raw([V[i] for i in u], [(0, 0, 1 if back else -1)]*len(u), [[u.index(i) for i in t] for t in T], m)      # only the corners in use: merge() counts from the first
 def leaf_door(sx, mat):
     """One door leaf in the wall's own frame, on the side sx."""
     q = Part(); x0, x1, y0, y1, za, zb = .003, DW + .045, F + .012, F + DH + .03, .024, .056; xc, yc, w, h = .305, F + 1.20, .33, .92; lp = rrect(w, h, .13, 3, xc, yc)
