@@ -33,7 +33,7 @@ const base = {
   watch: true,
   errands: true,
   errandMin: 2, // a plate goes at least this many coaches away
-  snackP: 0.5, // only without errands: as often as people deliver in the baseline
+  snackP: 0.33, // only without errands: as often as people deliver in the baseline
   vagueGuard: true, // told is only the front or rear half of the train
   fog: false,
 };

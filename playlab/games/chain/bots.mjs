@@ -30,7 +30,7 @@ function busy(view, rng, { watches = true } = {}) {
 // ---------- who did it? ----------
 
 /** The share of passengers with oily hands, as a person learns it after some rounds (measured). */
-const oilyGuess = (facts) => (facts.oilSteps ? [0.4, 0.68][facts.oilSteps - 1] ?? 0.8 : 0.02);
+const oilyGuess = (facts) => (facts.oilSteps ? [0.3, 0.55][facts.oilSteps - 1] ?? 0.75 : 0.02);
 const NOT_WITH = 0.35; // a vouch may be a lie
 
 /** name -> probability, from what this player saw and what everybody heard. */
