@@ -10,6 +10,7 @@ import { makeStatue } from './statue.js';
 import { nameOf, BOTS, find } from './content.js';
 import { showCode } from './id.js';
 import { NAMES } from '../ui/names.js';
+import { graphicsPanel } from '../ui/panels.js';
 let one = null;
 // one coach per page: the opening screen makes it ahead (core/rehearse.js), and whoever boards gets the same one
 export const coachFor = ctx => ctx.partyCoach ||= import('./lounge.js').then(m => m.createCoach(ctx)).catch(e => { ctx.partyCoach = null; throw e; });
@@ -28,7 +29,8 @@ async function build(ctx, api, { table }) {
   let crowd = null, crowdAt = 0;
   async function count() { if (Date.now() - crowdAt < 60000) return; crowdAt = Date.now(); try { const r = await fetch('/api/trains', { cache: 'no-store' }); if (!r.ok) return; const j = await r.json(), now = Date.now() / 1000, t = j.trains?.find(q => q.open && now < q.arr); crowd = t ? t.aboard : null; } catch { crowd = null; } }
   const address = to => { try { history.replaceState(null, '', to ? `#${to}` : location.pathname + location.search); } catch { } };
-  const host = {
+  let looks = null; const host = {
+    graphics: () => looks ||= graphicsPanel(ctx),
     aboard: () => crowd,
     async view(v) { want = v; if (!seat) return; /* nobody aboard: the rider's own train is left alone */ const T = await ride(); if (!T || !seat) return; if (v === 'cab') return api.mode('cab'); if (v === 'outside') return api.mode('chase'); loadCoach(); api.mode('window'); },
     toast: t => api.toast?.(t), sound: k => api.sound?.(k), dance: on => api.dance?.(on), souvenir: () => api.souvenir(), narrow: () => innerWidth < 760,

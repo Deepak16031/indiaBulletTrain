@@ -69,6 +69,7 @@ html,body{height:100%;margin:0;background:#05080d;color:var(--ink);overflow:hidd
 .wide:not(.short) .tabs{left:calc(var(--gut) + 126px + var(--safe-l));top:calc(8px + var(--safe-t));padding:4px;gap:2px;border-radius:12px;background:rgba(6,19,29,.88)}
 #ui.wide:not(.short) .tabs button{min-height:44px;padding:1px 15px 0 12px;gap:8px;font-size:16px;border-radius:9px}
 .wide:not(.short) .tabs button::after{bottom:1px;border-radius:3px}
+@media (max-width:829px){#ui.wide:not(.short) .tabs button{padding:1px 8px 0 6px;gap:6px}}
 @media (hover:hover){#ui .tabs button:not([data-p=party]):hover{color:#fff}#ui .tabs button[aria-current]:not([data-p=party]):hover{color:var(--board)}#ui:not(.boarding) .tabs button[data-p=party]:hover{background:#ffd95c}}
 .tall :is(.utils,.brand,.toast){opacity:0;visibility:hidden}
 .utils{position:absolute;right:calc(var(--gut) - 10px + var(--safe-r));top:calc(9px + var(--safe-t));display:flex;z-index:6}
@@ -265,6 +266,18 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
 input[type=range]::-moz-range-thumb{width:26px;height:26px;background:#fff;border-radius:50%;border:0;box-shadow:0 0 0 3px var(--sea)}
 .strip-slot:not(:empty){margin:30px 0 14px}
 /* about */
+.looks>div{display:grid;gap:8px}
+#ui .looks button{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:11px 14px;border-radius:9px;background:var(--sea2);text-align:left;transition:transform .16s var(--ease)}
+.looks button>span{flex:1}
+.looks b{display:block;font-weight:700;font-size:16.5px}
+.looks button span span{display:block;color:var(--ink2);font-size:14.5px;line-height:1.35;text-wrap:pretty}
+.looks .icon{width:22px;height:22px;visibility:hidden}
+#ui .looks [aria-pressed=true]{background:#fff;color:#000}
+.looks [aria-pressed=true] span span{color:#33434d}
+.looks [aria-pressed=true] .icon{visibility:visible}
+#ui .looks button:active{transform:scale(.985)}
+@media (hover:hover){#ui .looks button:not([aria-pressed=true]):hover{background:#1f4259}}
+.looks .note{color:var(--ink2);margin:12px 0 4px!important;font-size:14px}
 .about h3{font-size:17px!important;font-weight:700!important;margin:18px 0 4px!important}
 .about p{color:var(--ink2);margin:0 0 10px!important;max-width:60ch;text-wrap:pretty}
 .about li{color:var(--ink2);margin:0 0 7px}
@@ -362,7 +375,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;background:#fff;borde
 :is(.narrow,.short).open .dock{visibility:hidden}
 .short .toast{top:calc(48px + var(--safe-t))}
 @media (prefers-reduced-motion:reduce){#ui *,.brand{transition-duration:.01ms!important;animation-duration:.01ms!important}}
-@media (forced-colors:active){.seg button[aria-pressed=true],.tabs button[aria-current]{outline:2px solid}}
+@media (forced-colors:active){.seg button[aria-pressed=true],.looks button[aria-pressed=true],.tabs button[aria-current]{outline:2px solid}}
 /* ---- today's train and the countdown */
 .pulse{width:8px;height:8px;border-radius:50%;background:#ff7a33}
 #ui .now{position:absolute;left:0;top:0;width:0;height:0;opacity:0;visibility:hidden;transition:opacity .25s;pointer-events:none}

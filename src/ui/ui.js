@@ -15,7 +15,7 @@ import { makeSheet } from './sheet.js';
 import { makeAudio } from './audio.js';
 import { makeToday } from './today.js';
 import { makeHero } from './hero.js';
-import { progressPanel, placesPanel, aboutPanel, placePanel } from './panels.js';
+import { progressPanel, placesPanel, aboutPanel, graphicsPanel, placePanel } from './panels.js';
 const BAR = [['line', 'Map', 'map'], ['party', 'Ride together', 'people'], ['places', 'Places', 'pin'], ['progress', 'Progress', 'piers']], RIDES = { today: 'chase', cab: 'cab' };
 // links to what is gone lead to what took its place
 const GONE = { ride: 'today', chase: 'today', drone: 'today', nose: 'today', track: 'today', window: 'party', timeline: 'progress', first: 'progress', film: 'line', puzzle: 'line', sky: 'line' };
@@ -45,7 +45,7 @@ export async function create(ctx) {
   // ---- from one place to another. go: the visitor's own step. show: what an address stands for, also when it is reached with Back
   function go(id, how) { route.set(id, how); show(id, true); }
   function follow(id) { const to = GONE[id] || (known(id) ? id : 'line'); if (to !== id) route.set(to, 'replace'); show(to); if (id === 'first') { sheet.grow(); panels.progress.first.scrollIntoView(); } }
-  const panel = id => id === 'places' || id === 'progress' || id === 'about', known = id => id === 'line' || id in RIDES || panel(id) || places.by.has(id) || id === 'party' || id.startsWith('party='), titled = id => { const p = places.by.get(id), t = p ? p.name : { today: 'Today’s train', cab: 'Driver’s cab', places: 'Places', progress: 'How much is built', about: 'About' }[id] || (id.startsWith('party') && 'Ride together'); document.title = t ? `${t} | Line 508` : 'Line 508'; };
+  const panel = id => id === 'places' || id === 'progress' || id === 'about' || id === 'graphics', known = id => id === 'line' || id in RIDES || panel(id) || places.by.has(id) || id === 'party' || id.startsWith('party='), titled = id => { const p = places.by.get(id), t = p ? p.name : { today: 'Today’s train', cab: 'Driver’s cab', places: 'Places', progress: 'How much is built', about: 'About', graphics: 'Graphics' }[id] || (id.startsWith('party') && 'Ride together'); document.title = t ? `${t} | Line 508` : 'Line 508'; };
   function show(id, fresh) { // fresh: asked for by a tap, so the camera goes there even if this is where it was
     if (id.startsWith('party') && noParty) id = 'line'; forget(); titled(id); const was = over; over = panel(id) ? id : id.startsWith('party') ? 'party' : null; if (was === 'party' && over !== 'party') party?.close(); if (over !== 'progress') time.reset();
     if (over === 'party') { hidePanel(); if (!aboard()) openParty(id.slice(6)); } else if (over) { if (view === null) toView('line'); showPanel(over); } else if (id !== view || fresh) toView(id); else if (cur) showPanel('place'); else hidePanel();
@@ -75,9 +75,9 @@ export async function create(ctx) {
     mode(m) { if (m !== 'orbit') return ride(m); if (riding()) { D.setMode('orbit'); ctx.train?.stop(); D.goal.d = Math.max(D.goal.d, 420 * fit()); D.goal.pitch = Math.max(.25, D.goal.pitch); paint(); } }, join: () => ride('chase'),
   };
 
-  // ---- the bar, and three small tools in the corner
+  // ---- the bar, and four small tools in the corner
   const bar = h('nav', { class: 'tabs', 'aria-label': 'Main' }, BAR.map(([id, t, ic]) => h('button', { type: 'button', 'data-p': id, onclick: e => { const b = e.currentTarget; if (id !== 'line' && over === id) { if (id !== 'party') api.scrollTop(); else if (route.deep()) route.back(); return; } go(id, panel(over) && panel(id) ? 'replace' : 'push'); opener = b; } }, icon(ic), h('span', { text: t }))));
-  const tool = (t, ic, f) => h('button', { type: 'button', class: 'tool', 'aria-label': t, title: t, onclick: f }, icon(ic)), sound = tool('Sound', 'mute', () => toggleSound()), utils = h('div', { class: 'utils' }, tool('Take a picture', 'camera', () => api.souvenir()), sound, tool('About and sources', 'info', () => over === 'about' ? route.back() : go('about', panel(over) ? 'replace' : 'push')));
+  const tool = (t, ic, f) => h('button', { type: 'button', class: 'tool', 'aria-label': t, title: t, onclick: f }, icon(ic)), sound = tool('Sound', 'mute', () => toggleSound()), opens = id => () => over === id ? route.back() : go(id, panel(over) ? 'replace' : 'push'), utils = h('div', { class: 'utils' }, tool('Take a picture', 'camera', () => api.souvenir()), sound, tool('Graphics', 'tune', opens('graphics')), tool('About and sources', 'info', opens('about')));
   const paintSound = () => { sound.firstChild.replaceWith(icon(audio.on ? 'sound' : 'mute')); sound.setAttribute('aria-pressed', String(audio.on)); sound.setAttribute('aria-label', audio.on ? 'Turn sound off' : 'Turn sound on'); }, toggleSound = async keep => { try { await audio.toggle(keep); } catch { } paintSound(); }; paintSound();
   const TODAY = d => Math.abs(d - today) < .01, now = api.today = makeToday(ctx, places, () => go('today'));
   // ---- the party train (src/party): loaded when somebody opens it, never by the camera tools or the livestream page
@@ -94,7 +94,7 @@ export async function create(ctx) {
   // ---- parts
   const labels = makeLabels(ctx, places, id => api.place(id)), strip = makeStrip(ctx, places, api), time = makeTime(ctx, today), slot = h('div', { class: 'strip-slot' }), trip = makeRide(ctx, now, { inside: () => go('party'), view: m => go(m === 'cab' ? 'cab' : 'today', 'replace'), leave: () => route.back() });
   const sheet = makeSheet({ narrow, floor: () => barH(), onClose: () => api.close(), onMove: () => insets(), onSwipe: d => { const b = sheet.body.querySelectorAll('.step')[d > 0 ? 1 : 0]; if (!b || b.disabled) return false; b.click(); return true; } });
-  const panels = { progress: progressPanel(ctx, fig, today, time, now.first, slot), places: placesPanel(ctx, places, api), about: aboutPanel(ctx), place: null };
+  const panels = { progress: progressPanel(ctx, fig, today, time, now.first, slot), places: placesPanel(ctx, places, api), about: aboutPanel(ctx), graphics: graphicsPanel(ctx), place: null };
   // ---- above the bar when nothing is open: where today's train is and how to get on it, or where the camera is
   const legend = ROWS.filter(r => r.id === 'viaduct' || r.id === 'track').map(R => ({ R, el: h('li', { class: R.id }, h('i'), h('b'), h('span', { text: R.id === 'viaduct' ? 'deck up' : 'track laid' })) }));
   const headT = h('h2'), headS = h('span'), get = h('button', { type: 'button', class: 'btn main get', onclick: () => go('party') }, icon('people'), 'Get on the train'), acts = h('div', { class: 'home-acts' }, get, h('button', { type: 'button', class: 'btn', onclick: () => go('party=friends') }, 'Bring friends'), h('button', { type: 'button', class: 'btn', onclick: () => go('today') }, 'Look at it'));
