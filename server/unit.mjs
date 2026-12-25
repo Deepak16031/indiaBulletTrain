@@ -4,6 +4,8 @@ import * as L from './logic.js';
 import * as E from './stub/engine.js';
 import * as R from './engine.js'; // the real one, as the Worker bundles it
 import { makeTimetable } from '../src/core/timetable.js';
+import { track, spotAt } from '../src/party/coaches.js';
+import { wrap } from './stub/ticketless.js';
 
 let bad = 0; const ok = (name, cond, more = '') => { console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${cond || !more ? '' : '  ' + more}`); if (!cond) bad++; };
 const root = new URL('..', import.meta.url);
@@ -101,5 +103,34 @@ ok('test options are numbers within bounds', JSON.stringify(L.testOpts(new URLSe
   ok('real engine: a join after that is refused with `err closed`', ev({ t: 'join', pid: pid(1), name: {}, v: R.V }, closed + 5).some(o => o.m.t === 'err' && o.m.code === 'closed'));
   ok('real engine: no id in any message; the state is plain JSON', !all.some(o => JSON.stringify(o.m).includes('abcdef0123')) && JSON.stringify(JSON.parse(JSON.stringify(st))) === JSON.stringify(st));
   ok('real engine: an empty coach asks for no tick', R.due(R.create({ seed: 1, dep, kind: 'pub', cap: 6, voice: false })) === Infinity);
+}
+// --- where a walker probably is (src/party/coaches.js), as both hosts tell it to a round of Ticketless ---
+{
+  const at = (tr, t) => { const p = spotAt(tr, t); return p && [p.x, p.z].join(); }, mv = (x, z, a = 'walk', s = -1) => ({ x, z, r: 0, a, s }), J = JSON.stringify, near = (tr, t, x, z, d) => { const p = spotAt(tr, t); return Math.hypot(p.x - x, p.z - z) <= d; };
+  ok('track: nobody has said anything: no place; a word that is no use changes nothing', spotAt(null, 5) === null && track(null, {}, 5) === null && track(null, null, 5) === null && (t => track(t, { x: 1, z: NaN }, 9) === t && track(t, mv(1, 1), NaN) === t)(track(null, mv(1, 1), 5)));
+  const a = track(null, mv(1, 2, 'run'), 100); ok('track: the first word of a rider is their place, however they go', at(a, 100) === '1,2' && at(a, 500) === '1,2');
+  const b = track(a, mv(1, 22, 'run'), 200); ok('track, a tap: on the way at a run (3.2 m/s), then there and no further', at(b, 200) === '1,2' && at(b, 202.5) === '1,10' && at(b, 206.25) === '1,22' && at(b, 999) === '1,22' && at(b, 100) === '1,2');
+  const c = track(a, mv(1, 6, 'walk'), 200); ok('track, a tap: a walk is slower (2.19 m/s)', near(c, 201, 1, 4.19, .01) && at(c, 203) === '1,6');
+  const d = track(b, mv(1, 2, 'run'), 202.5); ok('track, a tap on the way: turns round where they are, not where they wanted to go', at(d, 202.5) === '1,10' && at(d, 205) === '1,2');
+  ok('track, a tap further than 26 m: 4.4 m/s, as lounge.js goes there', at(track(a, mv(1, 46, 'run'), 200), 205) === '1,24');
+  const e = track(b, mv(0, 12, 'stand'), 202); ok('track, stand: at once, and stays', at(e, 202) === '0,12' && at(e, 300) === '0,12');
+  const f = track(b, mv(-1.5, 20, 'sit', 12), 202); ok('track, sit: at once, and stays', at(f, 202) === '-1.5,20' && at(f, 300) === '-1.5,20');
+  for (const [what, v, lag] of [['running', 3.2, 1], ['running at double speed (a bolt)', 6.4, 2]]) { let tr = track(null, mv(0, 0, 'stand'), 0), worst = 0; for (let t = 0; t < 8; t += .28) { tr = track(tr, mv(0, v * (t + .3), 'run'), t); for (const u of [0, .1, .27]) worst = Math.max(worst, Math.abs(spotAt(tr, t + u).z - v * (t + u))); } tr = track(tr, mv(0, 60, 'stand'), 8.1); ok(`track, the stick, ${what}: never more than ${lag} m wrong, and exact when they stop`, worst <= lag && at(tr, 8.1) === '0,60', `${worst.toFixed(2)} m`); }
+  { let tr = track(null, mv(0, 0, 'stand'), 0); for (let i = 1; i <= 6; i++) tr = track(tr, mv(0, 20 + i / 10, 'run'), i * .2); ok('track: tapping again and again at a far place does not bring you there sooner', near(tr, 1.2, 0, 3.2, .05), J(spotAt(tr, 1.2))); }
+  ok('track: plain JSON, small enough to ride with the socket', J(JSON.parse(J(b))) === J(b) && J(b).length < 160, J(b));
+}
+// --- a coach kept by an engine from before Ticketless ---
+{
+  const pid = 'abcdef0123456789', make = () => { const st = R.create({ seed: 4, dep, kind: 'pvt', cap: 8, voice: true }); R.apply(st, { t: 'join', pid, name: {}, v: R.V }, dep - 100); return st; };
+  const strip = o => JSON.parse(JSON.stringify(o)), old = strip(make()); delete old.tl; const v = R.view(old, pid, dep - 99), o1 = R.apply(old, { t: 'ping', pid }, dep - 98), o2 = R.apply(old, { t: 'tick' }, dep + 1, {});
+  ok('real engine: a state without `tl` still loads: the same version, a seat, answers, ticks, with places or without', R.V === 1 && v.you?.seat >= 1 && !v.tl && o1.some(o => o.m.t === 'pong') && o2.some(o => o.m.t === 'welcome') && !old.bug && R.due(old) < Infinity, old.bugText);
+  const x = make(), y = make(), a = JSON.stringify(R.apply(x, { t: 'tick' }, dep + 1)), b = JSON.stringify(R.apply(y, { t: 'tick' }, dep + 1, { [pid]: { x: 1, z: 2 } })); ok('real engine: without a round the places change nothing', a === b && JSON.stringify(x) === JSON.stringify(y));
+}
+// --- the stand-in for the rules plays a round to its end ---
+{
+  const E2 = wrap(E), st = E2.create({ seed: 1, dep, kind: 'pvt', cap: 8, voice: true }), evs = []; let t = dep + 10; const ev = (e, pl) => { const out = E2.apply(st, e, t, pl); for (const o of out) if (o.m.t === 'tl') evs.push(o.m.ev); return out; };
+  for (const p of ['aaaa', 'bbbb', 'cccc']) ev({ t: 'join', pid: p, v: 1 }); ev({ t: 'tl', pid: 'aaaa', do: 'start' }); ev({ t: 'tl', pid: 'bbbb', do: 'join', on: true }); ev({ t: 'tl', pid: 'cccc', do: 'join', on: true }); const there = { aaaa: { x: 0, z: 0 }, bbbb: { x: 0, z: 1 }, cccc: { x: 0, z: 30 } };
+  t += 11; const far = ev({ t: 'tl', pid: 'aaaa', do: 'check', seat: 3 }, there), near = ev({ t: 'tl', pid: 'aaaa', do: 'check', seat: 2 }, there); for (let i = 0; i < 99 && st.tl?.ph === 'play'; i++) { t = E2.due(st); ev({ t: 'tick' }, there); }
+  ok('the stand-in for the rules: open, play, a check from too far refused, a ring, the summary; no place in its state', far.some(o => o.m.code === 'far') && near.some(o => o.m.ev === 'ring') && ['open', 'in', 'play', 'you', 'hic', 'ring', 'sum'].every(k => evs.includes(k)) && !JSON.stringify(st).includes('"x"'), JSON.stringify([...new Set(evs)]));
 }
 console.log(bad ? `\n${bad} FAILED` : '\nall passed'); process.exit(bad ? 1 : 0);
