@@ -65,7 +65,7 @@ export const CODE = {
   "src/ui/ride.js": 2.8,
   "src/ui/sheet.js": 2.5,
   "src/ui/tour.js": 1.6,
-  "src/ui/audio.js": 3.6,
+  "src/ui/audio.js": 6.9,
   "src/ui/today.js": 2.1,
   "src/core/timetable.js": 1.6,
   "src/ui/puzzle.js": 4.3,
