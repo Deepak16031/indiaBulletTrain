@@ -1,5 +1,40 @@
 # Chain pulling: spec
 
+## v5: the whole game
+
+**To learn:** "One friend stops the train. Who was eating did not do it. Find out who did."
+
+**Train.** 8 travellers; sims fill up. 2 coaches. Up to 4 friends start in one coach, any others in the other; sims fill the first coach to 5. 5 rounds (2 friends: 4, alone: 3).
+
+**Puller.** Each round one friend, drawn secretly, never a sim. Nobody twice running, except among 3 friends. Whoever has pulled has a smaller lot: 2/3 (3 friends), 1/2 (4), 1/4 (more). Before the ride the puller may pass the role on, once a game. Alone, you pull in round 2 only.
+
+**Ride, at most 5 steps of 10 s.** Do one:
+- **Share the plate** with somebody in your coach. One plate per coach and step; the first hand gets it. +1 each. Sims always reach. All in the coach see who ate.
+- **Walk** next door, after the plates.
+- **Pull** (puller, from step 2). Impossible while giving or taking a plate: only the puller is told. Otherwise the train stops and nobody walks.
+
+No pull in 5 steps: +2 for all others.
+
+**Stop, at most 4 steps.** All learn the coach. You see who was in yours and who ate there (innocent). Talk, press "innocent!" or "it was this person!" (lies allowed), or **point**: secret and final. When all have pointed, it ends. In the 4th step: point, or point at nobody.
+
+**Caught** = more fingers than anybody else; a tie escapes.
+
+| | points |
+| --- | --- |
+| right finger | +5 |
+| wrong finger | -2 |
+| wrongly pointed at (once) | +2, a chai |
+| got away | +15 |
+| caught | -5, and the round's points are lost |
+
+**Result.** Who it was, fingers, every player's points with causes. Who is caught picks one of three silly announcements for the next departure.
+
+**Sims** never talk in the stop. They point only with 2 friends, or when you play alone and pull.
+
+Alone in a coach, you are warned: "nobody can vouch for you".
+
+*Lab only.* Mutants: `v5-m-idle` (boring: only waiting), `v5-m-plates` (unfair: any number of plates, so only the puller has no alibi). Pairs, in both orders: `p-v5-v4`, `p-v5-idle`, `p-v5-plates`. The older versions below are history.
+
 ## v4 (after the third pilot): what differs from v3
 
 **To learn:** "Eat with people. One friend stops the train. Shout until you know who. Then you are told."

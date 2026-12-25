@@ -8,7 +8,7 @@ import { anything, bots } from './bots.mjs';
 import { playShared } from './sharing.mjs';
 
 const VARIANTS = Object.keys(rules.variants);
-const FIRST = VARIANTS.filter((v) => !/^v[234]/.test(v) && !v.startsWith('p-'));
+const FIRST = VARIANTS.filter((v) => !/^v[2345]/.test(v) && !v.startsWith('p-'));
 const NAMES = Array.from({ length: 8 }, (_, i) => `Guest${i + 1}`);
 const seatsOf = (n) => NAMES.slice(0, n).map((name, i) => ({ id: `p${i + 1}`, name }));
 
@@ -107,7 +107,7 @@ test('events are addressed to nobody; screens have at most 16 lines and one hint
           if (e.type === 'event') assert.deepEqual(e.to, []);
           if (e.type !== 'screen') continue;
           const lines = e.screen.split('\n');
-          assert.ok(lines.length <= (/^v[34]/.test(variant) ? 12 : 16), e.screen);
+          assert.ok(lines.length <= (/^v[345]/.test(variant) ? 12 : 16), e.screen);
           assert.doesNotMatch(e.screen, /undefined|null|NaN|\[object/);
           const hints = lines.filter((l) => l.startsWith('Hint: '));
           assert.ok(hints.length <= 1);
@@ -257,7 +257,7 @@ test('variants differ from the baseline only in what the spec says, and get the 
     return [puller, coaches, Object.values(people).map((p) => [p.name, p.coach, p.errand])];
   };
   for (const v of FIRST) assert.deepEqual(deal(v), deal('baseline'));
-  for (const v of VARIANTS) if (!/v[34]/.test(v)) assert.equal(deal(v)[0], deal('baseline')[0], 'the same puller everywhere');
+  for (const v of VARIANTS) if (!/v[345]/.test(v)) assert.equal(deal(v)[0], deal('baseline')[0], 'the same puller everywhere');
   const v3 = paramsOf(rules, 'v3');
   const fromV3 = (v) => Object.fromEntries(Object.entries(paramsOf(rules, v)).filter(([key, value]) => key !== 'rules' && JSON.stringify(value) !== JSON.stringify(v3[key])));
   assert.deepEqual(fromV3('v3-m-idle'), { idle: true, snackP: 0.35 });
@@ -386,7 +386,7 @@ test('v2: the screens say from which step, who is where, that sims can pull, and
 
 test('a pair plays each round under its own rules and says so only in the tags', () => {
   const pairs = VARIANTS.filter((v) => v.startsWith('p-'));
-  assert.equal(pairs.length, 18);
+  assert.equal(pairs.length, 24);
   for (const v of pairs) {
     const seen = [];
     const { rounds } = rules.variants[v].params;
@@ -689,4 +689,133 @@ test('v4: passing the lot goes to another human, once a game, and nobody else ca
   assert.notEqual(passed.puller, first);
   assert.ok(passed.humans.includes(passed.puller));
   for (const id of start.humans) if (id !== first && id !== passed.puller) assert.equal(rules.view(passed, id).screen, rules.view(kept, id).screen);
+});
+
+// ---------- v5 ----------
+
+const V5 = VARIANTS.filter((v) => v.startsWith('v5'));
+/** Four friends in the first coach, four in the second; p1 is the puller. */
+const scene5 = (more = {}) => scene({ variant: 'v5', coaches: [0, 0, 0, 0, 1, 1, 1, 1], step: 1, ...more });
+
+test('v5: a plate is a true alibi: nobody pulls in a step in which they give or take one, and all in the coach see who ate', () => {
+  let [stops, cleared, blocked] = [0, 0, 0];
+  for (let seed = 1; seed <= 400; seed++) {
+    fuzz({ variant: seed % 5 ? 'v5' : 'v5-m-plates', players: 1 + (seed % 8), seed, onState(state) {
+      blocked += Boolean(state.phase === 'ride' && state.stats.blocked);
+      if (state.phase !== 'ask' || state.asked) return;
+      stops += 1;
+      const ate = Object.entries(state.stop.gave).flat();
+      assert.ok(!ate.includes(state.puller));
+      const puller = state.people[state.puller].name;
+      for (const id of state.humans) {
+        const { screen } = rules.view(state, id);
+        for (const line of screen.split('\n')) if (/neither of|Innocent, as/.test(line) && id !== state.puller) assert.ok(!line.includes(puller), line);
+        if (ate.includes(id)) assert.match(screen, /You and .* were eating: neither of you pulled/);
+        cleared += ate.includes(id);
+      }
+    } });
+  }
+  assert.ok(stops > 1000 && cleared > 300 && blocked > 20, `${stops} ${cleared} ${blocked}`);
+});
+
+test('v5: a plate in the hands of the puller stops the pull; only the puller is told', () => {
+  const { state } = act(scene5(), { p1: 'pull', p2: 'share:Guest1' });
+  assert.equal(state.phase, 'ride');
+  assert.match(rules.view(state, 'p1').screen, /could NOT pull/);
+  for (const id of ['p2', 'p3', 'p5']) assert.doesNotMatch(rules.view(state, id).screen, /NOT pull/);
+  assert.equal(act(scene5(), { p1: 'pull', p2: 'share:Guest3' }).state.phase, 'ask');
+});
+
+test('v5: one plate per coach and step, +1 for both; the others see who ate', () => {
+  const { state } = act(scene5(), { p2: 'share:Guest3', p4: 'share:Guest3', p5: 'share:Guest6' });
+  assert.equal(state.stats.delivered, 2);
+  assert.deepEqual(['p3', 'p5', 'p6', 'p7'].map((id) => state.people[id].chillar), [1, 1, 1, 0]);
+  assert.match(rules.view(state, 'p1').screen, /The plate went to Guest\d and Guest\d/);
+  assert.match(rules.view(state, 'p7').screen, /The plate went to Guest5 and Guest6/);
+});
+
+test('v5: no hands, no oil, no looking; the rule of the plate is said to the puller; who is alone is warned', () => {
+  for (const variant of V5) {
+    for (let players = 1; players <= 8; players++) {
+      fuzz({ variant, players, seed: players, onState(state) {
+        if (state.phase === 'over') return;
+        for (const id of state.humans) {
+          const view = rules.view(state, id);
+          assert.doesNotMatch(JSON.stringify([view.screen, view.actions]), /\boil|\bhands\b(?! you could)|\blook at|swear/i);
+          if (variant === 'v5' && state.phase === 'ride' && id === state.puller) assert.match(view.screen, /must skip a plate that step|nobody can eat and stop the train in the same step/);
+        }
+      } });
+    }
+  }
+  const alone = scene5({ coaches: [0, 1, 1, 1, 1, 1, 1, 1] });
+  assert.match(rules.view(alone, 'p1').screen, /ALONE.*nobody can vouch for you/);
+});
+
+test('v5: the stop ends when all have pointed; a finger is final; later than four steps it never ends', () => {
+  const stop = act(scene5(), { p1: 'pull' }).state;
+  const all = (name) => Object.fromEntries(stop.humans.map((id) => [id, `point:${id === 'p1' ? 'Guest2' : name}`]));
+  const early = act(stop, all('Guest1')).state;
+  assert.equal(early.phase, 'result');
+  assert.equal(early.summary.end, 'caught');
+  const { p8, ...most } = all('Guest1');
+  const waiting = act(stop, most).state;
+  assert.equal(waiting.phase, 'ask');
+  assert.ok(!ids(waiting, 'p2').includes('point') && ids(waiting, 'p8').includes('point'));
+  const done = act(waiting, { p8: 'point:Guest3' }).state;
+  assert.deepEqual([done.phase, done.summary.votes.length], ['result', 8]);
+  assert.equal(run(stop, {}, {}, {}).phase, 'vote');
+  assert.equal(run(stop, {}, {}, {}, {}).phase, 'result');
+});
+
+test('v5: the causes on the result screen add up to the points of every player', () => {
+  for (let seed = 1; seed <= 150; seed++) {
+    fuzz({ variant: 'v5', players: 1 + (seed % 8), seed, onState(state) {
+      if (state.phase !== 'result') return;
+      for (const id of state.humans) {
+        const lines = rules.view(state, id).screen.split('\n').filter((l) => /, now -?\d+/.test(l));
+        assert.equal(lines.length, state.humans.length);
+        for (const line of lines) {
+          const [, sum, parts] = line.match(/ ([+-]?\d+), now -?\d+(?:: (.*))?\.$/);
+          const total = (parts ?? '').split('; ').reduce((n, part) => n + Number(part.match(/^[+-]\d+/)?.[0] ?? 0), 0);
+          assert.equal(total, Number(sum), line);
+        }
+      }
+    } });
+  }
+});
+
+/** Who pulls in every round, as the rules draw it: {never: share of players who never pull, hits: of "whoever has not pulled yet", by round}. */
+function draws(players, games) {
+  let never = 0;
+  const hits = [];
+  for (let seed = 1; seed <= games; seed++) {
+    let state = rules.setup({ players: seatsOf(players), seed, params: paramsOf(rules, 'v5') });
+    const pulled = [];
+    while (!rules.over(state)) {
+      if (state.phase === 'ride' && state.step === 0) {
+        assert.ok(players === 3 || pulled.at(-1) !== state.puller, 'nobody twice running');
+        for (const me of state.humans.filter((id) => id !== state.puller)) {
+          const others = state.humans.filter((id) => id !== me);
+          const fresh = others.filter((id) => !pulled.includes(id));
+          const guess = fresh.length ? fresh : others.filter((id) => players === 3 || id !== pulled.at(-1));
+          const slot = (hits[state.round] ??= { n: 0, right: 0 });
+          slot.n += 1;
+          slot.right += guess.includes(state.puller) ? 1 / guess.length : 0;
+        }
+        pulled.push(state.puller);
+      }
+      state = rules.step(state, Object.fromEntries(state.humans.map((id) => [id, { action: rules.view(state, id).actions[0].id, args: {} }])), makeRng(`${seed}:${state.round}:${state.step}`)).state;
+    }
+    never += state.humans.filter((id) => !pulled.includes(id)).length / players;
+  }
+  return { never: never / games, hits: hits.filter(Boolean).map((h) => h.right / h.n) };
+}
+
+test('v5: history does not give the puller away: "whoever has not pulled yet" is right in at most 60%; few never pull', () => {
+  for (const players of [3, 4, 5, 6, 8]) {
+    const { never, hits } = draws(players, 1500);
+    assert.equal(hits.length, 5);
+    assert.ok(Math.max(...hits) <= 0.6, `${players}: ${hits}`);
+    if (players <= 4) assert.ok(never < 0.1, `${players}: ${never}`);
+  }
 });

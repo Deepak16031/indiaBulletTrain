@@ -70,11 +70,11 @@ export function rideShare(turn) {
 }
 
 /** At most one sentence each about eating, coming and going. */
-export function seePeople(state, me, before) {
+export function seePeople(state, me, before, { eating = true } = {}) {
   const rest = all(state).filter((p) => p !== me);
   const [was, is] = [before[me.id], me.coach];
   const names = (list) => list.map(label).join(', ');
-  const ate = matesOf(state, me).filter((m) => m.ate);
+  const ate = eating ? matesOf(state, me).filter((m) => m.ate) : [];
   if (ate.length) tell(me, `Eating here: ${names(ate)}.`);
   const came = was === is ? rest.filter((p) => p.coach === is && before[p.id] !== is) : [];
   if (came.length) tell(me, `Came in: ${names(came)}.`);

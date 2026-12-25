@@ -24,7 +24,7 @@ for (const variant of options.variants?.split(',') ?? Object.keys(variants)) {
     const run = (policy) => sweep({ rules, games, players: [count], variants: [variant], policy })[0];
     const [clue, careless, blind] = ['clue+careful', 'clue+careless', 'blind+careful'].map(run);
     const shared = playShared({ rules, variant, players: count, games });
-    const three = /^v[34]/.test(variant);
+    const three = /^v[345]/.test(variant);
     const share = (r) => n((100 * r.away) / r.stops);
     const persona = three ? ['clue+careful', 'clue+careless'].map((puller) => share(playShared({ rules, variant, players: count, games, accuser: 'persona', puller }))).join('/') : '-';
     const m = clue.metrics;

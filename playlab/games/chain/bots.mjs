@@ -1,4 +1,5 @@
 import { pullers3, roam, seekers3 } from './bots3.mjs';
+import { play5, pullers5, seekers5 } from './bots5.mjs';
 
 // Policies. Each gets a player's own view and nothing else, like a person.
 // A policy is two halves: how one looks for the puller, and how one pulls.
@@ -187,10 +188,11 @@ export function group(view, rng) {
   return open.length ? at('look', open[facts.rank % open.length]) : { action: 'quiet' };
 }
 
-export function policy(seeker, puller, three) {
+export function policy(seeker, puller, three, five) {
   return (view, memory, rng) => {
     const { facts } = view;
     if (facts.phase === 'result') return { action: rng.pick(view.actions).id };
+    if (facts.v5) return play5(view, rng, ...five);
     if (facts.v3) return play3(view, rng, ...three);
     if (facts.phase === 'ride') return facts.role === 'puller' ? puller.ride(view, rng) : busy(view, rng);
     const mind = facts.role === 'puller' ? puller : seeker;
@@ -208,11 +210,11 @@ export function play3(view, rng, seeker, puller) {
 }
 
 export const bots = {
-  'clue+careful': policy(seekers.clue, pullers.careful, [seekers3.clue, pullers3.careful]),
-  'blind+careful': policy(seekers.blind, pullers.careful, [seekers3.blind, pullers3.careful]),
-  'clue+careless': policy(seekers.clue, pullers.careless, [seekers3.clue, pullers3.careless]),
-  'blind+careless': policy(seekers.blind, pullers.careless, [seekers3.blind, pullers3.careless]),
-  'hands+careful': policy(seekers.hands, pullers.careful, [seekers3.hands, pullers3.careful]),
-  'alibi+careful': policy(seekers.alibi, pullers.careful, [seekers3.alibi, pullers3.careful]),
+  'clue+careful': policy(seekers.clue, pullers.careful, [seekers3.clue, pullers3.careful], [seekers5.clue, pullers5.careful]),
+  'blind+careful': policy(seekers.blind, pullers.careful, [seekers3.blind, pullers3.careful], [seekers5.blind, pullers5.careful]),
+  'clue+careless': policy(seekers.clue, pullers.careless, [seekers3.clue, pullers3.careless], [seekers5.clue, pullers5.careless]),
+  'blind+careless': policy(seekers.blind, pullers.careless, [seekers3.blind, pullers3.careless], [seekers5.blind, pullers5.careless]),
+  'hands+careful': policy(seekers.hands, pullers.careful, [seekers3.hands, pullers3.careful], [seekers5.clue, pullers5.careful]),
+  'alibi+careful': policy(seekers.alibi, pullers.careful, [seekers3.alibi, pullers3.careful], [seekers5.clue, pullers5.careful]),
   anything,
 };

@@ -3,6 +3,7 @@ import { entries, playersOf } from '../../lib/log.mjs';
 import { mean } from '../../lib/util.mjs';
 import { suspicion } from './bots.mjs';
 import { suspicion3 } from './bots3.mjs';
+import { suspicion5 } from './bots5.mjs';
 import { view } from './screens.mjs';
 import { all, matesOf, playing, roleOf } from './state.mjs';
 
@@ -29,7 +30,7 @@ function sensibleActions(state, me) {
   if (facts.v3 && state.phase === 'ride') {
     const people = facts.here.length;
     const ways = ['left', 'right'].filter((side, i) => has(side) && (facts.next[i] > 0 || puller || !people)).length;
-    return (has('share') ? people : 0) + ways + count(has('pull'), has('share')); // or keep clean hands
+    return (has('share') ? people : 0) + ways + count(has('pull'), has('share') && !facts.v5); // or keep clean hands
   }
   if (state.phase === 'ride') {
     const company = matesOf(state, me).length;
@@ -41,7 +42,8 @@ function sensibleActions(state, me) {
   }
   if (puller && facts.v3 && state.phase === 'ask') return facts.others.length + count(facts.mayLook, true); // to blame, to look at, or keep quiet
   if (puller) return facts.others.length;
-  const suspects = Object.values((facts.v3 ? suspicion3 : suspicion)(facts)).filter((p) => p > 0).length;
+  const suspects = Object.values((facts.v5 ? suspicion5 : facts.v3 ? suspicion3 : suspicion)(facts)).filter((p) => p > 0).length;
+  if (facts.v5 && state.phase === 'ask') return (facts.ours ? facts.eaters : facts.mates).length + (facts.pointed ? 1 : 2) * suspects + 1; // to clear, to blame, to point at, or listen
   if (state.phase === 'vote') return facts.saw ? 1 : suspects + 1; // or nobody
   if (facts.v3) return (facts.ours ? [facts.sure ?? []].flat().length : facts.mates.length) + (facts.mayLook ? suspects : 0) + Math.max(1, suspects); // to vouch, to look at, to blame
   const friends = facts.places.includes(facts.myPlace) ? 0 : facts.mates.length;

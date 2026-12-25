@@ -1,5 +1,87 @@
 # Chain pulling: sweep and findings
 
+# v5
+
+2,000 bot games per cell. The words *all shared* and *persona* are explained under v3.
+
+| intent (2 / 3 / 4 / 5 / 6 / 8 humans) | v5 | |
+| --- | --- | --- |
+| away 40 to 55%, all shared | 62 / 43 / 49 / 48 / 56 / 52 | holds with 3 to 5; 6 is a point over |
+| away 40 to 55%, persona | 62 / 47 / 44 / 55 / 56 / 47 | the same |
+| right fingers, clue minus blind, at least 20 | +42 / 18 / 37 / 33 / 35 / 48 | not quite with 3 |
+| real choice in 80% of steps; no long waits | 100% of games | holds |
+| round 60 to 120 s | mean 61 to 65 s | single rounds are shorter, on purpose: see below |
+| a caught puller beats or ties all who were not caught | 0 / 20 / 6 / 2 / 1 / 1% | not with 3 |
+| nobody pulls although the puller wanted to | 0 / 1 / 1 / 1 / 1 / 2% | holds |
+
+## A true alibi needs a scarce plate
+
+With any number of plates (`v5-m-plates`) everybody but the puller has an alibi: **0% away** with 3 to 6 humans, against both accusers. Coaches and seats cannot mend that. The smallest change that does: **one plate per coach and step**. Then two people are cleared, not all.
+
+What the numbers hang on (3 / 4 / 5 / 6 humans, all shared, smaller sweeps while tuning):
+- **Friends split in halves from 4 on**: 24 / 33 / 22 / 21. Up to 4 in one coach mends it.
+- **All friends in one coach**: 24 / 46 / 51 / 67, too easy with 6.
+- **Sims who reach for the plate** take alibis from friends. Reaching 70% instead of always: 36 / 50 / 48 / 56.
+
+Other habits matter less. Passengers who care half as much for the plate (measured while tuning, sims reaching 80%): 44 / 51 / 53 / 65, so 6 gets too easy. The puller who pulls at once, waits to the end, or seeks a crowd: 43 to 62%. A silent puller is caught more (37 / 20 / 33 / 32).
+
+## Who pulls
+
+Exact numbers. "Hit rate" is that of a passenger who guesses "whoever has not pulled yet", in the worst round. "Surest" is the highest chance any passenger can ever work out for one friend.
+
+| humans | rounds | lot after a turn | never pull | hit rate | surest |
+| --- | --- | --- | --- | --- | --- |
+| 3 | 5 | 2/3, may repeat | 8% | 57% | 60% |
+| 4 | 5 | 1/2 | 8% | 57% | 67% |
+| 4, as asked | 5 | 1/4 | 4% | 71% | 80% |
+| 4, as asked | 4 | 1/4 | 10% | 71% | 80% |
+| 5 | 5 | 1/4 | 13% | 58% | 67% |
+| 6 | 5 | 1/4 | 24% | 42% | 57% |
+| 8 | 5 | 1/4 | 41% | 24% | 27% |
+
+So a quarter lot breaks the 60% with 4 friends. Among 3, "nobody twice running" would leave one suspect after a round in which the other passenger pulled: certain. Therefore they may repeat.
+
+## Shorter
+
+4 humans, clue-users: 67 instead of 99 words per screen, 23 instead of 30 on the buttons. 16% of the stops end after 30 s instead of 40; 9% of the rounds are shorter than 60 s. Bots wait one step before they point; people who are sure can end a stop after 10 s.
+
+## Still weak in v5
+
+- **The first round is easy for the puller** with 4 to 6 humans (85 to 90% away, all shared), later ones are hard (28 to 40%): the bots lean on who has pulled already. People will lean on it less.
+- **3 humans**: a blind finger is right half the time, and over 5 rounds somebody caught once can still win by getting away in another round (20%).
+- **Alone** it is no game: clues add 3 points of right fingers.
+- **No pilot yet.** Whether losing the race for the plate annoys, and whether people enjoy the ride, only a pilot can tell. In 3D the first hand must win the plate, so speed and distance will change how often friends get it, and with it the balance: measure it there.
+
+## Mutants of v5
+
+`v5-m-idle`: a third to a half of the steps without a choice. `v5-m-plates`: nobody gets away, and in 20 to 30% of the rounds (3 to 6 humans) the puller never has empty hands.
+
+## Table: v5
+
+| variant | humans | away %: clue, careful | clue, careless | blind, careful | away %, all shared | persona: careful/careless puller | away % by round, all shared | right fingers %: clue | blind | gap | nobody % | never pulled % | round s | pull in step | pulled alone/one/more % | away % alone/one/more | seen % | oily % | innocent friends oily % | delivered, watches | vouches, looks, blames | chillar puller/passenger | one sensible action %: puller/passenger | winner was caught % | away is best of the round % | intents 1-4 met % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| v5 | 1 | 75 | 74 | 84 | 75 | 73/72 | 74 81 70 | 28 | 25 | 3 | 0 | 2 | 63 | 2.4 | 0/0/100 | -/-/75 | 0 | 13 | 0 | 4.9, 0.0 | 8.3, 0.0, 12.7 | 9.8/1.6 | 16/0 | - | 100 | 100 100 84 96 |
+| v5 | 2 | 62 | 62 | 100 | 62 | 62/62 | 63 62 61 62 | 59 | 16 | 42 | 0 | 0 | 64 | 2.4 | 0/0/100 | -/-/62 | 0 | 13 | 0 | 4.8, 0.0 | 0.0, 0.0, 3.0 | 6.6/3.7 | 16/16 | 0 | 100 | 100 100 98 98 |
+| v5 | 3 | 47 | 46 | 74 | 43 | 47/47 | 52 33 38 45 47 | 69 | 50 | 18 | 0 | 1 | 61 | 2.4 | 0/0/100 | -/-/47 | 0 | 13 | 0 | 4.8, 0.0 | 0.0, 0.0, 6.7 | 3.7/2.4 | 12/1 | 20 | 100 | 100 100 34 97 |
+| v5 | 4 | 45 | 45 | 82 | 49 | 44/45 | 85 52 36 33 40 | 70 | 33 | 37 | 0 | 1 | 63 | 2.5 | 0/0/100 | -/-/45 | 0 | 13 | 0 | 5.0, 0.0 | 1.4, 0.0, 6.9 | 3.4/2.9 | 13/4 | 6 | 100 | 100 100 55 94 |
+| v5 | 5 | 49 | 50 | 87 | 48 | 55/56 | 88 59 37 28 28 | 58 | 25 | 33 | 0 | 1 | 64 | 2.5 | 0/0/100 | -/-/49 | 0 | 13 | 0 | 5.0, 0.0 | 2.0, 0.0, 8.8 | 4.2/2.8 | 14/4 | 2 | 100 | 100 100 74 97 |
+| v5 | 6 | 54 | 54 | 90 | 56 | 56/57 | 90 71 51 39 31 | 55 | 20 | 35 | 0 | 1 | 65 | 2.6 | 0/0/100 | -/-/54 | 0 | 13 | 0 | 5.0, 0.0 | 3.2, 0.0, 10.1 | 5.1/2.9 | 14/3 | 1 | 100 | 100 100 73 96 |
+| v5 | 8 | 45 | 46 | 94 | 52 | 47/48 | 69 60 51 43 38 | 62 | 14 | 48 | 0 | 2 | 63 | 2.6 | 0/0/100 | 0/100/45 | 0 | 13 | 0 | 5.3, 0.0 | 7.4, 0.0, 10.8 | 3.6/4.0 | 11/2 | 1 | 100 | 100 100 35 90 |
+| v5-m-idle | 1 | 80 | 80 | 90 | 80 | 84/85 | 70 100 68 | 18 | 14 | 3 | 0 | 0 | 61 | 2.1 | 0/0/100 | -/-/80 | 0 | 13 | 0 | 0.0, 0.0 | 5.9, 0.0, 4.7 | 10.3/-0.1 | 51/34 | - | 100 | 0 72 99 100 |
+| v5-m-idle | 2 | 66 | 65 | 100 | 66 | 65/66 | 66 66 66 66 | 57 | 14 | 43 | 0 | 0 | 61 | 2.1 | 0/0/100 | -/-/66 | 0 | 13 | 0 | 0.0, 0.0 | 0.0, 0.0, 3.0 | 6.8/2.3 | 51/51 | 0 | 100 | 0 67 100 100 |
+| v5-m-idle | 3 | 66 | 66 | 74 | 61 | 67/67 | 76 43 54 63 68 | 54 | 51 | 4 | 0 | 0 | 61 | 2.1 | 0/0/100 | -/-/66 | 0 | 13 | 0 | 0.0, 0.0 | 0.0, 0.0, 8.0 | 6.9/0.9 | 51/35 | 12 | 100 | 0 58 100 100 |
+| v5-m-idle | 4 | 63 | 63 | 81 | 64 | 66/65 | 100 75 39 48 58 | 50 | 34 | 17 | 0 | 0 | 61 | 2.1 | 0/0/100 | -/-/63 | 0 | 13 | 0 | 0.0, 0.0 | 0.0, 0.0, 9.1 | 6.4/1.0 | 51/36 | 1 | 100 | 0 58 100 100 |
+| v5-m-idle | 5 | 44 | 44 | 87 | 47 | 55/54 | 80 68 35 25 28 | 61 | 25 | 36 | 0 | 0 | 64 | 2.6 | 0/0/100 | -/-/44 | 0 | 13 | 0 | 0.0, 0.0 | 0.0, 0.0, 8.9 | 3.0/1.6 | 53/43 | 4 | 100 | 0 20 84 100 |
+| v5-m-idle | 6 | 54 | 54 | 90 | 60 | 61/61 | 89 79 56 41 35 | 54 | 20 | 34 | 0 | 0 | 65 | 2.7 | 0/0/100 | -/-/54 | 0 | 13 | 0 | 0.0, 0.0 | 2.8, 0.0, 9.4 | 4.7/1.6 | 53/43 | 1 | 100 | 0 14 67 100 |
+| v5-m-idle | 8 | 70 | 70 | 94 | 74 | 72/72 | 100 92 73 58 48 | 35 | 14 | 21 | 0 | 0 | 60 | 2.1 | 0/0/100 | -/-/70 | 0 | 13 | 0 | 0.0, 0.0 | 6.8, 0.0, 11.5 | 7.6/0.8 | 50/35 | 0 | 100 | 0 62 78 100 |
+| v5-m-plates | 1 | 2 | 2 | 45 | 3 | 10/10 | 0 0 9 | 99 | 86 | 13 | 0 | 21 | 59 | 2.7 | 0/0/100 | -/-/2 | 0 | 13 | 0 | 22.4, 0.0 | 4.7, 0.0, 11.5 | -1.8/8.4 | 16/0 | - | - | 100 100 22 48 |
+| v5-m-plates | 2 | 12 | 12 | 100 | 13 | 12/13 | 13 14 12 13 | 79 | 57 | 22 | 0 | 54 | 61 | 3.3 | 0/0/100 | -/-/12 | 0 | 13 | 0 | 30.8, 0.0 | 0.0, 0.0, 1.4 | 2.3/10.9 | 7/7 | 0 | 100 | 100 100 5 5 |
+| v5-m-plates | 3 | 0 | 0 | 74 | 0 | 0/0 | 0 0 0 0 0 | 100 | 51 | 49 | 0 | 23 | 58 | 3.1 | 0/0/100 | -/-/0 | 0 | 13 | 0 | 26.0, 0.0 | 0.0, 0.0, 3.1 | -2.1/8.6 | 0/0 | 0 | - | 100 100 2 26 |
+| v5-m-plates | 4 | 0 | 0 | 82 | 0 | 0/0 | 0 0 0 0 0 | 100 | 34 | 66 | 0 | 30 | 58 | 3.2 | 0/0/100 | -/-/0 | 0 | 13 | 0 | 27.3, 0.0 | 0.0, 0.0, 3.5 | -1.0/9.4 | 0/0 | 1 | - | 100 100 2 17 |
+| v5-m-plates | 5 | 0 | 0 | 87 | 0 | 0/0 | 0 0 0 0 0 | 99 | 25 | 74 | 0 | 28 | 61 | 3.2 | 0/0/100 | -/-/0 | 0 | 13 | 0 | 26.2, 0.0 | 0.0, 0.0, 4.6 | -1.5/9.6 | 3/3 | 3 | - | 100 100 7 20 |
+| v5-m-plates | 6 | 2 | 3 | 90 | 0 | 0/0 | 0 0 0 0 0 | 99 | 20 | 79 | 0 | 29 | 64 | 3.2 | 0/0/100 | -/-/2 | 0 | 13 | 0 | 26.1, 0.0 | 0.7, 0.0, 5.8 | -0.8/10.0 | 8/6 | 0 | 95 | 100 100 16 19 |
+| v5-m-plates | 8 | 4 | 3 | 94 | 1 | 0/1 | 1 1 0 1 0 | 98 | 14 | 83 | 0 | 27 | 63 | 3.2 | 0/0/100 | -/0/4 | 0 | 13 | 0 | 26.3, 0.0 | 4.1, 0.0, 7.0 | -1.0/11.1 | 8/4 | 0 | 98 | 100 100 11 22 |
+
 # v4
 
 2,000 bot games per cell. The words *all shared* and *persona* are explained under v3.

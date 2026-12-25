@@ -10,10 +10,11 @@ export function log(turn, kind, who, text, more = {}) {
 }
 
 /** Chillar with its reason, so that the summary can explain every point. */
-export function award(person, kind, points) {
+export function award(person, kind, points, why = null) {
   if (!points) return;
   person.awards[kind] ??= { times: 0, points: 0 };
   person.awards[kind].times += 1;
   person.awards[kind].points += points;
   person.chillar += points;
+  if (why) person.why.push({ points, text: why });
 }

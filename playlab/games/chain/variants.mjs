@@ -74,6 +74,23 @@ const v4 = {
   swear: false,
 };
 
+/** After the fourth pilot: no hands and no oil. The one plate of a coach is an alibi for two; point when you are sure. */
+const v5 = {
+  ...v4,
+  ride: 'one plate',
+  onePlate: true, // per coach and step; false: any number, which leaves the puller no other suspect
+  coaches: 2,
+  oneGroup: 4, // so many friends at most start in the same coach
+  firstCoach: 5, // sims fill that coach up to so many people
+  simGrab: 1, // how often a sim reaches for the plate: always
+  oilStays: false,
+  rideSteps: 5,
+  pointEarly: true,
+  minRounds: 5,
+  lotAfter: { 3: 2 / 3, 4: 1 / 2, more: 1 / 4 }, // of whoever has pulled; and never twice running, except among three
+  points: { plate: 1, right: 5, wrong: -2, away: 15, onTime: 2, caught: -5, oneChai: true },
+};
+
 const candidate = (expect, params) => ({ mutant: false, expect, params });
 const mutant = (expect, params) => ({ mutant: true, expect, params });
 /** Two rules in one game: one round each, for a comparison by the same players. */
@@ -99,6 +116,16 @@ const all = {
   v4: candidate('everybody eats together, anybody can be the puller again, and the truth is told after the shouting', v4),
   'v4-m-idle': mutant('everybody is bored on the ride: there is only waiting', { ...v4, idle: true, snackP: 0.35 }),
   'v4-m-oil': mutant('the puller feels doomed: one look at the hands settles it', { ...v4, oilTells: true }),
+
+  v5: candidate('everybody fights for the plate, a solved round is over at once, and points explain themselves', v5),
+  'v5-m-idle': mutant('everybody is bored on the ride: there is only waiting', { ...v5, idle: true }),
+  'v5-m-plates': mutant('the puller feels doomed: everybody else has an alibi', { ...v5, onePlate: false }),
+  'p-v5-idle': pair(['v5', 'v5-m-idle'], true, 'round 1 is better: in the other one the ride is only waiting'),
+  'p-idle-v5': pair(['v5-m-idle', 'v5'], true, 'round 2 is better: in the other one the ride is only waiting'),
+  'p-v5-plates': pair(['v5', 'v5-m-plates'], true, 'round 1 is better: in the other one all but the puller have an alibi'),
+  'p-plates-v5': pair(['v5-m-plates', 'v5'], true, 'round 2 is better: in the other one all but the puller have an alibi'),
+  'p-v5-v4': pair(['v5', 'v4'], false, 'round 1 is better: a plate is an alibi, fewer words, no waiting'),
+  'p-v4-v5': pair(['v4', 'v5'], false, 'round 2 is better: a plate is an alibi, fewer words, no waiting'),
 
   'p-v4-v3': pair(['v4', 'v3'], false, 'round 1 is better: sharing works, and the truth comes at once'),
   'p-v3-v4': pair(['v3', 'v4'], false, 'round 2 is better: sharing works, and the truth comes at once'),
@@ -127,7 +154,7 @@ export const variants = Object.fromEntries(Object.entries(all).map(([rules, vari
 export function roundsOf(params, humans) {
   // v3: as many rounds as humans, so that everybody pulls once.
   if (params.turns) {
-    const rounds = humans === 1 ? 3 : Math.min(humans, MOST_ROUNDS);
+    const rounds = humans === 1 ? 3 : params.minRounds ? Math.min(humans * 2, params.minRounds) : Math.min(humans, MOST_ROUNDS);
     return Array.from({ length: rounds }, () => ({ ...params, rounds }));
   }
   if (!Array.isArray(params.rounds)) return Array.from({ length: params.rounds }, () => params);

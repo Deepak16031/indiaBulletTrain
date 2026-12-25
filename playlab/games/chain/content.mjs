@@ -15,6 +15,7 @@ export const ANNOUNCEMENTS = [
 
 export const AWARD_WORDS = {
   deliver: (n) => (n === 1 ? 'one plate delivered' : `${n} plates delivered`),
+  plate: (n) => (n === 1 ? 'a plate' : `${n} plates`),
   withFriend: (n) => (n === 1 ? 'a plate with a friend' : `${n} plates with friends`),
   withSim: (n) => (n === 1 ? 'a plate with a sim' : `${n} plates with sims`),
   right: () => 'pointed at the puller',

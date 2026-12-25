@@ -5,6 +5,7 @@ import { bots } from './bots.mjs';
 import { view } from './screens.mjs';
 import { drawTurns, rideShare, swapTurns } from './ride3.mjs';
 import { rideTogether, seatTogether, servePlates } from './ride4.mjs';
+import { rideOnePlate, seatFriends } from './ride5.mjs';
 import { award, log, tell, tellAll } from './turn.mjs';
 import { roundsOf } from './variants.mjs';
 import { all, byName, coachesOfHalf, guardsOf, halfOf, humansOf, steps, investigates, label, matesOf } from './state.mjs';
@@ -31,6 +32,14 @@ export function setup({ players, seed, params }) {
 /** The lots everybody can work out: humans count more, and less after each turn. */
 export const lotOf = (params, person) => (person.sim ? params.simLot : params.humanLot) / 2 ** person.turns;
 
+/** v5: whoever pulled in the last round has no lot, whoever pulled before a smaller one. Of three friends the last puller stays in, else a passenger could be certain. */
+function lotNow(state, person) {
+  const { params, humans, told } = state;
+  if (!params.lotAfter || person.sim) return lotOf(params, person);
+  if (humans.length !== 3 && told.at(-1)?.puller === person.id) return 0;
+  return params.humanLot * (person.turns ? params.lotAfter[humans.length] ?? params.lotAfter.more : 1);
+}
+
 function drawPuller(state, rng) {
   if (state.order) return state.order[state.round - 1];
   if (state.humans.length === 1) { // alone there is nobody to keep the secret from: take turns
@@ -38,8 +47,8 @@ function drawPuller(state, rng) {
     return state.round % 2 ? rng.pick(sims) : state.humans[0];
   }
   const people = all(state);
-  let left = rng() * people.reduce((sum, p) => sum + lotOf(state.params, p), 0);
-  return (people.find((p) => (left -= lotOf(state.params, p)) < 0) ?? people.at(-1)).id;
+  let left = rng() * people.reduce((sum, p) => sum + lotNow(state, p), 0);
+  return (people.find((p) => (left -= lotNow(state, p)) < 0) ?? people.at(-1)).id;
 }
 
 /** A coach, or with plates for people the id of somebody who is not here. */
@@ -65,13 +74,13 @@ function startRound(state) {
   });
   for (const person of people) {
     Object.assign(person, {
-      lot: lotOf(params, person), coach: rng.int(state.coaches.length), oilUntil: -1, oily: false, watching: false, watched: false, guards: null, met: {},
+      lot: lotNow(state, person), why: [], finger: null, coach: rng.int(state.coaches.length), oilUntil: -1, oily: false, watching: false, watched: false, guards: null, met: {},
       chillar: 0, awards: {}, news: [], saw: {}, sawDeliver: [], away: false, choices: null, looked: false, shared: [],
     });
     if (params.errands !== 'person') person.errand = newErrand(state, person, rng);
   }
   if (params.errands === 'person') for (const person of people) person.errand = newErrand(state, person, rng); // now everybody has a place
-  if (params.startTogether) seatTogether(state, rng);
+  if (params.startTogether) (params.oneGroup ? seatFriends : seatTogether)(state, rng);
   meet(state);
   // Only now, so that the lots on the screens are those of this draw.
   state.people[state.puller].turns += 1;
@@ -110,6 +119,12 @@ function ride(turn) {
   }
   const puller = state.people[state.puller];
   if (actionOf(puller) === 'pass') (state.order ? swapTurns : passLot)(turn, puller);
+  if (state.params.ride === 'one plate') {
+    if (rideOnePlate(turn, puller)) return pull(turn, puller);
+    meet(state);
+    if (state.step >= state.params.rideSteps) onTime(turn);
+    return;
+  }
   if (actionOf(puller) === 'pull') {
     if (state.params.ride === 'plates') servePlates(turn, true);
     return pull(turn, puller);
@@ -256,6 +271,11 @@ function ask(turn) {
     const { action, args } = moves[p.id];
     const target = args?.name && byName(state, args.name);
     if (!target) continue;
+    if (action === 'point') {
+      p.finger = target.id;
+      log(turn, 'point', [p.id], `${label(p)} has pointed.`);
+      continue;
+    }
     if (action === 'look') p.looked = true;
     const said = { kind: action, from: p.name, to: target.name, step: state.asked };
     const who = [p.id, target.id];
@@ -277,7 +297,10 @@ function ask(turn) {
     log(turn, action, who, text);
   }
   state.asked += 1;
-  if (state.asked >= state.params.askSteps) state.phase = 'vote';
+  const allPointed = state.params.pointEarly && humansOf(state).every((p) => p.finger);
+  // Where the sims judge too, they need one more step for it.
+  if (allPointed && !all(state).some((p) => p.sim && investigates(state, p))) return vote(turn);
+  if (allPointed || state.asked >= state.params.askSteps) state.phase = 'vote';
 }
 
 /** Nobody else has more fingers; when strict, nobody has as many either. */
@@ -295,21 +318,22 @@ function vote(turn) {
   const fingers = {};
   const votes = [];
   for (const p of voters) {
-    const target = moves[p.id].action === 'point' ? byName(state, moves[p.id].args.name) : null;
+    const target = p.finger ? state.people[p.finger] : moves[p.id].action === 'point' ? byName(state, moves[p.id].args.name) : null;
     votes.push({ from: p.id, to: target?.id ?? null });
     if (!target) continue;
     fingers[target.id] = (fingers[target.id] ?? 0) + 1;
-    if (target === puller) award(p, 'right', points.right);
+    if (target === puller) award(p, 'right', points.right, 'right finger');
     else {
-      award(p, 'wrong', points.wrong);
-      if (!points.oneChai || !target.awards.chai) award(target, 'chai', -points.wrong);
+      award(p, 'wrong', points.wrong, `chai for ${target.name}, wrong finger`);
+      if (!points.oneChai || !target.awards.chai) award(target, 'chai', -points.wrong, `chai from ${label(p)}, who pointed at them wrongly`);
     }
   }
   const caught = isCaught(state, fingers);
-  if (!caught) award(puller, 'away', points.away);
+  if (!caught) award(puller, 'away', points.away, 'got away');
   else if (points.caught) {
     award(puller, 'lost', -puller.chillar);
-    award(puller, 'caught', points.caught);
+    puller.why = [];
+    award(puller, 'caught', points.caught, 'caught, and the rest of the round is gone');
   }
   if (caught) puller.caught = true;
   settle(turn, caught ? 'caught' : 'away', votes);
@@ -317,7 +341,7 @@ function vote(turn) {
 
 function onTime(turn) {
   const { state } = turn;
-  for (const p of all(state)) if (p.id !== state.puller) award(p, 'onTime', state.params.points.onTime);
+  for (const p of all(state)) if (p.id !== state.puller) award(p, 'onTime', state.params.points.onTime, 'train on time');
   settle(turn, 'on time', []);
 }
 
@@ -327,7 +351,8 @@ function settle(turn, end, votes) {
   const { state } = turn;
   const { params, stop } = state;
   const puller = state.people[state.puller];
-  const steps = stop ? stop.step + 1 + params.askSteps + 1 : state.step;
+  if (state.phase === 'vote') state.asked += 1;
+  const steps = stop ? stop.step + 1 + (params.pointEarly ? state.asked : params.askSteps + 1) : state.step;
   state.speaker = null;
   if (end === 'caught') puller.choices = turn.rng.shuffle(ANNOUNCEMENTS).slice(0, ANNOUNCEMENT_CHOICES);
   state.summary = { end, votes };
