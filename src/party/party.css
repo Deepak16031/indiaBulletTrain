@@ -358,7 +358,7 @@
 .tl-on [class~=pc]{display:none}
 /* over the heads */
 .tl-tags{position:absolute;inset:0;overflow:hidden}.tl-tag,.tl-ring,.tl-dust{position:absolute;left:0;top:0;opacity:0;transition:opacity .14s;will-change:transform}:is(.tl-tag,.tl-ring,.tl-dust).on{opacity:1}
-.tl-tag{display:flex;flex-direction:column;align-items:center;gap:3px;width:210px}
+.tl-tag.says{z-index:1}.tl-tag{display:flex;flex-direction:column;align-items:center;gap:3px;width:210px}
 .tl-marks{display:flex;align-items:center;gap:5px}.tl-drop{width:17px;height:22px;display:none;fill:#4fc3ff;stroke:#062236;stroke-width:1.4;stroke-linejoin:round}.tl-drop path+path{fill:none;stroke:#fff;stroke-linecap:round}.tl-drop.on{display:block;animation:tl-drip 1.4s ease-in-out infinite}
 @keyframes tl-drip{50%{transform:translateY(3px)}}
 #ui .tl-count{display:none;padding:3px 8px 1px;border-radius:9px;background:rgba(6,19,29,.78);font-size:12.5px;line-height:1.25;font-weight:700}#ui .tl-count.on{display:block}#ui .tl-count.twice{background:var(--tl-no);color:#1c0300}
@@ -391,6 +391,7 @@
   #ui .pt-hud:has(.tl-banner:not([hidden]))>.pt-log{justify-self:start;margin-top:4px;max-width:calc(52% - 24px)}.pt-hud:has(.tl-banner:not([hidden])) .pt-onair{grid-column:1;margin-left:0}
   .tl-acts{display:flex;align-items:center;gap:14px;padding:7px 0 9px}#ui .tl-next{flex:1;margin:0}.tl-acts .pt-two{flex:none}#ui .pt .tl-acts .btn{min-width:104px}.tl-result{padding:8px 14px 7px}.tl-got{font-size:25px;margin-top:2px}#ui .tl-result ul{margin-top:4px;padding-top:4px}
   #ui .tl-main{min-height:52px}#ui .tl-key{flex-direction:row;gap:6px;min-height:46px}.tl-key i{position:static}
+  #ui .tl-hint{align-self:flex-end;max-width:300px;padding:7px 11px 5px;font-size:13px}
   .tl-pad .pt-offer{padding:13px 14px 10px}.tl-pad>.pt-offer{max-width:640px}.tl-pad .pt-offer .pt-two{margin-top:8px}.tl-picks{grid-template-columns:repeat(3,1fr);margin-top:7px}#ui .tl-picks button{font-size:14px;padding:6px 10px 4px}
   .pt-sheet.pt-free,.pt-sheet.pt-free.in{left:50%;right:auto;bottom:calc(66px + var(--safe-b));max-height:calc(100% - 132px - var(--safe-b));border-radius:12px}
 }

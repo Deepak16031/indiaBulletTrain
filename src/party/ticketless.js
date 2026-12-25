@@ -53,7 +53,8 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
   let cur = { main: null, side: [] }, target = 0, stand = null, sentStamp = 0, stampAt = -1e4, off = 0; const lock = {}; // lock: just pressed, the answer is on its way
   const free = k => !(lock[k] > performance.now()), take = (k, o) => { lock[k] = performance.now() + 900; say(o); paint(); };
   function press(o) { if (!o?.on) return; o.run(); }
-  function nearest() { const me = person(seat()); let best = 0, d0 = CHECK_D; for (const r of T().riders) { if (r.caught || r.out || r.seat === seat() || (T().bolts[r.seat] || 0) > now()) continue; const d = apart(me, person(r.seat)); if (d <= d0) { d0 = d; best = r.seat; } } return best; }
+  const cleared = new Set(); // who has shown a valid ticket this round: a second check of them would only be thrown away
+  function nearest() { const me = person(seat()); let best = 0, d0 = CHECK_D; for (const r of T().riders) { if (r.caught || r.out || r.seat === seat() || cleared.has(r.seat) || (T().bolts[r.seat] || 0) > now()) continue; const d = apart(me, person(r.seat)); if (d <= d0) { d0 = d; best = r.seat; } } return best; }
   const machine = () => { const c = coach(); if (c?.onMachine) return c.onMachine() || 0; const p = person(seat()); if (!p || p.sit >= 0) return 0; for (let c = LO; c <= HI; c++) if (hypot(p.x - STAMPS[c].x, p.z - STAMPS[c].z) < STAMP_R) return c; return 0; };
   function nextStamp() { const y = you(), p = person(seat()), z = p ? p.z : 0; let best = 0, d0 = 1e9; for (let c = LO; c <= HI; c++) { if (c === y.last) continue; const d = abs(STAMPS[c].z - z); if (d < d0) { d0 = d; best = c; } } return best; }
   function gateNear() { const p = person(seat()), c = p ? coachOf(p.z) : 0, l = GATES.filter(g => g === c || g + 1 === c); return l.sort((a, b) => abs(gateZ(a) - p.z) - abs(gateZ(b) - p.z))[0] || 0; }
@@ -73,7 +74,7 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
     if (mine) out.main = y.bolt ? { ...bolt, b: B.run, sub: B.runWhy, hot: true } : { id: 'bolt', b: B.off, sub: B.offWhy, on: false, hot: true }; else if (stand) out.main = go; else if (y.fakes > 0) out.main = fake; else out.main = go;
     out.side = [y.fakes > 0 && fake, go, y.bolt && bolt, y.tip && tip].filter(o => o && o.id !== out.main.id); return out;
   }
-  function check(n) { if (!n || !active(n)) return; take('check', { do: 'check', seat: n }); }
+  function check(n) { if (!n || !active(n)) return; const a = person(seat()), b = person(n); take('check', { do: 'check', seat: n, ...a && b && { d: Math.round(apart(a, b) * 10) / 10 } }); }
 
   // ---- drawn into the same nodes, so that a repaint never takes the finger or the focus away
   const small = new Map();
@@ -110,9 +111,9 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
   function paint() { paintPlay(); paintBanner(); paintCards(); paintKeys(); paintHint(); if (panel.mode && shell.isOpen?.(panel)) panel.paint(); }
 
   // ================================================================ hints: one line, once in this browser
-  let hintUntil = 0, hintNext = 0; const told = new Set(rider.get('tlHints') || []);
-  function tell(id) { const n = performance.now(); if (told.has(id) || n < hintNext) return; told.add(id); rider.set('tlHints', [...told]); setText(hint, find(W.hints, id).text); hintUntil = n + 7000; hintNext = n + 11000; }
-  function paintHint() { show(hint, performance.now() < hintUntil && playing()); }
+  let hintUntil = 0, hintNext = 0, hintId = ''; const told = new Set(rider.get('tlHints') || []);
+  function tell(id) { const n = performance.now(); if (told.has(id) || n < hintNext) return; told.add(id); rider.set('tlHints', [...told]); setText(hint, find(W.hints, hintId = id).text); hintUntil = n + 7000; hintNext = n + 11000; }
+  function paintHint() { const y = you(); if (y && (y.excuses || T().ring || y.role === 'rider' && y.caught !== (hintId === 'block') || hintId === 'bolt' && !y.bolt || hintId === 'fake' && !(y.fakes > 0))) hintUntil = 0; /* no longer true */ show(hint, performance.now() < hintUntil && playing()); }
   function lookForHints() {
     const t = T(), y = you(), n = now(); if (n < t.at + 4 || t.ring) return; const c = coachAt(seat());
     if (y.role === 'tt') { if (y.whistles && n > t.at + HOLD && t.riders.filter(r => active(r.seat) && coachAt(r.seat) === c).length > 1) tell('whistle'); return; }
@@ -127,6 +128,10 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
   function popup(n, text, cls = '') { const e = tagOf(n); setText(e.pop, text); e.pop.className = `tl-pop ${cls}`; e.pop.getAnimations?.().forEach(a => a.cancel()); e.pop.animate?.(still.matches ? [{ opacity: 1 }, { opacity: 1, offset: .85 }, { opacity: 0 }] : [{ opacity: 0, transform: 'translateY(10px) scale(.6) rotate(-6deg)' }, { opacity: 1, transform: 'translateY(-5px) scale(1.12) rotate(-6deg)', offset: .12 }, { opacity: 1, transform: 'rotate(-6deg)', offset: .22 }, { opacity: 1, transform: 'rotate(-6deg)', offset: .85 }, { opacity: 0, transform: 'translateY(-8px) rotate(-6deg)' }], { duration: 1500, easing: 'cubic-bezier(.23,1,.32,1)' }); e.popTill = performance.now() + 1500; }
   function bubble(n, text, sec = 4) { const e = tagOf(n); setText(e.bubble, text); e.bubble.classList.add('on'); clearTimeout(e.t); e.till = performance.now() + sec * 1000 + 200; e.t = setTimeout(() => e.bubble.classList.remove('on'), sec * 1000); }
   function closeIn(n, until) { const e = tagOf(n), left = max(.1, until - now()), i = e.ring.firstChild; e.ringTill = until; i.getAnimations?.().forEach(a => a.cancel()); i.animate?.(still.matches ? [{ opacity: .35 }, { opacity: 1 }] : [{ transform: 'scale(1.7)', opacity: .5 }, { transform: 'scale(.55)', opacity: 1 }], { duration: left * 1000, fill: 'forwards' }); }
+  // nothing over a head may slip under the banner or the log: what is solid up there, and how large a label is, are measured with the slow beat
+  let solid = [], wide = 0, sized = 0;
+  function solids() { const o = tags.getBoundingClientRect(); wide = o.width; sized++; solid = [banner, ...(tags.closest('.pt-hud') || document).querySelectorAll('.pt-top,.pt-log.on')].filter(q => q && !q.hidden).map(q => q.getBoundingClientRect()).filter(r => r.width).map(r => ({ l: r.left - o.left, r: r.right - o.left, b: r.bottom - o.top + 9 })); }
+  function sizeOf(e, pn) { const k = `${sized} ${e.till > pn} ${e.popTill > pn}`; if (e.sizeKey === k) return; e.sizeKey = k; const top = e.till > pn ? e.bubble : e.popTill > pn ? e.pop : e.drop.parentNode; e.h = e.box.offsetHeight - top.offsetTop; e.w = max(e.till > pn ? e.bubble.offsetWidth : 0, e.popTill > pn ? e.pop.offsetWidth + 10 : 0, e.drop.parentNode.offsetWidth) / 2; }
   function moveTags() {
     const t = T(), wt = you()?.wt, me = seat(), n = now(), pn = performance.now(), live = !!t && t.ph !== 'join'; if (!live && !over.size) return;
     if (live) { if (wt) for (const q of wt) tagOf(q); for (const r of t.riders) if (tally.has(r.seat) || t.ring?.seat === r.seat) tagOf(r.seat); }
@@ -134,7 +139,7 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
       const r = live && riderOf(q), sweat = !!(t?.ph === 'play' && wt?.includes(q)), k = isTT() && r && !r.caught && tally.get(q) || 0, ring = !!(live && t.ring?.seat === q), dust = !!(live && (t.bolts[q] || 0) > n), need = sweat || k > 0 || ring || dust || e.popTill > pn || e.till > pn;
       flag(e, 'sweat', sweat, e.drop); flag(e, 'counted', k > 0, e.sum); if (k) { setText(e.sum, fill(W.labels.times, { n: k })); flag(e, 'twice', k > 1, e.sum, 'twice'); }
       let v = false; if (need && stage) { stage.tag(q, spot); v = spot.visible; } flag(e, 'on', v, e.box); flag(e, 'ringOn', v && ring, e.ring); flag(e, 'dustOn', v && dust, e.dust); if (!v) continue;
-      const m = innerHeight / (innerWidth < innerHeight ? 1.4 : 1.06) / max(1.2, spot.d || 4); /* pixels in a metre, there */ e.box.style.transform = `translate(${spot.x.toFixed(1)}px,${(spot.y - (q === me ? 2 : 24)).toFixed(1)}px) translate(-50%,-100%)`; if (ring) e.ring.style.transform = `translate(${spot.x.toFixed(1)}px,${(spot.y + m * .55).toFixed(1)}px) scale(${min(2.2, m / 90).toFixed(3)})`; if (dust) e.dust.style.transform = `translate(${spot.x.toFixed(1)}px,${(spot.y + m * 1.08).toFixed(1)}px) scale(${min(1.6, m / 90).toFixed(3)})`;
+      const m = innerHeight / (innerWidth < innerHeight ? 1.4 : 1.06) / max(1.2, spot.d || 4); /* pixels in a metre, there */ flag(e, 'says', e.till > pn, e.box, 'says'); sizeOf(e, pn); const bx = max(e.w + 6, min(wide - e.w - 6, spot.x)); let by = spot.y - (q === me ? 2 : 24); for (const r of solid) if (bx + e.w > r.l && bx - e.w < r.r && by - e.h < r.b) by = r.b + e.h; e.box.style.transform = `translate(${bx.toFixed(1)}px,${by.toFixed(1)}px) translate(-50%,-100%)`; if (ring) e.ring.style.transform = `translate(${spot.x.toFixed(1)}px,${(spot.y + m * .55).toFixed(1)}px) scale(${min(2.2, m / 90).toFixed(3)})`; if (dust) e.dust.style.transform = `translate(${spot.x.toFixed(1)}px,${(spot.y + m * 1.08).toFixed(1)}px) scale(${min(1.6, m / 90).toFixed(3)})`;
     }
   }
 
@@ -198,13 +203,13 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
     const t = T(), me = seat(), E = W.events, inn = playing(), y = you(); if (!me) return;
     switch (m.ev) {
       case 'open': tally.clear(); sound('whistle'); if (!t?.in.includes(me)) note(W.join.title); break;
-      case 'play': tally.clear(); legs.clear(); tips = 0; part = ''; idle = 0; stand = null; roleWas = ''; chosen = ''; stampAt = -1e4; hintUntil = 0; hintNext = performance.now() + 6000; for (const k in lock) delete lock[k]; shell.floor?.(); break;
+      case 'play': tally.clear(); cleared.clear(); legs.clear(); tips = 0; part = ''; idle = 0; stand = null; roleWas = ''; chosen = ''; stampAt = -1e4; hintUntil = 0; hintNext = performance.now() + 6000; for (const k in lock) delete lock[k]; shell.floor?.(); break;
       case 'you': if (!m.you) { if (part) note(E.out); part = ''; break; } if (!part) { part = m.you.role === 'tt' ? 'tt' : m.you.ticket ? 'pakka' : 'wt'; since = now(); shell.inside?.(); const R = W.roles[roleNow()]; shell.speak?.(`${R.title}. ${fill(R.line, { n: STAMPS_SAFE, team: PAY.team })}`); }
         if (m.you.role === 'tt') { for (const x of m.you.tips.slice(tips)) note(x.coach ? fill(E.tip, { coach: coachName(x.coach), who: called(x.seat) }) : fill(E.tipFar, { who: called(x.seat) }), 5); tips = m.you.tips.length; } else if (m.you.safe && roleWas && roleWas !== 'safe' && roleWas !== 'caught') { note(fill(E.safe, { n: STAMPS_SAFE }), 5); sound('chime'); } break;
       case 'hic': popup(m.seat, W.labels.hic); coach()?.act?.('hic', m.seat); sound('hiccup', m.seat); if (isTT() && inn) { const c = coachAt(m.seat), d = coachAt(me); if (stage?.tag(m.seat, spot).visible) tally.set(m.seat, (tally.get(m.seat) || 0) + 1); if (c !== null && d !== null && abs(c - d) === 1) tell('nextdoor'); } break;
       case 'ring': closeIn(m.seat, m.until); bubble(t.tt, E.ask, RING); if (m.seat === me) { shell.floor?.(); shell.speak?.(E.ringYou); navigator.vibrate?.(60); } else if (!isTT()) note(fill(E.ring, { who: called(m.seat) })); if (isTT()) dialRun(max(.1, m.until - now())); break;
       case 'off': dialRun(0); if (m.why === 'left') break; note(m.seat === me ? m.why === 'ran' ? E.ranYou : '' : isTT() ? fill(E.ranTT, { who: called(m.seat) }) : m.why === 'ran' ? fill(E.ran, { who: called(m.seat) }) : ''); break;
-      case 'valid': dialRun(0); bubble(t.tt, E.valid); note(m.seat === me ? E.validYou : isTT() ? fill(E.validTT, { who: called(m.seat) }) : `${called(m.seat)}: ${E.valid}`, 4); if (isTT() && y?.checks > 0) { hintNext = 0; tell('wrong'); } break;
+      case 'valid': dialRun(0); cleared.add(m.seat); bubble(t.tt, E.valid); note(m.seat === me ? E.validYou : isTT() ? fill(E.validTT, { who: called(m.seat) }) : `${called(m.seat)}: ${E.valid}`, 4); if (isTT() && y?.checks > 0) { hintNext = 0; tell('wrong'); } break;
       case 'caught': dialRun(0); sound('caught'); popup(m.seat, W.labels.caught, 'bad'); bubble(t.tt, find(W.caughtLines, m.line)?.text || '', 3); if (m.seat !== me) note(fill(E.caught, { who: called(m.seat) }), 5); else shell.speak?.(E.caughtYou); /* the card says it */ if (m.seat === me) navigator.vibrate?.([80, 60, 160]); break;
       case 'excuse': { const x = find(W.excuses, m.pick)?.text; if (x) { bubble(m.seat, x, 5); note(fill(E.excuse, { who: who(m.seat), text: x }), 4); } break; }
       case 'bolt': coach()?.fast?.(m.seat, max(.1, m.until - now())); popup(m.seat, W.labels.bolt, 'run'); note(m.seat === me ? E.boltYou : fill(E.bolted, { who: called(m.seat) })); break;
@@ -229,7 +234,7 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
     tap(n) { const t = T(); if (!playing() || n === seat() || !active(n)) return false; if (isTT()) { if (t.ring) return true; if (now() < t.at + HOLD) note(W.errors.early); else if (!you().checks) note(W.buttons.none); else if (apart(person(seat()), person(n)) <= CHECK_D) { if (free('check')) check(n); } else note(fill(W.events.reach, { who: called(n) })); return true; } if (you().tip && !you().caught) { openPanel('tip', null, n); return true; } return false; },
     update(dt) {
       if (!st.you) { if (dressed || limited || hushed) { const c = coach(); if (c) { c.limit = null; c.machines?.(false); } limited = null; for (const p of c?.people || []) if (p?.tl) { p.tl = false; p.hat?.(p.role || null); } dressed = false; if (hushed) host.plan?.hush?.(false); hushed = false; } if (!banner.hidden || !play.hidden || !pad.firstChild.hidden) paint(); return; }
-      const n = performance.now(); stamping(dt || 0); ringWatch(); moveTags(); if (playing() && cur.main && !cur.main.on && !cur.main.live && !cur.side.some(o => o.on)) idle += dt || 0; if (n - last < 125) return; last = n; figures(); paint(); if (playing()) { part ||= isTT() ? 'tt' : you().ticket ? 'pakka' : 'wt'; /* back after a reload */ lookForHints(); }
+      const n = performance.now(); stamping(dt || 0); ringWatch(); moveTags(); if (playing() && cur.main && !cur.main.on && !cur.main.live && !cur.side.some(o => o.on)) idle += dt || 0; if (n - last < 125) return; last = n; figures(); paint(); if (over.size) solids(); if (playing()) { part ||= isTT() ? 'tt' : you().ticket ? 'pakka' : 'wt'; /* back after a reload */ lookForHints(); }
     },
   };
 }

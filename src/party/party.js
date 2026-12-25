@@ -364,13 +364,14 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
   let told = null; S.on('result', m => { if (m.call && m.line) told = { key: `${m.line.src} ${m.line.id}`, at: performance.now() }; if (!m.order) return; if (m.item) book.add('foods', m.item); if (m.by) stage?.act?.('chai', m.by); note(fill(T.served, { item: itemOf(m.item).name, line: m.line ? textOf(m.line.src, m.line.id, m.v) : '' }).replace(/: $/, ''), true); });
   S.on('err', m => { const text = tl?.error(m.code) || ERR[m.code]; if (text) { note(text, true); if (panel && panel.id !== 'board') host.toast?.(text); } });
   S.on('stamp', m => { book.add('stamps', m.station); const s = find(STAMPS, m.station), n = new Set([...(book.read().stamps || []), ...st.you.stamps]).size, text = textOf('LOG', 'stamp', { station: m.station, n });
+    if (tl?.playing) return note(`${text} ${fill(T.payStamp, { n: m.pay })}`, true); // the large card would lie over the game: one line, the rest is in the book
     stampEl.replaceChildren(h('div', { class: 'pt-seal' }, h('b', { text: stationName(m.station) }), h('span', { text: clockText(S.now()) })), h('div', {}, h('b', { text }), h('p', { text: s?.fact || '' }), h('p', { class: 'pt-pay', text: fill(T.payStamp, { n: m.pay }) }))); stampEl.hidden = false; stampEl.classList.remove('in'); requestAnimationFrame(() => requestAnimationFrame(() => stampEl.classList.add('in'))); clearTimeout(stampTimer); stampTimer = setTimeout(() => { stampEl.classList.remove('in'); stampTimer = setTimeout(() => { stampEl.hidden = true; }, 200); }, 9000); speak(text, 4); });
   S.on('call', () => floor());
   S.on('status', s => { if (!opened) return; if (s === 'moved' || s === 'version' || s === 'off') { hud.hidden = true; boarding(s); } else if (s === 'reconnecting') { if (panel && !panel.mid) hide(false); note(WELCOME.errors.reconnecting, true, 5); } });
   S.on('end', () => ended());
 
   // ================================================================ painting
-  let due = 0, last = 0, warned = 0; const out = { x: 0, y: 0, visible: false }, tagEls = new Map();
+  let due = 0, last = 0, warned = 0, logAt = 0, solid = []; const out = { x: 0, y: 0, visible: false }, tagEls = new Map();
   function queue() { if (!due) due = requestAnimationFrame(() => { due = 0; paint(); }); }
   function paint() {
     if (!opened) return; const on = riding(); show(hud, on); if (on) { paintTip(); if (st.status === 'ended' && panel?.id !== 'done' && !panel?.mid) ended(); if (stage) keyed(tags, st.seats, p => `${p.seat}${p.sim ? 's' : 'p'}`, p => { const e = h('p', { class: 'pt-over' }, h('span'), h('b')); tagEls.set(p.seat, e); return e; }, (e, p) => { const y = p.seat === st.you.seat, pr = talk?.peers.get(p.seat), hush = p.muted || muted.has(p.seat) || pr?.muted, inn = tl?.nameTag(p.seat); /* in a round everybody has a name to point at */ setText(e.firstChild, inn ? inn.text : p.role ? `${roleOf(p.role)}${p.sim ? '' : `, ${short(p)}`}` : p.sim ? '' : short(p)); /* simulated passengers carry no name: touch one to read who it is */ e.classList.toggle('duty', inn ? inn.tt : !!p.role); e.classList.toggle('you', y); e.classList.toggle('hush', !!hush && !y); e.classList.toggle('voice', !y && !!p.voice); e.classList.toggle('mic', !y && !!pr?.hasMic); e.classList.toggle('talking', !!(y ? talk?.speaking : pr?.speaking && !hush)); });
@@ -390,7 +391,7 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
     show(id, from) { const p = { chart, menu, say: sayP, log: logP, voice: id === 'voice' && riding() ? voicePanel() : null, train: train?.panel }[id]; if (!riding()) return; if (id === 'you') person(st.you.seat, from); else if (p) sheet(p, from); }, person,
     update() {
       if (!opened) return; const t = performance.now(); if (t - last > 250) { last = t; tick(); }
-      if (stage && !hud.hidden) for (const [seat, e] of tagEls) { stage.tag(seat, out); const v = !!out.visible; if (e._v !== v) { e._v = v; e.classList.toggle('on', v); } if (v) e.style.transform = `translate(${out.x.toFixed(1)}px,${out.y.toFixed(1)}px) translate(-50%,-100%)`; }
+      if (stage && !hud.hidden) { if (t - logAt > 200) { logAt = t; solid = [tl?.banner, line].filter(q => q && !q.hidden && (q !== line || q.classList.contains('on'))).map(q => q.getBoundingClientRect()); for (const e of tagEls.values()) e._w = e.offsetWidth / 2; } for (const [seat, e] of tagEls) { stage.tag(seat, out); const v = !!out.visible; if (e._v !== v) { e._v = v; e.classList.toggle('on', v); } if (v) { const w = e._w || 50; let y = out.y; for (const r of solid) if (y - 24 < r.bottom + 3 && y > r.top && out.x + w > r.left && out.x - w < r.right) y = r.bottom + 27; /* not behind the banner of a game or the line of the log */ e.style.transform = `translate(${out.x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; } } }
     },
   };
   return api;
