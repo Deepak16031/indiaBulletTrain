@@ -6,7 +6,7 @@
   --face:"Anek Latin","Anek Devanagari","Anek Gujarati","Kohinoor Devanagari","Noto Sans Devanagari","Gujarati Sangam MN","Noto Sans Gujarati","Helvetica Neue",Arial,sans-serif;--ease:cubic-bezier(.23,1,.32,1)}
 @media (min-width:760px){:root{--gut:24px}}
 html,body{height:100%;margin:0;background:#05080d;color:var(--ink);overflow:hidden;overscroll-behavior:none}
-#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline-offset:-3px}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline-offset:-3px;cursor:grab}#view.held{cursor:grabbing}#ui .labels button{touch-action:none}
 #ui{position:fixed;inset:0;pointer-events:none;font:500 15px/1.4 var(--face);font-stretch:100%;-webkit-font-smoothing:antialiased;overflow:hidden;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
 #ui *,#ui *::before{box-sizing:border-box}
 #ui h1,#ui h2,#ui h3,#ui p,#ui ul,#ui ol,#ui figure{margin:0;padding:0;font-weight:inherit;font-size:inherit}

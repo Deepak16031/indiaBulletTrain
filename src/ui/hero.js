@@ -10,7 +10,7 @@ export function makeHero(ctx, { table, places, busy, home, back, fit, changed })
   // the whole train and the next m metres in front of it are in the open, and not at an end of the line. Over a tunnel the camera would look at a hillside.
   const free = (s, dir, m) => { const a = Math.min(s - dir * 250, s + dir * m), b = Math.max(s - dir * 250, s + dir * m); return a > 2500 && b < line.length - 2500 && !tunnels.some(k => k[0] < b && k[1] > a); };
   const open = q => !q.waiting && !q.ended && free(q.s, q.dir, AHEAD), at = () => table.at(Date.now() / 1000), inside = () => tunnels.some(k => k[0] < T.s - 110 && k[1] > T.s + 110);
-  const set = s => { if (s === state) return; state = s; changed(); }, tall = () => innerWidth < innerHeight, yawOf = () => Math.atan2(P.tx, -P.tz) + (T.dir > 0 ? 1 : -1) * (tall() ? .75 : .6) + (T.dir > 0 ? 0 : Math.PI), dist = () => tall() ? 215 : 150;
+  const set = s => { if (s === state) return; state = s; D.follow = s === 3 && !still; changed(); }, tall = () => innerWidth < innerHeight, yawOf = () => Math.atan2(P.tx, -P.tz) + (T.dir > 0 ? 1 : -1) * (tall() ? .75 : .6) + (T.dir > 0 ? 0 : Math.PI), dist = () => tall() ? 215 : 150;
   // A phone looks down from higher, like the drone view of a ride: less of the far country is in the picture, which a phone draws more easily, and the train fills an upright screen better.
   const tilt = () => tall() || ctx.mobile ? .33 : .16;
   const park = () => { if (T?.live) { T.stop(); Object.assign(T, was, { v: 0 }); /* back where a ride of your own starts */ } };
