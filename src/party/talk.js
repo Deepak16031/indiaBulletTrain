@@ -2,7 +2,7 @@
 // WebRTC engine (voice.js). Nothing here runs before the rider taps "Turn voice on": no peer connection, no
 // microphone prompt, no request for relay addresses.
 //
-//   const talk = makeTalk({ session, onDuck })
+//   const talk = makeTalk({ session, onDuck, onRecord })
 //   talk.can          this coach may have voice at all (the server's switches, the kind of coach, not muted by the coach)
 //   talk.listening    true after join(): hearing the others
 //   talk.state        the microphone: 'off' | 'asking' | 'on' | 'held' (the phone took it for a call) | 'denied' | 'none' | 'error'
@@ -16,7 +16,7 @@
 import { makeVoice } from './voice.js';
 import { rider } from './id.js';
 const STUN = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }];
-export function makeTalk({ session: S, onDuck } = {}) {
+export function makeTalk({ session: S, onDuck, onRecord } = {}) {
   const L = new Set(), offs = [], st = S.state; let voice = null, me = 0, iceTimer = 0, gen = 0;
   const emit = () => { for (const f of [...L]) try { f(); } catch (e) { console.error('talk', e); } };
   const can = () => !!(st.voice && st.flags.voice && st.mode === 'coach' && (st.kind === 'pvt' || st.flags.publicVoice) && st.you && !st.you.muted);
@@ -34,7 +34,7 @@ export function makeTalk({ session: S, onDuck } = {}) {
     get failed() { let n = 0; if (voice) for (const p of voice.peers.values()) if (p.state === 'failed') n++; return n; },
     async join() { if (voice || !can()) return !!voice; const mine = ++gen, relay = st.kind !== 'pvt'; let servers = STUN; /* strangers never learn each other's address: relays only, or no voice at all */
       if (relay) { const j = await relays(); if (mine !== gen || !can()) return !!voice; if (!j?.turn || !j.ice?.length) return false; servers = j.ice; }
-      me = st.you.seat; voice = makeVoice({ me: String(me), iceServers: servers, relayOnly: relay, send: (to, data) => { S.send({ t: 'rtc', to: +to, data }); }, onChange: emit, onDuck: k => onDuck?.(k) }); hush(); voice.unlock(); S.send({ t: 'voice', on: true }); peers(); ice(); emit(); return true; },
+      me = st.you.seat; voice = makeVoice({ me: String(me), iceServers: servers, relayOnly: relay, send: (to, data) => { S.send({ t: 'rtc', to: +to, data }); }, onChange: emit, onDuck: k => onDuck?.(k), onRecord: k => onRecord?.(k) }); hush(); voice.unlock(); S.send({ t: 'voice', on: true }); peers(); ice(); emit(); return true; },
     leave() { stop(true); },
     unlock() { voice?.unlock(); emit(); },
     async toggle() { if (!voice && !(await T.join())) return false; voice.unlock(); const r = await voice.mic(voice.micState !== 'on' && voice.micState !== 'asking' && voice.micState !== 'held'); emit(); return r; },

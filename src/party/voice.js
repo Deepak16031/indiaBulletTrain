@@ -66,6 +66,7 @@
 //     and what goes through WebAudio can fall outside the echo canceller's reference: the others then hear themselves;
 //   - an iPhone silences WebAudio when the ringer switch is on silent, but not media elements;
 //   - an iPhone "interrupts" an AudioContext when the page goes to the background or a call comes in, and it stays so until resumed in a gesture.
+//   onRecord(true) comes just before the microphone is asked for and onRecord(false) when it is closed: an iPhone needs the page in another sound mode for each.
 //   So no second AudioContext is made here and the site's own (src/ui/audio.js) is left alone. Give onDuck to lower it while somebody speaks.
 //   Autoplay: a page may not start sound before a tap. Chrome then allows every later play(); an iPhone allows only the elements that were
 //   started inside a tap. So unlock() starts a pool of elements on a silent clip, one per possible person, and they are reused for whoever joins later.
@@ -321,7 +322,7 @@ export function makeVoice(o = {}) {
   async function gain() {
     const md = navigator.mediaDevices; if (!md?.getUserMedia) { setMic('error'); return false; }   // no https, or a very old browser
     setMic('asking');
-    let stream;
+    let stream; call(o.onRecord, true);
     try { stream = await md.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }, video: false }); }
     catch (e) { const n = e?.name; dbg.last = `microphone: ${n} ${e?.message || ''}`.slice(0, 200);
       if (!closed && want) setMic(n === 'NotAllowedError' || n === 'SecurityError' || n === 'PermissionDeniedError' ? 'denied' : n === 'NotFoundError' || n === 'DevicesNotFoundError' || n === 'OverconstrainedError' ? 'none' : 'error');
@@ -334,7 +335,7 @@ export function makeVoice(o = {}) {
     regainN = 0; regainAt = 0; setMic('on'); replay();   // a page that records may play: elements refused before can start now
     return true;
   }
-  function setMic(s) { if (micState !== s) { micState = s; changed(); } pace(); }
+  function setMic(s) { if (s !== 'on' && s !== 'asking' && s !== 'held') call(o.onRecord, false); if (micState !== s) { micState = s; changed(); } pace(); }
   function unsend(stop) {
     const t = track; track = null; held = false; if (!t) return;
     t.onended = t.onmute = t.onunmute = null;
@@ -499,7 +500,7 @@ export function makeVoice(o = {}) {
         for (const off of subs.splice(0)) off();
         for (const el of pool.splice(0)) { try { el.pause(); el.removeAttribute('src'); el.load(); } catch { } el.remove(); dbg.els--; }
         host?.remove(); host = null; own.speaking = false; own.level = 0;
-        if (duck) { duck = 0; call(o.onDuck, 0); }
+        if (duck) { duck = 0; call(o.onDuck, 0); } call(o.onRecord, false);
         dirty = false; call(o.onChange);
       } catch (e) { note('close', e); }
       closed = true; pace();

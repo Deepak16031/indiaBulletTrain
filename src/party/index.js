@@ -13,7 +13,7 @@ export const hue = seat => (seat * 47 + 200) % 360;
 export function openParty(ctx, api, opts = {}) { if (!one) one = build(ctx, api, opts); const p = one; return p.then(q => { q.open(opts.code); return q; }, e => { if (one === p) one = null; throw e; }); }
 async function build(ctx, api, { table }) {
   const D = ctx.director, ui = document.getElementById('ui'), session = makeSession({ table }), st = session.state;
-  const talk = makeTalk({ session, onDuck: k => api.duck?.(k) });
+  const talk = makeTalk({ session, onDuck: k => api.duck?.(k), onRecord: k => api.record?.(k) });
   // ---- the coach in 3D: asked for when somebody boards, and everything waits politely until it is there
   let coach = null, asked = null, seat = 0, want = 'seat', people = [];
   const loadCoach = () => asked ||= import('./coach3d.js').then(m => m.createCoach(ctx)).then(c => { coach = c; if (seat) { c.enter(seat); c.setPeople(people); c.view(inside(want) ? want : 'seat', seat); } return c; }).catch(e => { console.error('coach', e); asked = null; return null; });
