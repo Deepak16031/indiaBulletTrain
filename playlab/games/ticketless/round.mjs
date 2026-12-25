@@ -3,7 +3,8 @@ import { makeRng } from '../../lib/rng.mjs';
 import { ASK_LINE, CALLS, CAUGHT_LINES, COACH_NAMES, EXCUSES, SIM_RIDERS, SIM_TT, SPARE_COACH_NAMES, VALID_LINE } from './content.mjs';
 import { sims } from './bots.mjs';
 import { callsRule, hintsFor, view } from './screens.mjs';
-import { canStamp, freeRiders, humansOf, isAtRisk, isDue, isTT, label, LEFT, RIGHT, ridersOf, ticketless, ttGap, ttsOf } from './state.mjs';
+import { roundsOf } from './variants.mjs';
+import { canStamp, freeRiders, humansOf, inTunnel, isAtRisk, isDue, isTT, label, LEFT, RIGHT, ridersOf, ticketless, ttGap, ttsOf } from './state.mjs';
 
 const EXCUSE_CHOICES = 3;
 const TWO_CAPS_FROM = 6; // humans; smaller groups always have one TT
@@ -14,8 +15,9 @@ const SAMOSA_STEPS = 2; // a tip pays when the catch comes within this many step
 export function setup({ players, seed, params }) {
   const taken = new Set(players.map((p) => p.name.toLowerCase()));
   const spare = [...SIM_RIDERS, SIM_TT].map((n) => (taken.has(n.toLowerCase()) ? `${n} ji` : n));
+  const rounds = roundsOf(params);
   const state = {
-    params, seed, round: 0, phase: 'play', humans: players.map((p) => p.id),
+    rounds, params: rounds[0], seed, round: 0, phase: 'play', humans: players.map((p) => p.id),
     simNames: spare.slice(0, -1), simTT: spare.at(-1), people: {},
   };
   for (const { id, name } of players) state.people[id] = { id, name, sim: false, total: 0, hintsSeen: [] };
@@ -24,16 +26,18 @@ export function setup({ players, seed, params }) {
 }
 
 /** Who wears the caps: the humans in boarding order; a lone human rides first. */
-function ttsOfRound(state, round) {
+function ttsOfRound(state, number) {
   const { humans, params } = state;
+  const round = params.sameTT ? 1 : number;
   if (humans.length === 1) return [round % 2 ? 'sim-tt' : humans[0]];
   const caps = humans.length >= TWO_CAPS_FROM ? params.tts : 1;
   return Array.from({ length: caps }, (_, i) => humans[((round - 1) * caps + i) % humans.length]);
 }
 
 function startRound(state) {
-  const { params } = state;
   state.round += 1;
+  state.params = state.rounds[state.round - 1];
+  const { params } = state;
   // Seeded by round and not by step, so that every variant gets the same deal.
   const rng = makeRng(`${state.seed}:round:${state.round}`);
   state.tts = ttsOfRound(state, state.round);
@@ -47,7 +51,7 @@ function startRound(state) {
   const names = [...rng.shuffle(COACH_NAMES), ...SPARE_COACH_NAMES].slice(0, count);
   const bare = rng.shuffle(riders.map((p) => p.id)).slice(0, params.wt[riders.length]);
   Object.assign(state, {
-    phase: 'play', step: 0, coaches: names, recent: [],
+    phase: 'play', step: 0, coaches: names, recent: [], afterTunnel: false,
     flashes: [], tipsForTT: [],
     passes: [], tips: [], excuses: [], summary: null,
     slots: bare.map((id) => ({ dealtTo: id, met: false, fate: null })),
@@ -71,7 +75,7 @@ function startRound(state) {
       });
     }
   }
-  for (const person of Object.values(state.people)) tell(person, 'train', welcome(state, person));
+  for (const person of Object.values(state.people)) tell(person, 'train', 'start', welcome(state, person));
   setHints(state);
 }
 
@@ -79,21 +83,27 @@ function startRound(state) {
 function welcome(state, person) {
   const { params } = state;
   const start = state.round === 1 ? 'The first round.' : 'New round. This time';
+  const again = params.sameTT && state.round > 1 ? ' again' : '';
   const others = ttsOf(state).filter((p) => p !== person).map(label).join(' and ');
   const rest = params.freeSpeech ? '' : ` ${callsRule}`;
-  if (isTT(state, person)) return `${start} YOU are the TT, the ticket checker${others ? `, together with ${others}` : ''}.${rest}`;
+  if (isTT(state, person)) return `${again ? 'New round.' : start} YOU are the TT${again}, the ticket checker${others ? `, together with ${others}` : ''}.${rest}`;
   const ticket = !params.ownTicket ? 'cannot see your own ticket' : person.ticket ? 'have a ticket' : 'have NO ticket';
-  return `${start} ${state.round === 1 ? 'You' : 'you'} ${ticket}. ${others} ${state.tts.length > 1 ? 'are the TTs, the ticket checkers' : 'is the TT, the ticket checker'}.${rest}`;
+  return `${start} ${state.round === 1 ? 'You' : 'you'} ${ticket}. ${others} ${state.tts.length > 1 ? 'are the TTs, the ticket checkers' : `is the TT${again}, the ticket checker`}.${rest}`;
 }
 
 /** What a TT noticed in the last step, for the bots. */
 const noImpressions = () => ({ hicsHere: [], hicsNextDoor: [], proven: [], sawRun: [] });
 
-/** where: train (everybody was told), coach (seen here) or next (heard through the door). */
-const tell = (person, where, text, who = []) => person.news.push({ where, text, who });
+/**
+ * where: train (everybody was told), coach (seen here) or next (heard through
+ * the door). names: whom or which place it is about, for screens without words.
+ */
+const tell = (person, where, kind, text, names = []) => person.news.push({ where, kind, text, names });
 
 function setHints(state) {
   for (const person of humansOf(state)) {
+    person.hint = null;
+    if (inTunnel(state) || state.params.cryptic) continue;
     const now = hintsFor(state, person).filter(([, applies]) => applies);
     // Only what is new on this screen, and each hint once a game.
     const [id, , text] = now.find(([hint]) => !person.hintsBefore.includes(hint) && !person.hintsSeen.includes(hint)) ?? [];
@@ -111,6 +121,7 @@ export function step(previous, moves, rng) {
     startRound(state);
     return { state, events: [] };
   }
+  if (inTunnel(state)) return tunnel(state);
   const all = { ...moves };
   for (const person of Object.values(state.people)) {
     if (person.sim) all[person.id] = sims[state.params.simPolicy](view(state, person.id), person.memory, rng);
@@ -122,7 +133,7 @@ export function step(previous, moves, rng) {
     person.held = false;
     person.away = Boolean(all[person.id].away);
   }
-  Object.assign(state, { flashes: [], tipsForTT: [], recent: [] });
+  Object.assign(state, { flashes: [], tipsForTT: [], recent: [], afterTunnel: false });
   for (const tt of ttsOf(state)) Object.assign(tt, noImpressions());
   measure(state);
 
@@ -136,12 +147,30 @@ export function step(previous, moves, rng) {
   const blocked = blocks(turn);
   walk(turn, blocked);
   hiccups(turn);
+  return endOfStep(turn);
+}
 
+function endOfStep(turn) {
+  const { state } = turn;
   state.step += 1;
   const why = endOfRound(state);
   if (why) settle(turn, why);
   else setHints(state);
   return { state, events: turn.events };
+}
+
+/**
+ * A step in which nothing can happen. What was seen before it (hiccups, flashes,
+ * tips) was on its screen already; the bots find it in the facts after it.
+ */
+function tunnel(state) {
+  measure(state);
+  Object.assign(state, { recent: ['The train is in a tunnel.'], afterTunnel: true });
+  for (const person of Object.values(state.people)) {
+    Object.assign(person, { news: [], away: false });
+    tell(person, 'train', 'tunnel', 'The tunnel is over. Nothing happened in it.');
+  }
+  return endOfStep({ state, events: [] });
 }
 
 /** Everything is on the screens already, so the log's events are addressed to nobody. */
@@ -163,7 +192,7 @@ function award(person, kind, points, { later = false } = {}) {
 const actors = ({ state, moves }, action) => Object.values(state.people).filter((p) => moves[p.id].action === action);
 const byName = (state, name) => Object.values(state.people).find((p) => p.name === name);
 const witnesses = ({ state, start }, coach) => Object.values(state.people).filter((p) => start[p.id] === coach);
-const tellTrain = (state, text, who) => Object.values(state.people).forEach((p) => tell(p, 'train', text, who));
+const tellTrain = (state, kind, text, names) => Object.values(state.people).forEach((p) => tell(p, 'train', kind, text, names));
 
 function measure(state) {
   const { stats } = state;
@@ -184,7 +213,7 @@ function listen(turn) {
   for (const person of humansOf(state)) {
     const { say } = moves[person.id];
     if (!say || CALLS.includes(say)) continue;
-    tell(person, 'train', `That is not one of the five calls: it does not count. ${callsRule}`, [person.id]);
+    tell(person, 'train', 'say-dropped', `That is not one of the five calls: it does not count. ${callsRule}`);
     log(turn, 'say-dropped', [person.id], `${person.name} said something that is not one of the calls.`);
   }
 }
@@ -197,7 +226,7 @@ function excuses(turn) {
     const text = EXCUSES[person.excuses[n - 1]];
     person.excuses = null;
     state.excuses.push({ id: person.id, text });
-    tellTrain(state, `${label(person)} to the TT: "${text}"`, [person.id]);
+    tellTrain(state, 'excuse', `${label(person)} to the TT: "${text}"`, [label(person)]);
     log(turn, 'excuse', [person.id], `${label(person)}: "${text}"`);
   }
 }
@@ -211,7 +240,7 @@ function whistles(turn) {
     state.stats.whistles += 1;
     turn.shut.add(tt.coach);
     const text = `SEETI! ${label(tt)} blows the whistle in the ${state.coaches[tt.coach]}. Nobody walks out!`;
-    tellTrain(state, text, [tt.id]);
+    tellTrain(state, 'whistle', text, [label(tt), state.coaches[tt.coach]]);
     log(turn, 'whistle', [tt.id], text);
   }
 }
@@ -223,14 +252,15 @@ function check(turn, tt) {
   const { points, wrongFreeze } = state.params;
   const target = byName(state, moves[tt.id].args.name);
   const who = [tt.id, target.id];
+  const names = [label(tt), label(target)];
   const { stats } = state;
   stats.firstCheck ??= state.step;
   if (target.caught) { // the other TT was faster
-    tell(tt, 'coach', `${label(target)} is caught already. You keep the check.`, who);
+    tell(tt, 'coach', 'caught-before', `${label(target)} is caught already. You keep the check.`, names);
     return;
   }
   if (isBolting(turn, target)) {
-    tell(tt, 'coach', `${label(target)} ran before you could check. You keep the check.`, who);
+    tell(tt, 'coach', 'check-bolted', `${label(target)} ran before you could check. You keep the check.`, names);
     log(turn, 'check-bolted', who, `${label(target)} bolted from the check.`);
     return;
   }
@@ -243,7 +273,7 @@ function check(turn, tt) {
     award(tt, 'wrong', points.wrong);
     tt.frozenUntil = state.step + wrongFreeze;
     tt.proven.push(target.name);
-    for (const p of witnesses(turn, start[tt.id])) tell(p, 'coach', `${label(tt)} to ${label(target)}: "${ASK_LINE}" ... "${VALID_LINE}"`, who);
+    for (const p of witnesses(turn, start[tt.id])) tell(p, 'coach', 'valid', `${label(tt)} to ${label(target)}: "${ASK_LINE}" ... "${VALID_LINE}"`, names);
     log(turn, 'valid', who, `${label(tt)} checked ${label(target)}: valid ticket.`);
     return;
   }
@@ -255,9 +285,9 @@ function check(turn, tt) {
   target.caughtBy = tt.id;
   const line = rng.pick(CAUGHT_LINES);
   for (const p of Object.values(state.people)) {
-    tell(p, 'train', p === target
+    tell(p, 'train', 'caught', p === target
       ? `CAUGHT! The TT checked you and you had no ticket. ${label(tt)}: "${line}"`
-      : `CAUGHT! ${label(tt)} checked ${label(target)}, who had no ticket: "${line}"`, who);
+      : `CAUGHT! ${label(tt)} checked ${label(target)}, who had no ticket: "${line}"`, names);
   }
   log(turn, 'caught', who, `${label(tt)} caught ${label(target)}.`);
   for (const tip of state.tips) {
@@ -274,8 +304,9 @@ function passes(turn) {
   for (const giver of actors(turn, 'pass')) {
     const target = byName(state, moves[giver.id].args.name);
     const who = [giver.id, target.id];
+    const names = [label(giver), label(target)];
     if (!bare.has(target.id) || target.ticket) {
-      tell(giver, 'coach', `${label(target)} already has a ticket. You keep yours.`, [giver.id]);
+      tell(giver, 'coach', 'pass-useless', `${label(target)} already has a ticket. You keep yours.`, names);
       log(turn, 'pass-useless', [giver.id], `${label(giver)} offered a ticket to ${label(target)}, who has one.`);
       continue;
     }
@@ -284,8 +315,8 @@ function passes(turn) {
     Object.assign(giver, { ticket: false, slot: target.slot, nextHic: state.step + 2, stamps: [] });
     Object.assign(target, { ticket: true, slot: null, nextHic: null });
     state.passes.push({ from: giver.id, to: target.id, checked: turn.checked.has(target.id) });
-    tell(giver, 'coach', `You gave your ticket to ${label(target)}. Now YOU have none.`, who);
-    tell(target, 'coach', `${label(giver)} secretly gave you a ticket!`, who);
+    tell(giver, 'coach', 'pass', `You gave your ticket to ${label(target)}. Now YOU have none.`, names);
+    tell(target, 'coach', 'pass', `${label(giver)} secretly gave you a ticket!`, names);
     log(turn, 'pass', who, `${label(giver)} gave a ticket to ${label(target)}.`);
   }
 }
@@ -297,7 +328,7 @@ function tips(turn) {
     person.tipped = true;
     state.tips.push({ from: person.id, to: target.id, step: state.step, wasBare: !target.ticket, paid: false });
     state.tipsForTT.push({ coach: start[person.id], name: target.name, shown: label(target) });
-    tell(person, 'coach', `You pointed at ${label(target)}. The TT hears it now.`, [person.id]);
+    tell(person, 'coach', 'tip', `You pointed at ${label(target)}. The TT hears it now.`, [label(target)]);
     log(turn, 'tip', [person.id], `${label(person)} pointed the TT at ${label(target)}.`, { target: target.id });
   }
 }
@@ -315,14 +346,14 @@ function stamps(turn) {
     award(person, 'stamp', points.stamp);
     if (!person.stamps.includes(coach)) person.stamps.push(coach);
     if (!state.flashes.includes(coach)) state.flashes.push(coach);
-    for (const p of witnesses(turn, coach)) tell(p, 'coach', p === person ? 'THUNK! You stamped your card.' : `THUNK! ${label(person)} stamped.`, [person.id]);
+    for (const p of witnesses(turn, coach)) tell(p, 'coach', 'stamp', p === person ? 'THUNK! You stamped your card.' : `THUNK! ${label(person)} stamped.`, [label(person)]);
     log(turn, 'stamp', [person.id], `${label(person)} stamped.`);
     if (person.ticket || person.caught || !stampsToSafe || person.stamps.length < stampsToSafe) continue;
     state.slots[person.slot].fate = 'safe';
     Object.assign(person, { ticket: true, slot: null, nextHic: null, earned: state.round });
     // Silent when riders may not know their own ticket.
     award(person, 'safe', points.safe, { later: !ownTicket });
-    if (ownTicket) tell(person, 'train', `Bach gaye! You are saved: ${stampsToSafe} stamps earned you a ticket. ${points.team ? `Every rider gets +${points.team} when the round ends.` : `+${points.safe}.`}`, [person.id]);
+    if (ownTicket) tell(person, 'train', 'safe', `Bach gaye! You are saved: ${stampsToSafe} stamps earned you a ticket. ${points.team ? `Every rider gets +${points.team} when the round ends.` : `+${points.safe}.`}`, [label(person)]);
     log(turn, 'safe', [person.id], `${label(person)} earned a ticket.`);
   }
 }
@@ -350,15 +381,16 @@ function walk(turn, closed) {
     if (!way || action.startsWith('block-') || (turn.checked.has(person.id) && person.caught)) continue;
     if (turn.shut.has(person.coach) && !isTT(state, person) && !action.startsWith('bolt-')) {
       person.held = true;
-      tell(person, 'coach', 'You could not walk out because of the whistle.', [person.id]);
+      tell(person, 'coach', 'stopped', 'You could not walk out because of the whistle.', [label(person)]);
       log(turn, 'stopped', [person.id], `${label(person)} had to stay.`);
       continue;
     }
     const blocker = isTT(state, person) && closed.get(way === LEFT ? person.coach + LEFT : person.coach);
     if (blocker) {
       const who = [person.id, blocker.id];
-      tell(person, 'coach', `${label(blocker)} blocks the door with a chai tray. You cannot get through!`, who);
-      tell(blocker, 'coach', `You held the door. ${label(person)} is stuck!`, who);
+      const names = [label(person), label(blocker)];
+      tell(person, 'coach', 'blocked', `${label(blocker)} blocks the door with a chai tray. You cannot get through!`, names);
+      tell(blocker, 'coach', 'blocked', `You held the door. ${label(person)} is stuck!`, names);
       log(turn, 'blocked', who, `${label(blocker)} stopped ${label(person)}.`);
       continue;
     }
@@ -367,7 +399,7 @@ function walk(turn, closed) {
     person.bolted = true;
     state.stats.bolts += 1;
     for (const tt of ttsOf(state)) if (start[tt.id] === start[person.id]) tt.sawRun.push(person.name);
-    for (const p of witnesses(turn, start[person.id])) tell(p, 'coach', p === person ? 'You bolted: you ran, and nobody could catch you.' : `${label(person)} bolted (ran away)!`, [person.id]);
+    for (const p of witnesses(turn, start[person.id])) tell(p, 'coach', 'bolt', p === person ? 'You bolted: you ran, and nobody could catch you.' : `${label(person)} bolted (ran away)!`, [label(person)]);
     log(turn, 'bolt', [person.id], `${label(person)} bolted.`);
   }
 }
@@ -394,8 +426,8 @@ function hiccups(turn) {
     if (cap && params.ttBlind) continue;
     const here = loud.filter((p) => p.coach === listener.coach);
     const nextDoor = [...new Set(loud.map((p) => p.coach))].filter((c) => Math.abs(c - listener.coach) === 1);
-    for (const p of here) tell(listener, 'coach', p === listener ? 'HIC! You hiccuped and jumped.' : `HIC! ${label(p)} hiccuped.`, [p.id]);
-    for (const c of nextDoor) tell(listener, 'next', `A hiccup next door, in the ${state.coaches[c]}.`);
+    for (const p of here) tell(listener, 'coach', 'hiccup', p === listener ? 'HIC! You hiccuped and jumped.' : `HIC! ${label(p)} hiccuped.`, [label(p)]);
+    for (const c of nextDoor) tell(listener, 'next', 'hiccup-next-door', `A hiccup next door, in the ${state.coaches[c]}.`, [state.coaches[c]]);
     if (cap) for (const p of here) listener.notes[p.name] = (listener.notes[p.name] ?? 0) + 1;
     if (cap) Object.assign(listener, { hicsHere: here.map((p) => p.name), hicsNextDoor: nextDoor });
     else listener.heard = here.map((p) => p.name);
@@ -457,7 +489,7 @@ function settle(turn, [reason, why]) {
   const fates = state.slots.map((s) => s.fate);
   log(turn, 'round-end', [], `Round ${state.round} ended: ${why}`, {
     stats: {
-      ...state.stats, reason, length: state.step * state.params.tick, wt: fates.length, met: state.slots.filter((s) => s.met).length,
+      ...state.stats, rules: state.params.rules, hiccups: state.params.hiccups, reason, length: state.step * state.params.tick, wt: fates.length, met: state.slots.filter((s) => s.met).length,
       caught: fates.filter((f) => f === 'caught').length, safe: fates.filter((f) => f === 'safe').length,
       survived: fates.filter((f) => f === 'survived').length,
       passes: passed.length, heroes: passed.filter((p) => p.hero).length, tips: state.tips.length,

@@ -49,6 +49,12 @@ export function readSurvey(answers, { wordless = false } = {}) {
     if (!survey[key] && !wordless) return { error: `--${key} is required: one sentence ("nothing" is an answer)` };
   }
   if (oneLine(answers.nearlyQuit, 500)) survey.nearlyQuit = oneLine(answers.nearlyQuit, 500);
+  // Optional, for games whose rounds differ: which round was better. A comparison is easier to give than a rating.
+  if (answers.prefer !== undefined && answers.prefer !== '') {
+    if (!['first', 'second', 'same'].includes(answers.prefer)) return { error: '--prefer is first, second or same' };
+    survey.prefer = answers.prefer;
+    if (oneLine(answers.preferWhy, 500)) survey.preferWhy = oneLine(answers.preferWhy, 500);
+  }
   return { survey };
 }
 

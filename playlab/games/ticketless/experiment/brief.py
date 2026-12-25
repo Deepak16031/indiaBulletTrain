@@ -3,11 +3,13 @@
 # The seat folder holds a copy of bin/play.mjs with lib/diary.mjs and lib/util.mjs and nothing else: players get no rules and no logs.
 import sys, re, pathlib
 key, url, game, seat_dir = sys.argv[1:5]
+pair = len(sys.argv) > 5 and sys.argv[5] == 'pair'   # the second experiment: two rounds, and the question which was better
 T = pathlib.Path(__file__).parent
 personas = dict(l.split(': ', 1) for l in (T / 'personas.md').read_text().splitlines() if re.match(r'^[a-z]+: ', l))
 persona = personas[key]; name = persona.split(',')[0]
 seat = pathlib.Path(seat_dir).resolve(); d = seat / 'g' / game
 play = f'node {seat}/bin/play.mjs'
+prefer = f'\nThe game has two rounds. Add to the survey which round {name} enjoyed more, and why in one sentence:  --prefer first|second|same --prefer-why "..."' if pair else ''
 print(f"""You are going to play a new multiplayer party game as one specific person, through a command line. Stay that person the whole time.
 
 You are: {persona}
@@ -36,5 +38,5 @@ You must not
 
 When the game is over, or after you quit, answer once, still as {name}:
   {play} survey --name {name} --dir {d} --again yes|no --tell-friend yes|no --overall 1..5 --best "..." --worst "..." --confusing "..." --nearly-quit "when and why"
-(--again: would you start another game right now? Leave out --nearly-quit if you never thought of leaving.)
+(--again: would you start another game right now? Leave out --nearly-quit if you never thought of leaving.){prefer}
 Then stop. Your final message is one line: "done", or what went wrong with the commands.""")

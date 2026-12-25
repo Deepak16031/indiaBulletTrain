@@ -1,0 +1,41 @@
+// The words of the game.
+export const COACH_NAMES = ['Games room', 'Dining car', 'Stage', 'Window seats', 'Reading room', 'Garden lounge'];
+export const SIM_NAMES = ['Chintu', 'Pinky Aunty', 'Bunty', 'Mrs Batliwala', 'Doctor sahab', 'Guddu', 'Lalita ji'];
+
+/** What a caught puller may tell the whole train. */
+export const ANNOUNCEMENTS = [
+  'Yatrigan kripya dhyan dein: I stopped a bullet train for one samosa.',
+  'The delay is regretted. The samosa is not.',
+  'Attention please: I thought it was the light switch.',
+  'This train was stopped by my stomach. Thank you.',
+  'I only wanted to hang my towel there.',
+  'The next stop is also my fault. Sorry in advance.',
+  'Mummy, if you hear this: I did eat something.',
+];
+
+export const AWARD_WORDS = {
+  deliver: (n) => (n === 1 ? 'one plate delivered' : `${n} plates delivered`),
+  right: () => 'pointed at the puller',
+  wrong: () => 'bought a chai for a wrong finger',
+  chai: (n) => (n === 1 ? 'got a sorry-chai' : `got ${n} sorry-chais`),
+  away: () => 'stopped the train and got away',
+  onTime: () => 'the train was never stopped',
+};
+
+/** Role and goal, two lines, on every screen of a round. */
+export function roleText(role, phase, params) {
+  const { points, watch, errands } = params;
+  const deal = `Right finger: +${points.right}. Wrong finger: ${points.wrong ? `you buy that person a chai (${points.wrong})` : 'costs nothing'}.`;
+  if (role === 'puller') {
+    return ['YOU are the secret CHAIN PULLER. You want a samosa from a field with no station.', {
+      ride: `Goal: pull the chain before the ride ends, then do not be found out (+${points.away}).`,
+      ask: 'Goal: look innocent. You may lie, but your hands are oily.',
+      vote: `Goal: caught = nobody else gets more fingers than you. ${deal}`,
+    }[phase]];
+  }
+  return ['You are a PASSENGER. One of the others is the secret chain puller.', {
+    ride: `Goal: ${errands ? 'bring pakoras around for chillar, and ' : ''}remember who is with you${watch ? ', or watch the chain' : ''}. Soon somebody stops the train.`,
+    ask: 'Goal: find out who pulled the chain. The puller has oily hands and may lie.',
+    vote: `Goal: point at the puller. ${deal}`,
+  }[phase]];
+}

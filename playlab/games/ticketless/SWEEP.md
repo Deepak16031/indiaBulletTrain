@@ -224,3 +224,27 @@ Unless a column says otherwise: `watcher+sly` in every human seat.
 - Texts: goal and danger of the role on every screen, "Stamped here already", "While you looked away", why you were caught, and a summary that names every point; the old variants share the texts.
 - Points in `v2` and its family: +10 for every rider if a ticketless rider gets away (not for an informer whose tip led to a catch), instead of the personal points for getting away and for "nobody caught"; TT +10 a catch, +5 more for all. With bots (4 players) riders now earn 13 to 14 a round and the TT 11 (before: 7 to 10 and 22 to 27).
 - Mechanics untouched: the re-run of the second-pass table gives exactly the same numbers in every row (bots do not read texts or points).
+
+## Two rules in one game
+
+The `p-*` variants play round 1 and round 2 under different rules, with the same TT. 500 games each, 4 humans, `watcher2+sly2`; every game was played to the end. Per round: length, share of ticketless riders caught.
+
+| variant | rules of round 1, round 2 | round 1 | round 2 | games ended |
+|---|---|---|---|---|
+| p-same | v2, v2 | 84 s, 57% | 85 s, 56% | 500 |
+| p-sitout-1 | v2-m-sitout, v2 | 100 s, 59% | 84 s, 57% | 500 |
+| p-sitout-2 | v2, v2-m-sitout | 84 s, 57% | 100 s, 58% | 500 |
+| p-wait-1 | v2-m-wait, v2 | 98 s, 28% | 84 s, 57% | 500 |
+| p-wait-2 | v2, v2-m-wait | 84 s, 57% | 98 s, 29% | 500 |
+| p-cryptic-1 | v2-m-cryptic, v2 | 84 s, 57% | 85 s, 56% | 500 |
+| p-cryptic-2 | v2, v2-m-cryptic | 84 s, 57% | 85 s, 56% | 500 |
+| p-xray-1 | v2-m-xray, v2 | 52 s, 75% | 85 s, 55% | 500 |
+| p-xray-2 | v2, v2-m-xray | 84 s, 57% | 52 s, 78% | 500 |
+| p-pass-1 | v2-pass, v2 | 87 s, 48% | 84 s, 58% | 500 |
+| p-pass-2 | v2, v2-pass | 84 s, 57% | 87 s, 45% | 500 |
+| p-forehead-1 | v2-forehead, v2 | 93 s, 40% | 85 s, 57% | 500 |
+| p-forehead-2 | v2, v2-forehead | 84 s, 57% | 92 s, 38% | 500 |
+
+- `v2-m-wait` is not only boring: the TT hears half as many hiccups, so it also catches half as many riders.
+- `v2-m-cryptic` is the same game as `v2` for bots. For people the action ids (`stamp`, `check`) stay readable; only the labels are codes.
+- The x-ray round is much shorter (52 s), so a preference there may also be about length.

@@ -30,6 +30,9 @@ export function ttGap(state, person) {
   return Math.abs(gaps[0]) <= 1 ? gaps[0] : null;
 }
 
+/** Every second step, never the first: the rules of the round decide. */
+export const inTunnel = (state) => state.params.tunnels && state.step % 2 === 1;
+
 export const canStamp = (person) => person.lastStamp !== person.coach;
 export const mayCheck = (state, tt) => state.step > 0 && tt.checksLeft > 0 && state.step > tt.frozenUntil;
 export const mayFake = (person) => person.fakesLeft === null || person.fakesLeft > 0;

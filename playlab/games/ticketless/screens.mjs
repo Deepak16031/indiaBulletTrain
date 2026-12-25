@@ -1,11 +1,17 @@
 // What each player sees and may do. `facts` is the same knowledge in a form
 // that bots can read: it never holds more than the screen does.
+import { crypticView } from './cryptic.mjs';
 import { AWARD_WORDS, CALLS, EXCUSES, roleText } from './content.mjs';
 import {
-  canStamp, coachExists, freeRiders, humansOf, isAtRisk, isDue, isTT, label, LEFT, mayCheck, mayFake, RIGHT, ridersOf, roleOf, ticketless, ttGap, ttsOf,
+  canStamp, coachExists, freeRiders, humansOf, inTunnel, isDue, isTT, label, LEFT, mayCheck, mayFake, RIGHT, ridersOf, roleOf, ticketless, ttGap, ttsOf,
 } from './state.mjs';
 
 export function view(state, id) {
+  const seen = plainView(state, id);
+  return state.params.cryptic ? crypticView(state, state.people[id], seen) : seen;
+}
+
+function plainView(state, id) {
   if (state.phase !== 'play') {
     const over = state.phase === 'over';
     return {
@@ -14,6 +20,7 @@ export function view(state, id) {
     };
   }
   const me = state.people[id];
+  if (inTunnel(state)) return tunnelView(state, me);
   return { over: false, ...(isTT(state, me) ? ttView(state, me) : riderView(state, me)) };
 }
 
@@ -140,9 +147,19 @@ function trainLine(state, me) {
 }
 const hintLine = (me) => (me.hint ? [`Hint: ${me.hint}`] : []);
 
+const clockLine = ({ params, round, step }) => `Round ${round} of ${params.rounds}, ${(params.steps - step) * params.tick} s left.`;
+
 function headLines(state, me, role) {
-  const left = (state.params.steps - state.step) * state.params.tick;
-  return [`Round ${state.round} of ${state.params.rounds}, ${left} s left.`, ...roleText(role, state.params, { checksLeft: me.checksLeft, choosesExcuse: Boolean(me.excuses) })];
+  return [clockLine(state), ...roleText(role, state.params, { checksLeft: me.checksLeft, choosesExcuse: Boolean(me.excuses) })];
+}
+
+/** The news of the step before the tunnel, and the dark. */
+function tunnelView(state, me) {
+  const lines = [...newsLines(me), ...(isTT(state, me) ? planLines(state) : []), clockLine(state), 'Tunnel. The lights are out. Nobody can do anything.'];
+  return {
+    over: false, screen: lines.join('\n'), facts: { role: 'tunnel', round: state.round, step: state.step },
+    actions: [{ id: 'wait', label: 'wait', default: true }],
+  };
 }
 
 function riderView(state, me) {
@@ -199,6 +216,16 @@ function hicNote({ params }, tt, rider) {
   return params.fakes !== null && count ? ` (${count} hiccup${count > 1 ? 's' : ''})` : '';
 }
 
+/** Tips and flashes reach the TT wherever they are. */
+function planLines(state) {
+  const lines = [];
+  if (state.params.ttBlind || state.afterTunnel) return lines;
+  const { coaches, flashes, tipsForTT } = state;
+  if (tipsForTT.length) lines.push(tipsForTT.map((t) => `A tip from the ${coaches[t.coach]}: somebody points at ${t.shown}.`).join(' '));
+  if (flashes.length) lines.push(`Your train plan flashes: somebody just stamped in the ${flashes.map((c) => coaches[c]).join(' and in the ')}.`);
+  return lines;
+}
+
 function ttView(state, me) {
   const { params } = state;
   const riders = ridersOf(state).filter((p) => p.coach === me.coach);
@@ -206,15 +233,13 @@ function ttView(state, me) {
   const tips = params.ttBlind ? [] : state.tipsForTT;
   const next = doors(state, me).map(([side, way]) => ({ side, way, count: freeRiders(state).filter((p) => p.coach === me.coach + way).length }));
 
-  const lines = newsLines(me);
-  if (tips.length) lines.push(tips.map((t) => `A tip from the ${state.coaches[t.coach]}: somebody points at ${t.shown}.`).join(' '));
-  if (flashes.length) lines.push(`Your train plan flashes: somebody just stamped in the ${flashes.map((c) => state.coaches[c]).join(' and in the ')}.`);
+  const lines = [...newsLines(me), ...planLines(state)];
   lines.push(...headLines(state, me, 'tt'), trainLine(state, me));
   lines.push(`Here with you: ${riders.map((p) => `${label(p)}${p.caught ? ' (caught, serves chai)' : hicNote(state, me, p)}`).join(', ') || 'nobody'}.`);
   lines.push(`Next door: ${next.map((n) => `${n.count} in the ${state.coaches[me.coach + n.way]}`).join(', ')}.`);
   const frozen = state.step > 0 && state.step <= me.frozenUntil;
   const whistles = params.whistle ? ` Whistles left: ${me.whistlesLeft}.` : '';
-  lines.push(`You have ${me.total + me.chillar} chillar (points).${whistles}${frozen ? ' You must say sorry first: no check in this step.' : ''}${state.step === 0 ? ' You can check from the next step on.' : ''}${xrayText(state)}`);
+  lines.push(`You have ${me.total + me.chillar} chillar (points).${whistles}${frozen ? ' You must say sorry first: no check in this step.' : ''}${state.step === 0 ? ` You can check ${params.tunnels ? 'after the tunnel' : 'from the next step on'}.` : ''}${xrayText(state)}`);
   return {
     screen: [...lines, ...hintLine(me)].join('\n'),
     actions: ttActions(state, me),

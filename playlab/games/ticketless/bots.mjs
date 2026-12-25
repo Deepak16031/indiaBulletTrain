@@ -290,6 +290,7 @@ function sly2Pakka(view, facts, justArrived, rng) {
 
 const seat = (tt, rider) => (view, memory, rng) => {
   if (view.facts.role === 'summary') return { action: 'ok' };
+  if (view.facts.role === 'tunnel') return { action: 'wait' };
   return (view.facts.role === 'tt' ? tt : rider)(view, memory, rng);
 };
 

@@ -66,13 +66,12 @@ test('the same seed gives the same game, another seed another one', () => {
   }
 });
 
-test('300 games: nothing on the TT\'s screen tells who has no ticket', () => {
-  const variants = VARIANTS.filter((v) => !v.endsWith('m-xray'));
-  for (let seed = 0; seed < 300; seed++) {
+test('400 games: nothing on the TT\'s screen tells who has no ticket', () => {
+  for (let seed = 0; seed < 400; seed++) {
     fuzz({
-      variant: variants[seed % variants.length], players: 1 + (seed % 8), seed, more: seed % 3 ? {} : { tts: 2, whistle: 1 },
+      variant: VARIANTS[seed % VARIANTS.length], players: 1 + (seed % 8), seed, more: seed % 3 ? {} : { tts: 2, whistle: 1 },
       onState(state) {
-        if (state.phase !== 'play' || state.tts.some((id) => state.people[id].sim)) return;
+        if (state.params.xray || state.phase !== 'play' || state.tts.some((id) => state.people[id].sim)) return;
         for (const tt of state.tts) {
         const { screen, actions } = rules.view(state, tt);
         const { ticketless } = rules.secrets(state);
@@ -96,9 +95,9 @@ test('300 games: nothing on the TT\'s screen tells who has no ticket', () => {
 test('300 games of forehead: no rider\'s screen tells their own ticket', () => {
   for (let seed = 0; seed < 300; seed++) {
     fuzz({
-      variant: seed % 2 ? 'forehead' : 'v2-forehead', players: 1 + (seed % 8), seed,
+      variant: ['forehead', 'v2-forehead', 'p-forehead-1', 'p-forehead-2'][seed % 4], players: 1 + (seed % 8), seed,
       onState(state) {
-        if (state.phase !== 'play') return;
+        if (state.phase !== 'play' || state.params.ownTicket) return;
         for (const id of state.humans) {
           const me = state.people[id];
           if (state.tts.includes(id) || me.caught) continue;
@@ -220,9 +219,9 @@ test('words that are not one of the five calls are heard in strangers by nobody'
 
 test('variants of the first pass differ from the baseline only in what the spec says', () => {
   const base = rules.variants.baseline.params;
-  const first = VARIANTS.filter((v) => !v.startsWith('v2'));
+  const first = VARIANTS.filter((v) => !/^(v2|p-)/.test(v));
   const differences = Object.fromEntries(first.map((v) => [v, Object.fromEntries(
-    Object.entries(paramsOf(rules, v)).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(base[key])),
+    Object.entries(paramsOf(rules, v)).filter(([key, value]) => key !== 'rules' && JSON.stringify(value) !== JSON.stringify(base[key])),
   )]));
   assert.deepEqual(differences, {
     baseline: {},
@@ -290,7 +289,7 @@ test('the intents about the diary pass when there is none', () => {
 
 test('the variants of v2 differ from v2 only in the same things', () => {
   const v2 = paramsOf(rules, 'v2');
-  const changes = (v) => Object.fromEntries(Object.entries(paramsOf(rules, v)).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(v2[key])));
+  const changes = (v) => Object.fromEntries(Object.entries(paramsOf(rules, v)).filter(([key, value]) => key !== 'rules' && JSON.stringify(value) !== JSON.stringify(v2[key])));
   assert.deepEqual(Object.fromEntries(VARIANTS.filter((v) => v.startsWith('v2-')).map((v) => [v, changes(v)])), {
     'v2-pass': { passes: 1 },
     'v2-forehead': { ownTicket: false, hiccups: false },
@@ -300,6 +299,8 @@ test('the variants of v2 differ from v2 only in the same things', () => {
     'v2-m-big-train': { coaches: { 4: 8, 5: 8, 6: 8, 7: 8 }, randomStart: true },
     'v2-m-xray': { xray: true },
     'v2-m-slow-hic': { hicP: v2.hicP / 2 },
+    'v2-m-wait': { tunnels: true },
+    'v2-m-cryptic': { cryptic: true },
   });
 });
 
@@ -465,5 +466,114 @@ test('the parts of the chillar add up, and hints name only what can be done now'
         }
       } });
     }
+  }
+});
+
+// ---------- two rules in one game ----------
+
+const PAIRS = VARIANTS.filter((v) => v.startsWith('p-'));
+
+test('the pairs: v2 against each other rule set, in both orders', () => {
+  assert.equal(PAIRS.length, 13);
+  for (const name of PAIRS) {
+    const { mutant, params } = rules.variants[name];
+    assert.equal(params.sameTT, true);
+    assert.equal(params.rounds.length, 2);
+    assert.equal(mutant, params.rounds.some((r) => rules.variants[r].mutant));
+    if (name.endsWith('-1')) assert.deepEqual([...params.rounds].reverse(), rules.variants[name.replace(/1$/, '2')].params.rounds);
+  }
+});
+
+test('a pair plays each round under its own rules, with the same TT and new tickets', () => {
+  let freshDeals = 0;
+  for (const variant of PAIRS) {
+    for (let seed = 0; seed < 12; seed++) {
+      const players = 1 + (seed % 8);
+      const caps = [];
+      const deals = [];
+      fuzz({ variant, players, seed, onState(state) {
+        const own = rules.variants[variant].params.rounds[state.round - 1];
+        const { rounds, sameTT, ...now } = state.params;
+        const { rounds: _, sameTT: __, ...expected } = paramsOf(rules, own);
+        assert.deepEqual(now, expected);
+        assert.equal(rules.tags(state).rules, own);
+        caps.push(String(state.tts));
+        if (state.phase !== 'play') return;
+        if (state.step === 0) deals.push(String(state.slots.map((s) => s.dealtTo).sort()));
+        const dark = own === 'v2-m-wait' && state.step % 2 === 1;
+        for (const id of state.humans) {
+          const { screen, actions } = rules.view(state, id);
+          const me = state.people[id];
+          assert.equal(actions.some((a) => a.id === 'wait'), dark);
+          assert.equal(/Tunnel\. The lights are out\. Nobody can do anything\./.test(screen), dark);
+          if (dark) assert.equal(actions.length, 1);
+          if (own === 'v2-m-sitout' && me.caught) assert.deepEqual(actions.map((a) => a.id), ['stay']);
+          if (own !== 'v2-m-sitout' && !dark) assert.ok(actions.length > 1);
+          assert.equal(/^Round \d\.$/m.test(screen), own === 'v2-m-cryptic');
+          assert.doesNotMatch(screen, /mutant|variant|rules/i);
+        }
+      } });
+      assert.equal(new Set(caps).size, 1);
+      if (deals[0] !== deals[1]) freshDeals += 1;
+    }
+  }
+  assert.ok(freshDeals > PAIRS.length * 6, `${freshDeals}`);
+});
+
+test('a tunnel step changes nothing but the time, and what happened before it is told', () => {
+  let state = act(scene({ variant: 'v2-m-wait', step: 2 }), { p1: 'check:Guest2', p4: 'stamp' }).state;
+  assert.match(rules.view(state, 'p2').screen, /The TT checked you and you had no ticket/);
+  assert.match(rules.view(state, 'p1').screen, /plan flashes/);
+  const before = structuredClone(state);
+  const { state: after, events } = act(state, { p1: 'wait', p2: 'wait', p3: 'wait', p4: 'wait', p5: 'wait' });
+  assert.deepEqual(events, []);
+  assert.equal(after.step, 4);
+  for (const p of Object.values(after.people)) {
+    const was = before.people[p.id];
+    for (const key of ['coach', 'chillar', 'checksLeft', 'ticket', 'caught', 'notes', 'fakesLeft']) assert.deepEqual(p[key], was[key], key);
+  }
+  assert.doesNotMatch(rules.view(after, 'p1').screen, /plan flashes|HIC|CAUGHT/);
+  assert.ok(rules.view(after, 'p2').actions[0].id.startsWith('excuse-'));
+});
+
+test('cryptic: no role line, no hint, no words; codes are stable; same game as v2', () => {
+  const labels = new Map();
+  for (let seed = 0; seed < 60; seed++) {
+    fuzz({ variant: 'v2-m-cryptic', players: 1 + (seed % 8), seed, onState(state) {
+      for (const id of state.humans) {
+        const { screen, actions } = rules.view(state, id);
+        assert.doesNotMatch(screen, /ticket|hiccup|hint:|catch|caught|stamp|chillar|checks|whistle|team|left/i);
+        for (const role of ['tt', 'wt', 'pakka', 'caught']) {
+          for (const line of roleText(role, state.params, state.people[id])) assert.ok(!screen.includes(line));
+        }
+        for (const a of actions) {
+          assert.match(a.label, /^A\d+$/);
+          assert.equal(labels.get(a.id) ?? a.label, a.label);
+          labels.set(a.id, a.label);
+        }
+      }
+    } });
+  }
+  assert.equal(new Set(labels.values()).size, labels.size);
+  const moves = (variant) => playBotGame({ rules, variant, seed: 4, players: 5, policy: 'watcher2+sly2' }).filter((e) => e.type === 'move').map((e) => [e.action, e.args]);
+  assert.deepEqual(moves('v2-m-cryptic'), moves('v2'));
+});
+
+test('cryptic: a real and a faked hiccup have the same code', () => {
+  const fake = act(scene({ variant: 'v2-m-cryptic', bare: ['p2'], more: { hicP: 0 } }), { p4: 'hic-stay' }).state;
+  const real = act(scene({ variant: 'v2-m-cryptic', bare: ['p4'], more: { hicP: 1 }, setup: (s) => { s.people.p4.nextHic = 1; } }), {}).state;
+  const line = (state) => linesOf(state, 'p1').find((l) => l.startsWith('E'));
+  assert.match(line(real), /^E\d+: Guest4$/);
+  assert.equal(line(fake), line(real));
+  assert.deepEqual(linesOf(fake, 'p1'), linesOf(real, 'p1'));
+});
+
+test('the x-ray TT reads every rider without a ticket, in plain words', () => {
+  for (const variant of ['v2-m-xray', 'p-xray-1', 'p-xray-2']) {
+    fuzz({ variant, players: 5, seed: 3, onState(state) {
+      if (!state.params.xray || state.phase !== 'play') return;
+      const line = rules.view(state, state.tts[0]).screen.match(/No ticket: (.*)\./)[1];
+      for (const name of rules.secrets(state).ticketless) assert.ok(line.includes(`${name} in the`) || line.includes(`${name} (sim) in the`), line);
+    } });
   }
 });

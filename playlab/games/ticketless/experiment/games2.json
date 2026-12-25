@@ -1,0 +1,702 @@
+[
+ {
+  "id": "sitout1-P",
+  "variant": "p-sitout-1",
+  "port": 8861,
+  "seed": 301,
+  "panel": "P",
+  "players": [
+   {
+    "key": "riya",
+    "model": "opus"
+   },
+   {
+    "key": "arjun",
+    "model": "sonnet"
+   },
+   {
+    "key": "meera",
+    "model": "opus"
+   },
+   {
+    "key": "kabir",
+    "model": "sonnet"
+   }
+  ]
+ },
+ {
+  "id": "wait1-P",
+  "variant": "p-wait-1",
+  "port": 8862,
+  "seed": 301,
+  "panel": "P",
+  "players": [
+   {
+    "key": "riya",
+    "model": "opus"
+   },
+   {
+    "key": "arjun",
+    "model": "sonnet"
+   },
+   {
+    "key": "meera",
+    "model": "opus"
+   },
+   {
+    "key": "kabir",
+    "model": "sonnet"
+   }
+  ]
+ },
+ {
+  "id": "cryptic1-P",
+  "variant": "p-cryptic-1",
+  "port": 8863,
+  "seed": 301,
+  "panel": "P",
+  "players": [
+   {
+    "key": "riya",
+    "model": "opus"
+   },
+   {
+    "key": "arjun",
+    "model": "sonnet"
+   },
+   {
+    "key": "meera",
+    "model": "opus"
+   },
+   {
+    "key": "kabir",
+    "model": "sonnet"
+   }
+  ]
+ },
+ {
+  "id": "xray1-P",
+  "variant": "p-xray-1",
+  "port": 8864,
+  "seed": 301,
+  "panel": "P",
+  "players": [
+   {
+    "key": "riya",
+    "model": "opus"
+   },
+   {
+    "key": "arjun",
+    "model": "sonnet"
+   },
+   {
+    "key": "meera",
+    "model": "opus"
+   },
+   {
+    "key": "kabir",
+    "model": "sonnet"
+   }
+  ]
+ },
+ {
+  "id": "pass1-P",
+  "variant": "p-pass-1",
+  "port": 8865,
+  "seed": 301,
+  "panel": "P",
+  "players": [
+   {
+    "key": "riya",
+    "model": "opus"
+   },
+   {
+    "key": "arjun",
+    "model": "sonnet"
+   },
+   {
+    "key": "meera",
+    "model": "opus"
+   },
+   {
+    "key": "kabir",
+    "model": "sonnet"
+   }
+  ]
+ },
+ {
+  "id": "forehead1-P",
+  "variant": "p-forehead-1",
+  "port": 8866,
+  "seed": 301,
+  "panel": "P",
+  "players": [
+   {
+    "key": "riya",
+    "model": "opus"
+   },
+   {
+    "key": "arjun",
+    "model": "sonnet"
+   },
+   {
+    "key": "meera",
+    "model": "opus"
+   },
+   {
+    "key": "kabir",
+    "model": "sonnet"
+   }
+  ]
+ },
+ {
+  "id": "same1-P",
+  "variant": "p-same",
+  "port": 8867,
+  "seed": 401,
+  "panel": "P",
+  "players": [
+   {
+    "key": "riya",
+    "model": "opus"
+   },
+   {
+    "key": "arjun",
+    "model": "sonnet"
+   },
+   {
+    "key": "meera",
+    "model": "opus"
+   },
+   {
+    "key": "kabir",
+    "model": "sonnet"
+   }
+  ]
+ },
+ {
+  "id": "sitout1-Q",
+  "variant": "p-sitout-1",
+  "port": 8868,
+  "seed": 301,
+  "panel": "Q",
+  "players": [
+   {
+    "key": "sana",
+    "model": "opus"
+   },
+   {
+    "key": "dev",
+    "model": "sonnet"
+   },
+   {
+    "key": "sunil",
+    "model": "sonnet"
+   },
+   {
+    "key": "zoya",
+    "model": "opus"
+   }
+  ]
+ },
+ {
+  "id": "wait1-Q",
+  "variant": "p-wait-1",
+  "port": 8869,
+  "seed": 301,
+  "panel": "Q",
+  "players": [
+   {
+    "key": "sana",
+    "model": "opus"
+   },
+   {
+    "key": "dev",
+    "model": "sonnet"
+   },
+   {
+    "key": "sunil",
+    "model": "sonnet"
+   },
+   {
+    "key": "zoya",
+    "model": "opus"
+   }
+  ]
+ },
+ {
+  "id": "cryptic1-Q",
+  "variant": "p-cryptic-1",
+  "port": 8870,
+  "seed": 301,
+  "panel": "Q",
+  "players": [
+   {
+    "key": "sana",
+    "model": "opus"
+   },
+   {
+    "key": "dev",
+    "model": "sonnet"
+   },
+   {
+    "key": "sunil",
+    "model": "sonnet"
+   },
+   {
+    "key": "zoya",
+    "model": "opus"
+   }
+  ]
+ },
+ {
+  "id": "xray1-Q",
+  "variant": "p-xray-1",
+  "port": 8871,
+  "seed": 301,
+  "panel": "Q",
+  "players": [
+   {
+    "key": "sana",
+    "model": "opus"
+   },
+   {
+    "key": "dev",
+    "model": "sonnet"
+   },
+   {
+    "key": "sunil",
+    "model": "sonnet"
+   },
+   {
+    "key": "zoya",
+    "model": "opus"
+   }
+  ]
+ },
+ {
+  "id": "pass1-Q",
+  "variant": "p-pass-1",
+  "port": 8872,
+  "seed": 301,
+  "panel": "Q",
+  "players": [
+   {
+    "key": "sana",
+    "model": "opus"
+   },
+   {
+    "key": "dev",
+    "model": "sonnet"
+   },
+   {
+    "key": "sunil",
+    "model": "sonnet"
+   },
+   {
+    "key": "zoya",
+    "model": "opus"
+   }
+  ]
+ },
+ {
+  "id": "forehead1-Q",
+  "variant": "p-forehead-1",
+  "port": 8873,
+  "seed": 301,
+  "panel": "Q",
+  "players": [
+   {
+    "key": "sana",
+    "model": "opus"
+   },
+   {
+    "key": "dev",
+    "model": "sonnet"
+   },
+   {
+    "key": "sunil",
+    "model": "sonnet"
+   },
+   {
+    "key": "zoya",
+    "model": "opus"
+   }
+  ]
+ },
+ {
+  "id": "same1-Q",
+  "variant": "p-same",
+  "port": 8874,
+  "seed": 401,
+  "panel": "Q",
+  "players": [
+   {
+    "key": "sana",
+    "model": "opus"
+   },
+   {
+    "key": "dev",
+    "model": "sonnet"
+   },
+   {
+    "key": "sunil",
+    "model": "sonnet"
+   },
+   {
+    "key": "zoya",
+    "model": "opus"
+   }
+  ]
+ },
+ {
+  "id": "sitout2-P",
+  "variant": "p-sitout-2",
+  "port": 8875,
+  "seed": 302,
+  "panel": "P",
+  "players": [
+   {
+    "key": "riya",
+    "model": "sonnet"
+   },
+   {
+    "key": "arjun",
+    "model": "opus"
+   },
+   {
+    "key": "meera",
+    "model": "sonnet"
+   },
+   {
+    "key": "kabir",
+    "model": "opus"
+   }
+  ]
+ },
+ {
+  "id": "wait2-P",
+  "variant": "p-wait-2",
+  "port": 8876,
+  "seed": 302,
+  "panel": "P",
+  "players": [
+   {
+    "key": "riya",
+    "model": "sonnet"
+   },
+   {
+    "key": "arjun",
+    "model": "opus"
+   },
+   {
+    "key": "meera",
+    "model": "sonnet"
+   },
+   {
+    "key": "kabir",
+    "model": "opus"
+   }
+  ]
+ },
+ {
+  "id": "cryptic2-P",
+  "variant": "p-cryptic-2",
+  "port": 8877,
+  "seed": 302,
+  "panel": "P",
+  "players": [
+   {
+    "key": "riya",
+    "model": "sonnet"
+   },
+   {
+    "key": "arjun",
+    "model": "opus"
+   },
+   {
+    "key": "meera",
+    "model": "sonnet"
+   },
+   {
+    "key": "kabir",
+    "model": "opus"
+   }
+  ]
+ },
+ {
+  "id": "xray2-P",
+  "variant": "p-xray-2",
+  "port": 8878,
+  "seed": 302,
+  "panel": "P",
+  "players": [
+   {
+    "key": "riya",
+    "model": "sonnet"
+   },
+   {
+    "key": "arjun",
+    "model": "opus"
+   },
+   {
+    "key": "meera",
+    "model": "sonnet"
+   },
+   {
+    "key": "kabir",
+    "model": "opus"
+   }
+  ]
+ },
+ {
+  "id": "pass2-P",
+  "variant": "p-pass-2",
+  "port": 8879,
+  "seed": 302,
+  "panel": "P",
+  "players": [
+   {
+    "key": "riya",
+    "model": "sonnet"
+   },
+   {
+    "key": "arjun",
+    "model": "opus"
+   },
+   {
+    "key": "meera",
+    "model": "sonnet"
+   },
+   {
+    "key": "kabir",
+    "model": "opus"
+   }
+  ]
+ },
+ {
+  "id": "forehead2-P",
+  "variant": "p-forehead-2",
+  "port": 8880,
+  "seed": 302,
+  "panel": "P",
+  "players": [
+   {
+    "key": "riya",
+    "model": "sonnet"
+   },
+   {
+    "key": "arjun",
+    "model": "opus"
+   },
+   {
+    "key": "meera",
+    "model": "sonnet"
+   },
+   {
+    "key": "kabir",
+    "model": "opus"
+   }
+  ]
+ },
+ {
+  "id": "same2-P",
+  "variant": "p-same",
+  "port": 8881,
+  "seed": 402,
+  "panel": "P",
+  "players": [
+   {
+    "key": "riya",
+    "model": "sonnet"
+   },
+   {
+    "key": "arjun",
+    "model": "opus"
+   },
+   {
+    "key": "meera",
+    "model": "sonnet"
+   },
+   {
+    "key": "kabir",
+    "model": "opus"
+   }
+  ]
+ },
+ {
+  "id": "sitout2-Q",
+  "variant": "p-sitout-2",
+  "port": 8882,
+  "seed": 302,
+  "panel": "Q",
+  "players": [
+   {
+    "key": "sana",
+    "model": "sonnet"
+   },
+   {
+    "key": "dev",
+    "model": "opus"
+   },
+   {
+    "key": "sunil",
+    "model": "opus"
+   },
+   {
+    "key": "zoya",
+    "model": "sonnet"
+   }
+  ]
+ },
+ {
+  "id": "wait2-Q",
+  "variant": "p-wait-2",
+  "port": 8883,
+  "seed": 302,
+  "panel": "Q",
+  "players": [
+   {
+    "key": "sana",
+    "model": "sonnet"
+   },
+   {
+    "key": "dev",
+    "model": "opus"
+   },
+   {
+    "key": "sunil",
+    "model": "opus"
+   },
+   {
+    "key": "zoya",
+    "model": "sonnet"
+   }
+  ]
+ },
+ {
+  "id": "cryptic2-Q",
+  "variant": "p-cryptic-2",
+  "port": 8884,
+  "seed": 302,
+  "panel": "Q",
+  "players": [
+   {
+    "key": "sana",
+    "model": "sonnet"
+   },
+   {
+    "key": "dev",
+    "model": "opus"
+   },
+   {
+    "key": "sunil",
+    "model": "opus"
+   },
+   {
+    "key": "zoya",
+    "model": "sonnet"
+   }
+  ]
+ },
+ {
+  "id": "xray2-Q",
+  "variant": "p-xray-2",
+  "port": 8885,
+  "seed": 302,
+  "panel": "Q",
+  "players": [
+   {
+    "key": "sana",
+    "model": "sonnet"
+   },
+   {
+    "key": "dev",
+    "model": "opus"
+   },
+   {
+    "key": "sunil",
+    "model": "opus"
+   },
+   {
+    "key": "zoya",
+    "model": "sonnet"
+   }
+  ]
+ },
+ {
+  "id": "pass2-Q",
+  "variant": "p-pass-2",
+  "port": 8886,
+  "seed": 302,
+  "panel": "Q",
+  "players": [
+   {
+    "key": "sana",
+    "model": "sonnet"
+   },
+   {
+    "key": "dev",
+    "model": "opus"
+   },
+   {
+    "key": "sunil",
+    "model": "opus"
+   },
+   {
+    "key": "zoya",
+    "model": "sonnet"
+   }
+  ]
+ },
+ {
+  "id": "forehead2-Q",
+  "variant": "p-forehead-2",
+  "port": 8887,
+  "seed": 302,
+  "panel": "Q",
+  "players": [
+   {
+    "key": "sana",
+    "model": "sonnet"
+   },
+   {
+    "key": "dev",
+    "model": "opus"
+   },
+   {
+    "key": "sunil",
+    "model": "opus"
+   },
+   {
+    "key": "zoya",
+    "model": "sonnet"
+   }
+  ]
+ },
+ {
+  "id": "same2-Q",
+  "variant": "p-same",
+  "port": 8888,
+  "seed": 402,
+  "panel": "Q",
+  "players": [
+   {
+    "key": "sana",
+    "model": "sonnet"
+   },
+   {
+    "key": "dev",
+    "model": "opus"
+   },
+   {
+    "key": "sunil",
+    "model": "opus"
+   },
+   {
+    "key": "zoya",
+    "model": "sonnet"
+   }
+  ]
+ }
+]

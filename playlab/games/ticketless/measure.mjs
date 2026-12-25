@@ -11,6 +11,7 @@ export function tags(state) {
   const each = (of) => Object.fromEntries(Object.values(state.people).map((p) => [p.id, of(p)]));
   return {
     round: state.round,
+    rules: state.params.rules,
     phase: playing ? 'play' : 'summary',
     role: each((p) => roleOf(state, p)),
     // How many of the actions on the screen make sense just now; null between rounds.
@@ -26,6 +27,7 @@ function sensibleActions(state, me) {
   const { actions } = view(state, me.id);
   const has = (id) => actions.some((a) => a.id === id);
   const count = (...reasons) => reasons.filter(Boolean).length;
+  if (actions.length === 1) return 1;
   const ways = [['left', -1], ['right', 1]].filter(([side]) => has(side)).map(([, way]) => way);
 
   if (isTT(state, me)) {
@@ -37,7 +39,6 @@ function sensibleActions(state, me) {
     const trap = has('whistle') && freeRiders(state).filter((p) => p.coach === me.coach).length > 1;
     return count(has('check'), here, trap) + (leads || (here ? 0 : 1)); // with no lead at all, walking on is the one idea
   }
-  if (actions.length === 1) return 1;
   if (me.excuses) return actions.length;
   const gap = ttGap(state, me);
   if (me.caught) {
@@ -152,9 +153,9 @@ export const intents = [
     id: '2-close-shave',
     text: 'Every W.T. meets the TT (same or next coach) while a hiccup is due at least once a round',
     check(log) {
-      if (!log[0].params.hiccups) return { pass: null, detail: 'no hiccups in these rules' };
-      const rounds = roundsOf(log);
-      return { pass: rounds.length > 0 && rounds.every((r) => r.met === r.wt), detail: rounds.map((r) => `${r.met} of ${r.wt}`).join(', ') };
+      const rounds = roundsOf(log).filter((r) => r.hiccups);
+      if (!rounds.length) return { pass: null, detail: 'no round with hiccups' };
+      return { pass: rounds.every((r) => r.met === r.wt), detail: rounds.map((r) => `${r.met} of ${r.wt}`).join(', ') };
     },
   },
   {

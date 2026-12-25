@@ -12,6 +12,7 @@ play.mjs act <action> --name N [--arg k=v] [--say "words everybody hears"]
 play.mjs look --name N                    see the screen again, or go on waiting
 play.mjs survey --name N --again yes|no --tell-friend yes|no --overall 1..5
     --best "..." --worst "..." --confusing "..." [--nearly-quit "when and why"]
+    [--prefer first|second|same --prefer-why "..."]   when the rounds differed: which round was better
 Moods: ${MOODS.join(' ')}
 All take --dir D, the folder that remembers who you are (.playlab), and
 --patience S, the seconds to wait for the others before coming back (110).`;
@@ -136,6 +137,7 @@ const commands = {
     await post(seat.url, '/survey', {
       token: seat.token, again, overall, best, worst, confusing,
       tellFriend: options['tell-friend'], nearlyQuit: options['nearly-quit'],
+      prefer: options.prefer, preferWhy: options['prefer-why'],
     });
     console.log('Thank you. You are done.');
   },
@@ -144,7 +146,7 @@ const commands = {
 runMain(async () => {
   const { words: [command, ...words], options } = parseArgs(process.argv.slice(2), {
     allowed: ['url', 'name', 'dir', 'patience', 'say', 'feel', 'fun', 'mood', 'wish',
-      'again', 'tell-friend', 'overall', 'best', 'worst', 'confusing', 'nearly-quit'],
+      'again', 'tell-friend', 'overall', 'best', 'worst', 'confusing', 'nearly-quit', 'prefer', 'prefer-why'],
     lists: ['arg'],
   });
   if (!Object.hasOwn(commands, command ?? '')) throw new UserError(USAGE);
