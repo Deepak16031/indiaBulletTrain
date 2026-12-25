@@ -369,6 +369,7 @@
 @keyframes tl-puff{from{transform:scale(.3);opacity:.9}to{transform:translateY(-14px) scale(1.15);opacity:0}}
 /* the sheet */
 .pt-sheet.pt-free{left:10px;right:10px;bottom:calc(84px + var(--safe-b));border-radius:14px;max-height:min(70%,calc(100% - 156px - var(--safe-t) - var(--safe-b)))}
+#ui:has(.pt-sheet.pt-free.in) :is(.tl-keys,.tl-hint){visibility:hidden}
 .tl-sheet{display:flex;flex-direction:column;gap:6px}#ui .tl-sheet h3{margin:12px 0 0}#ui .tl-sheet .pt-hint{margin-bottom:6px}
 .pt-is-ticketless .pt-body{padding-bottom:12px}.pt-is-ticketless .pt-body:has(.tl-acts){padding-bottom:0}
 .tl-result{padding:13px 16px 11px}#ui .tl-why{font-size:15px;line-height:1.35;font-weight:600}.tl-got{display:block;margin-top:5px;font-size:31px;line-height:1.1;font-weight:700;font-variant-numeric:tabular-nums}
