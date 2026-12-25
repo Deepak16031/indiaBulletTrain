@@ -763,7 +763,7 @@ export const TICKETLESS = freeze({
   count: { check: '{n} check', checks: '{n} checks', whistle: '{n} whistle', whistles: '{n} whistles' },
   buttons: {
     check: 'Check {who}', checksLeft: '{checks} left', near: 'Walk to {who}', nearIn: 'In the {coach}', coming: 'Walking to {who}', far: 'Nobody to walk to', early: 'First check in {sec} s', earlyWhy: 'Tap a rider to walk to them', checking: 'Checking {who}', checkingWhy: 'You stay close by yourself', none: 'No checks left',
-    fake: 'Fake a hiccup', fakeWhy: 'Only once. It fools the TT', stamp: 'Go and stamp', stampIn: 'In the {coach}, +{pay}', stampNext: 'Done here. Next: {coach}', stampShut: '{coach}: door shut for {sec} s', stamped: 'All {n} coaches stamped', stand: 'Stand still', standing: 'Stamping your card',
+    fake: 'Fake a hiccup', fakeWhy: 'Only once. It fools the TT', stamp: 'Go and stamp', stampIn: 'In the {coach}, +{pay}', stampNext: 'Done here. Next: {coach}', stampShut: '{coach}: shut for {sec} s', stamped: 'All {n} coaches stamped', stand: 'Stand still', standing: 'Stamping your card',
     block: 'Block the door', blockTo: 'To the {coach}', blockSoon: 'Next block in {sec} s',
     whistle: 'Whistle', whistleWhy: 'Shuts the doors of this coach', bolt: 'Bolt', tip: 'Snitch', tipWhy: 'Tell the TT who has no ticket', give: 'Give my ticket', giveTo: 'To {who}', run: 'Bolt now', runWhy: 'Run: no check can catch you for {sec} s', off: 'Run away', offWhy: 'Get away from the TT',
   },
