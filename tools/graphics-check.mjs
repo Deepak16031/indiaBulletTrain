@@ -1,5 +1,5 @@
 // The graphics setting: what each mode draws, choosing one, changing it live in every view, and what happens when a machine is too slow.
-//   node tools/graphics-check.mjs [http://localhost:5080] [--part choose|live|slow|work] [--out folder]     all parts take about a minute and a half; --out also writes pictures of the three modes
+//   node tools/graphics-check.mjs [http://localhost:5080] [--part choose|live|slow|work] [--out folder]     one part takes 20 to 60 s; --out also writes pictures of the three modes
 // Triangles, draw calls and pixels are counted, so they are true for any machine. Freezes are measured on this one and are longer on a phone.
 import { chromium } from 'playwright'; import fs from 'node:fs';
 const av = process.argv.slice(2), val = k => av.includes(k) ? av[av.indexOf(k) + 1] : null, site = av.find(a => /^http/.test(a)) || 'http://localhost:5080', part = val('--part'), out = val('--out'), does = k => !part || part === k; if (out) fs.mkdirSync(out, { recursive: true });
