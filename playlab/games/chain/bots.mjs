@@ -22,7 +22,9 @@ function busy(view, rng, { watches = true } = {}) {
     const towards = facts.errand !== null && Math.sign(facts.errand - facts.coach) === way;
     options.push({ action: sideOf(way), score: (towards ? 1.4 : 0) + 0.4 * Math.min(facts.next[i], 2) });
   }
+  // A guard blocks this chain and gives everybody here an alibi; twice in a row it is only standing around.
   if (watches && has(view, 'watch') && facts.here.length) options.push({ action: 'watch', score: facts.here.length > 1 ? 1.2 : 0.6 });
+  if (facts.watchAll && facts.stepsLeft <= 4) options.push({ action: 'watch', score: 2 }); // who would not?
   for (const o of options) o.score += rng() * 1.2;
   return { action: options.sort((a, b) => b.score - a.score)[0].action };
 }
@@ -30,7 +32,8 @@ function busy(view, rng, { watches = true } = {}) {
 // ---------- who did it? ----------
 
 /** The share of passengers with oily hands, as a person learns it after some rounds (measured). */
-const oilyGuess = (facts) => (facts.oilSteps ? [0.3, 0.55][facts.oilSteps - 1] ?? 0.75 : 0.02);
+const oilyGuess = (facts) => (facts.fed ? 0.53 : facts.oilSteps ? [0.3, 0.55][facts.oilSteps - 1] ?? 0.75 : 0.02);
+const SELF = 0.5; // "I was alone, far away"
 const NOT_WITH = 0.35; // a vouch may be a lie
 
 /** name -> probability, from what this player saw and what everybody heard. */
@@ -42,8 +45,20 @@ export function suspicion(facts) {
   const exact = facts.places.length === 1;
   if (exact) for (const n of list) if (facts.mates.includes(n) !== atChain) weight[n] = 0;
   if (!exact && !atChain) for (const n of facts.mates) weight[n] = 0;
-  const vouched = new Set();
+  const near = (c) => facts.places.includes(c);
+  if (facts.guarded) for (const n of facts.mates) weight[n] = 0; // it was not our chain
+  for (const k of facts.known) if (!near(k.coach)) weight[k.name] = 0;
   const oilyKnown = new Set(facts.sawDeliver);
+  for (const r of facts.shared ?? []) {
+    if (r.saw) return Object.fromEntries(list.map((n) => [n, Number(n === r.saw)]));
+    if (!near(r.coach) || r.guarded) {
+      for (const n of r.mates) if (n !== facts.me) weight[n] = 0;
+      if (r.from !== facts.me) weight[r.from] *= SELF; // only their own word, if nobody else was there
+    }
+    for (const k of r.known) if (k.name !== facts.me && !near(k.coach)) weight[k.name] = 0;
+    for (const n of r.sawDeliver) oilyKnown.add(n);
+  }
+  const vouched = new Set();
   for (const s of facts.says) {
     if (s.kind === 'look' && s.to !== facts.me) {
       if (!s.oily) weight[s.to] = 0;
@@ -98,10 +113,10 @@ function pointWithClues(facts, rng) {
   return top.odds * right + (1 - top.odds) * wrong > 0 ? at('point', top.name) : { action: 'nobody' };
 }
 
-const seekers = {
+export const seekers = {
   clue: { ask: askWithClues, point: pointWithClues },
   // Half a mind each, to see which clues carry the game.
-  hands: { ask: askWithClues, point: (facts, rng) => pointWithClues({ ...facts, saw: null, myPlace: null, places: [], mates: [], says: facts.says.filter((s) => s.kind === 'look') }, rng) },
+  hands: { ask: askWithClues, point: (facts, rng) => pointWithClues({ ...facts, saw: null, guarded: false, known: [], myPlace: null, places: [], mates: [], says: facts.says.filter((s) => s.kind === 'look') }, rng) },
   alibi: { ask: askWithClues, point: (facts, rng) => pointWithClues({ ...facts, says: facts.says.filter((s) => s.kind !== 'look') }, rng) },
   // Says and looks at anything true, but does not think about it.
   blind: {
@@ -112,7 +127,7 @@ const seekers = {
 
 // ---------- pulling ----------
 
-const pullers = {
+export const pullers = {
   // At the first good moment that is not obviously bad.
   careless: {
     ride: (view, rng) => (has(view, 'pull') && rng.chance(0.6) ? { action: 'pull' } : busy(view, rng)),
@@ -154,7 +169,21 @@ const pullers = {
   },
 };
 
-export { pullers, seekers };
+/** A passenger who knows what all the others know: they search in turn and point at the same person. */
+export function group(view, rng) {
+  const { facts } = view;
+  if (facts.phase === 'vote') {
+    const odds = suspicion(facts);
+    const top = Math.max(...Object.values(odds));
+    const name = Object.keys(odds).filter((n) => odds[n] > top - 1e-9).sort()[0];
+    return odds[name] * facts.points.right + (1 - odds[name]) * facts.points.wrong > 0 ? at('point', name) : { action: 'nobody' };
+  }
+  const odds = suspicion(facts);
+  // Hands that somebody saw getting oily need no look.
+  const fed = new Set([facts, ...facts.shared].flatMap((r) => r.sawDeliver));
+  const open = Object.keys(odds).filter((n) => odds[n] > 0 && !looked(facts).includes(n) && !fed.has(n)).sort((a, b) => odds[b] - odds[a] || (a < b ? -1 : 1));
+  return open.length ? at('look', open[facts.rank % open.length]) : { action: 'quiet' };
+}
 
 export function policy(seeker, puller) {
   return (view, memory, rng) => {

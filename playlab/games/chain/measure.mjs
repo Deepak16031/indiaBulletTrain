@@ -10,6 +10,7 @@ const ROLES = ['puller', 'passenger'];
 export function tags(state) {
   return {
     round: state.round,
+    rules: state.params.rules,
     phase: state.phase,
     role: Object.fromEntries(all(state).map((p) => [p.id, roleOf(state, p)])),
     // How many of the actions on the screen make sense just now; null between rounds.
@@ -29,7 +30,7 @@ function sensibleActions(state, me) {
     const ways = [['left', -1, 0], ['right', 1, 1]].filter(([side]) => has(side));
     const good = ways.filter(([, way, i]) => (facts.errand !== null && Math.sign(facts.errand - me.coach) === way) || facts.next[i] > 0 || puller).length;
     // When the exact coach is told, watching one single other tells nothing new.
-    const watch = has('watch') && !puller && company > (state.params.vagueGuard ? 0 : 1);
+    const watch = has('watch') && !puller && company > (state.params.vagueGuard ? 0 : 1) && me.guards === null;
     return good + count(company > 0, watch, has('pull'));
   }
   if (puller) return facts.others.length;
@@ -61,6 +62,23 @@ function longestWait(log) {
     longest = Math.max(longest, run[key]);
   }
   return longest;
+}
+
+/** null when it cannot be told; else whether somebody caught as the puller beat, or tied with, every human who never was. */
+function winnerWasCaught(log) {
+  const rounds = roundsOf(log);
+  const caught = new Set(rounds.filter((r) => r.end === 'caught' && r.humanPuller).map((r) => r.puller));
+  const total = (id) => rounds.reduce((sum, r) => sum + r.humanChillar[id], 0);
+  const ids = playersOf(log).map((p) => p.id);
+  const clean = ids.filter((id) => !caught.has(id));
+  if (!caught.size || !clean.length) return null;
+  return 100 * (Math.max(...[...caught].map(total)) >= Math.max(...clean.map(total)));
+}
+
+/** Of the rounds in which a human got away: how often nobody else earned as much. */
+function awayIsBest(rounds) {
+  const away = rounds.filter((r) => r.end === 'away' && r.humanPuller);
+  return percent(away.filter((r) => Object.entries(r.humanChillar).every(([id, n]) => id === r.puller || n < r.humanChillar[r.puller])).length, away.length);
 }
 
 export function metrics(log) {
@@ -95,6 +113,8 @@ export function metrics(log) {
     'human puller %': percent(rounds.filter((r) => r.humanPuller).length, rounds.length),
     'chillar puller': each('pullerChillar'),
     'chillar passenger': each('passengerChillar'),
+    'winner was caught %': winnerWasCaught(log),
+    'got away = best of the round %': awayIsBest(rounds),
     'longest wait steps': longestWait(log),
   };
   for (const role of ROLES) {
@@ -164,6 +184,19 @@ export const intents = [
     text: 'The puller gets away in 40 to 60% of the stops against clue-users',
     check(log) {
       return onlySweep(`rounds ended: ${roundsOf(log).map((r) => r.end).join(', ')}`);
+    },
+  },
+  {
+    id: '6b-fair-when-shared',
+    text: 'The puller gets away in 30 to 50% of the stops against passengers who share everything on the call',
+    check: () => onlySweep('see sharing.mjs'),
+  },
+  {
+    id: '6c-caught-costs',
+    text: 'Nobody who was caught as the puller ends with the most chillar',
+    check(log) {
+      const share = winnerWasCaught(log);
+      return { pass: share === null ? null : share === 0, detail: share === null ? 'no human was caught' : share ? 'a caught puller won' : 'no caught puller won' };
     },
   },
   {

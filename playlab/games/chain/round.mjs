@@ -3,7 +3,8 @@ import { makeRng } from '../../lib/rng.mjs';
 import { ANNOUNCEMENTS, COACH_NAMES, SIM_NAMES } from './content.mjs';
 import { bots } from './bots.mjs';
 import { view } from './screens.mjs';
-import { all, byName, coachesOfHalf, halfOf, investigates, label, matesOf } from './state.mjs';
+import { roundsOf } from './variants.mjs';
+import { all, byName, coachesOfHalf, guardsOf, halfOf, humansOf, steps, investigates, label, matesOf } from './state.mjs';
 
 const ANNOUNCEMENT_CHOICES = 3;
 
@@ -11,10 +12,11 @@ const ANNOUNCEMENT_CHOICES = 3;
 
 export function setup({ players, seed, params }) {
   const taken = new Set(players.map((p) => p.name.toLowerCase()));
-  const state = { params, seed, round: 0, step: 0, phase: 'ride', humans: players.map((p) => p.id), people: {}, puller: null, speaker: null };
-  const add = (id, name, sim) => { state.people[id] = { id, name, sim, total: 0, turns: 0, memory: {} }; };
+  const rounds = roundsOf(params);
+  const state = { rounds, params: rounds[0], seed, round: 0, step: 0, phase: 'ride', humans: players.map((p) => p.id), people: {}, puller: null, speaker: null };
+  const add = (id, name, sim) => { state.people[id] = { id, name, sim, total: 0, turns: 0, passed: false, memory: {} }; };
   for (const { id, name } of players) add(id, name, false);
-  for (let i = 0; Object.keys(state.people).length < params.travellers; i++) {
+  for (let i = 0; Object.keys(state.people).length < state.params.travellers; i++) {
     add(`sim-${i + 1}`, taken.has(SIM_NAMES[i].toLowerCase()) ? `${SIM_NAMES[i]} ji` : SIM_NAMES[i], true);
   }
   startRound(state);
@@ -34,11 +36,19 @@ function drawPuller(state, rng) {
   return (people.find((p) => (left -= lotOf(state.params, p)) < 0) ?? people.at(-1)).id;
 }
 
-const newErrand = (state, person, rng) => rng.pick(state.coaches.map((_, i) => i).filter((i) => Math.abs(i - person.coach) >= state.params.errandMin));
+/** A coach, or with plates for people the id of somebody who is not here. */
+function newErrand(state, person, rng) {
+  if (state.params.errands === 'person') {
+    const away = all(state).filter((p) => p.coach !== person.coach);
+    return away.length ? rng.pick(away).id : null; // all in one coach: ask again next step
+  }
+  return rng.pick(state.coaches.map((_, i) => i).filter((i) => Math.abs(i - person.coach) >= state.params.errandMin));
+}
 
 function startRound(state) {
-  const { params } = state;
   state.round += 1;
+  state.params = state.rounds[state.round - 1];
+  const { params } = state;
   // Seeded by round and not by step, so that every variant gets the same deal.
   const rng = makeRng(`${state.seed}:round:${state.round}`);
   const people = all(state);
@@ -49,15 +59,22 @@ function startRound(state) {
   });
   for (const person of people) {
     Object.assign(person, {
-      lot: lotOf(params, person), coach: rng.int(state.coaches.length), oilUntil: -1, oily: false, watching: false, watched: false,
+      lot: lotOf(params, person), coach: rng.int(state.coaches.length), oilUntil: -1, oily: false, watching: false, watched: false, guards: null, met: {},
       chillar: 0, awards: {}, news: [], saw: {}, sawDeliver: [], away: false, choices: null,
     });
-    person.errand = newErrand(state, person, rng);
+    if (params.errands !== 'person') person.errand = newErrand(state, person, rng);
   }
+  if (params.errands === 'person') for (const person of people) person.errand = newErrand(state, person, rng); // now everybody has a place
+  meet(state);
   // Only now, so that the lots on the screens are those of this draw.
   state.people[state.puller].turns += 1;
   for (const person of people) tell(person, `Round ${state.round}. The train leaves${state.round > 1 ? ', and there is a new secret chain puller' : ''}.`);
   if (state.speaker) for (const person of people) tell(person, `Loudspeaker, ${label(state.people[state.speaker.id])}: "${state.speaker.text}"`);
+}
+
+/** Remembers, for the argument, who was with whom in how many steps. */
+function meet(state) {
+  for (const p of all(state)) for (const mate of matesOf(state, p)) p.met[mate.name] = (p.met[mate.name] ?? 0) + 1;
 }
 
 const tell = (person, text) => person.news.push(text);
@@ -102,20 +119,26 @@ function ride(turn) {
     if (p.watching) state.stats.watches += 1;
   }
   const puller = state.people[state.puller];
+  if (actionOf(puller) === 'pass') passLot(turn, puller);
   if (actionOf(puller) === 'pull') return pull(turn, puller);
 
+  const before = Object.fromEntries(all(state).map((p) => [p.id, p.coach]));
   for (const p of all(state)) p.coach += { left: -1, right: 1 }[actionOf(p)] ?? 0;
   for (const p of all(state)) {
     p.watched = p.watching;
-    if (p.watching) for (const mate of matesOf(state, p)) if (!['left', 'right'].includes(actionOf(mate))) tell(mate, `${label(p)} kept an eye on the chain here.`);
+    if (state.params.clear) seeOthersWalk(state, p, before);
+    p.guards = p.watching && state.params.watch === 'guard' ? p.coach : null;
+    if (p.watching && state.params.watch !== 'guard') for (const mate of matesOf(state, p)) if (!['left', 'right'].includes(actionOf(mate))) tell(mate, `${label(p)} kept an eye on the chain here.`);
   }
-  for (const p of all(state)) if (state.params.errands && p.coach === p.errand) deliver(turn, p);
+  if (state.params.errands === 'person') serveAll(turn, before);
+  else for (const p of all(state)) if (state.params.errands && p.coach === p.errand) deliver(turn, p);
   if (!state.params.errands) for (const p of all(state)) if (turn.rng.chance(state.params.snackP)) snack(turn, p);
   state.step += 1;
   for (const p of all(state)) {
     p.oily = p.oilUntil >= state.step;
     p.sawDeliver = Object.keys(p.saw).filter((name) => p.saw[name] >= state.step);
   }
+  meet(state);
   if (state.step >= state.params.rideSteps) onTime(turn);
 }
 
@@ -134,6 +157,60 @@ function deliver(turn, person) {
   log(turn, 'deliver', [person.id], `${label(person)} delivered in the ${state.coaches[person.coach]}.`);
 }
 
+/** Who left, who came and who walked along: something to notice in every step, and to remember. */
+function seeOthersWalk(state, me, before) {
+  const rest = all(state).filter((p) => p !== me);
+  const [was, is] = [before[me.id], me.coach];
+  const left = rest.filter((p) => before[p.id] === was && p.coach !== was && p.coach !== is);
+  if (left.length) tell(me, `${left.map(label).join(' and ')} walked off.`);
+  const came = was === is ? rest.filter((p) => p.coach === is && before[p.id] !== is) : [];
+  if (came.length) tell(me, `${came.map(label).join(' and ')} came in.`);
+  const along = was !== is ? rest.filter((p) => p.coach === is && before[p.id] === was) : [];
+  if (along.length) tell(me, `${along.map(label).join(' and ')} walked with you.`);
+}
+
+/** Two who walk towards each other meet in the door. */
+const meetNow = (p, q, before) => p.coach === q.coach || (p.coach === before[q.id] && q.coach === before[p.id]);
+
+/** Everybody who meets the one their plate is for hands it over. */
+function serveAll(turn, before) {
+  const { state, rng } = turn;
+  const { points, oilSteps } = state.params;
+  for (const p of all(state)) {
+    const eater = state.people[p.errand];
+    if (eater && !meetNow(p, eater, before)) continue;
+    if (eater) {
+      award(p, 'deliver', points.deliver);
+      state.stats.delivered += 1;
+      eater.oilUntil = state.step + oilSteps;
+      tell(p, `${label(eater)} eats your pakoras: +${points.deliver}.`);
+      tell(eater, `${label(p)} feeds you pakoras: your hands are oily for ${steps(oilSteps)}.`);
+      for (const mate of new Set([eater, p, ...matesOf(state, eater), ...matesOf(state, p)])) {
+        if (mate !== eater) mate.saw[eater.name] = eater.oilUntil;
+        if (mate !== p && mate !== eater) tell(mate, `${label(p)} feeds ${label(eater)} pakoras.`);
+      }
+      log(turn, 'deliver', [p.id, eater.id], `${label(p)} fed ${label(eater)} in the ${state.coaches[p.coach]}.`);
+    }
+    p.errand = newErrand(state, p, rng);
+  }
+}
+
+/** The lot goes to somebody else by the usual draw. Only the two of them ever know. */
+function passLot(turn, puller) {
+  const { state, rng } = turn;
+  const rest = all(state).filter((p) => p !== puller);
+  let left = rng() * rest.reduce((sum, p) => sum + p.lot, 0);
+  const next = rest.find((p) => (left -= p.lot) < 0) ?? rest.at(-1);
+  puller.turns -= 1;
+  puller.passed = true;
+  next.turns += 1;
+  state.puller = next.id;
+  state.stats.passed = 1;
+  tell(puller, 'You passed the lot on. Somebody else is the chain puller now, and you do not know who.');
+  tell(next, 'The secret lot was passed on to you: YOU are the chain puller now.');
+  log(turn, 'pass-lot', [puller.id], `${label(puller)} passed the lot on to ${label(next)}.`);
+}
+
 /** Without errands the pakoras come by themselves, so that the hands tell as little as ever. */
 function snack({ state }, person) {
   person.oilUntil = state.step + state.params.oilSteps;
@@ -144,11 +221,11 @@ function pull(turn, puller) {
   const { state, rng } = turn;
   const { params } = state;
   const mates = matesOf(state, puller);
-  const seenBy = mates.filter((p) => p.watching);
+  const seenBy = { true: mates, all: all(state).filter((p) => p !== puller) }[params.watch]?.filter((p) => p.watching) ?? [];
   puller.oily = true;
   const told = params.fog ? rng.int(state.coaches.length) : puller.coach;
   state.stop = {
-    step: state.step, coach: puller.coach, places: params.vagueGuard ? coachesOfHalf(state, halfOf(state, told)) : [told],
+    step: state.step, coach: puller.coach, guarded: Object.fromEntries(state.coaches.map((_, i) => [i, params.watch === 'guard' && guardsOf(state, i).length > 0])), places: params.vagueGuard ? coachesOfHalf(state, halfOf(state, told)) : [told],
     at: Object.fromEntries(all(state).map((p) => [p.id, p.coach])), seenBy: seenBy.map((p) => p.id), mates: mates.length,
   };
   state.phase = 'ask';
@@ -202,11 +279,15 @@ function vote(turn) {
     if (target === puller) award(p, 'right', points.right);
     else {
       award(p, 'wrong', points.wrong);
-      award(target, 'chai', -points.wrong);
+      if (!points.oneChai || !target.awards.chai) award(target, 'chai', -points.wrong);
     }
   }
   const caught = (fingers[puller.id] ?? 0) > 0 && fingers[puller.id] >= Math.max(...Object.values(fingers));
   if (!caught) award(puller, 'away', points.away);
+  else if (points.caught) {
+    award(puller, 'lost', -puller.chillar);
+    award(puller, 'caught', points.caught);
+  }
   settle(turn, caught ? 'caught' : 'away', votes);
 }
 
@@ -230,7 +311,7 @@ function settle(turn, end, votes) {
   const fair = votes.filter((v) => v.from !== puller.id);
   log(turn, 'round-end', [], `Round ${state.round}: ${label(puller)} was the puller, ${end}.`, {
     stats: {
-      ...state.stats, end, length: steps * params.tick, pullStep: stop ? stop.step + 1 : null, mates: stop?.mates ?? null, seen: Boolean(stop?.seenBy.length),
+      ...state.stats, rules: params.rules, end, puller: puller.id, humanChillar: Object.fromEntries(humansOf(state).map((p) => [p.id, p.chillar])), length: steps * params.tick, pullStep: stop ? stop.step + 1 : null, mates: stop?.mates ?? null, seen: Boolean(stop?.seenBy.length),
       humanPuller: !puller.sim, fingers: fair.length, right: fair.filter((v) => v.to === puller.id).length, nobody: fair.filter((v) => !v.to).length,
       oily: all(state).filter((p) => p.oily).length, travellers: all(state).length,
       pullerChillar: puller.chillar, passengerChillar: all(state).filter((p) => p !== puller).reduce((s, p) => s + p.chillar, 0) / (all(state).length - 1),
@@ -247,6 +328,6 @@ function afterResult(turn) {
     state.speaker = { id: puller.id, text: puller.choices[n - 1] };
     log(turn, 'announce', [puller.id], `${label(puller)}: "${state.speaker.text}"`);
   }
-  if (state.round < state.params.rounds) startRound(state);
+  if (state.round < state.rounds.length) startRound(state);
   else state.phase = 'over';
 }

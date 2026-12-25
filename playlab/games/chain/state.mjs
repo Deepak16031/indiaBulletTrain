@@ -7,9 +7,12 @@ export const roleOf = (state, p) => (p.id === state.puller ? 'puller' : 'passeng
 export const others = (state, me) => all(state).filter((p) => p !== me);
 export const matesOf = (state, me) => others(state, me).filter((p) => p.coach === me.coach);
 export const coachExists = (state, c) => c >= 0 && c < state.coaches.length;
-export const mayPull = (state, p) => p.id === state.puller && state.step >= state.params.pullFrom;
+export const mayPull = (state, p) => p.id === state.puller && state.step >= state.params.pullFrom && !(state.params.watch === 'guard' && guardsOf(state, p.coach).length);
+/** Who guards the chain of a coach in this step: they stood there in the last one. */
+export const guardsOf = (state, coach) => all(state).filter((p) => p.guards === coach);
 /** Simulated passengers search and point only when no human passenger could: otherwise friends do it themselves. */
 export const investigates = (state, p) => !p.sim || !humansOf(state).some((h) => h.id !== state.puller);
+export const steps = (n) => `${n} step${n === 1 ? '' : 's'}`;
 export const playing = (state) => ['ride', 'ask', 'vote'].includes(state.phase);
 /** 'front' or 'rear' half, for the guard who does not know better. */
 export const halfOf = (state, coach) => (coach < state.coaches.length / 2 ? 'front' : 'rear');
