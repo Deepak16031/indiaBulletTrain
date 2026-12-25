@@ -21,6 +21,7 @@ const JITTER = .25;                                 // s a press may come early:
 const SLACK = 2;                                    // s a simulated player's decision may wait for another wake-up
 const SIM_EVERY = [5, 9], TT_EVERY = [2.4, 3.6], TT_V = 2.4, TT_FROM = 20, TT_LAST = 30; // between decisions; the simulated TT's pace; its first check; so close to the end it takes whoever hiccuped last
 const GIVERS = .42, HEARD = 10;                      // share of the simulated riders who would give their ticket away, to somebody who has hiccuped so shortly before: a ticket changes hands in about one round in three
+const LAG = 5;                                      // m a figure on a page may be behind a simulated player who walks: furniture
 const NEAR = 7;                                     // m at which a simulated rider minds the TT
 
 export function makeRules({ rnd, span, any, pay, tell, all, send, fail, find, humans, simSeats, pause, resume, arrival, ms }) {
@@ -55,8 +56,10 @@ export function makeRules({ rnd, span, any, pay, tell, all, send, fail, find, hu
   const dist = (a, b) => a && b ? Math.hypot(a.x - b.x, a.z - b.z) : null, apart = (c, a, b, t) => dist(pos(c, a, t), pos(c, b, t)), coachAt = (c, y, t) => { const q = pos(c, y, t); return q ? playCoach(q.z) : null; };
   const barred = (L, y, g, t) => !!(L.shut && L.shut.until > t && (g === L.shut.coach || g === L.shut.coach - 1)) || !!(y.tt && L.block[g] && L.block[g].until > t);
   const lost = (c, y, t) => !!c.pl && !pos(c, y, t); // the host knows where people are, but not this one: then it is too far for whatever they want to do. Every page says where it is before it can ask
-  // Surely a door between them that is shut for the TT. Whoever may be on either side of it (on the way, half a metre) gets the benefit of the doubt
-  function cut(c, a, b, t) { const p = pos(c, a, t), q = pos(c, b, t); return !!p && !!q && GATES.some(g => { const u = p.z - gateZ(g), v = q.z - gateZ(g); return u * v < 0 && Math.abs(u) > slack(c, a) + .5 && Math.abs(v) > slack(c, b) + .5 && barred(c.s.tl, a, g, t); }); }
+  // What a page says it sees counts, as far as nothing is known for sure: `sure` is somebody whose page has just told where they are, not where they go; a simulated player's place is the engine's own, but their figure may be behind it
+  const sure = (c, y, t) => { if (y.leg) return true; const q = pos(c, y, t); return !!q && q.sure !== false; }, seen = (ev, most) => Number.isFinite(ev.d) && ev.d >= 0 && ev.d <= most + 2, behind = (c, y, t) => y.leg ? t < y.leg.to + 3 && y.leg.v > 0 && y.leg.to > y.leg.at ? LAG : 0 : slack(c, y);
+  // Surely a door between them that is shut for the TT. Whoever may be on either side of it (on the way, half a metre) gets the benefit of the doubt; a TT who has tapped may stand before the door still: their own page offers no check through it
+  function cut(c, a, b, t) { const p = pos(c, a, t), q = pos(c, b, t); return !!p && !!q && sure(c, a, t) && GATES.some(g => { const u = p.z - gateZ(g), v = q.z - gateZ(g); return u * v < 0 && Math.abs(u) > slack(c, a) + .5 && Math.abs(v) > behind(c, b, t) + .5 && barred(c.s.tl, a, g, t); }); }
   // a simulated player sets off, as far as the doors allow
   function go(c, y, x, z, v, t) {
     const L = c.s.tl, a = legAt(y.leg, t), dir = Math.sign(z - a.z);
@@ -123,20 +126,20 @@ export function makeRules({ rnd, span, any, pay, tell, all, send, fail, find, hu
     const tt = ttOf(L), rider = !y.tt, free = rider && !y.caught, int = x => Number.isInteger(x), coach = int(ev.coach) && ev.coach >= LO && ev.coach <= HI;
     switch (ev.do) {
       case 'hic': if (!free || !y.tk) return no('phase'); if (y.fakes < 1) return no('spent'); return fake(c, y, t);
-      case 'stamp': { if (!rider) return no('phase'); if (!coach) return no('pick'); if (y.last === ev.coach) return no('spent'); if (t < L.at + STAMP_SEC - JITTER || t < y.sat + STAMP_GAP - JITTER) return no('early'); const d = dist(pos(c, y, t), STAMPS[ev.coach]); if (lost(c, y, t) || d !== null && d - slack(c, y) > STAMP_FAR) return no('far'); return stamp(c, y, ev.coach, t); }
+      case 'stamp': { if (!rider) return no('phase'); if (!coach) return no('pick'); if (y.last === ev.coach) return no('spent'); if (t < L.at + STAMP_SEC - JITTER || t < y.sat + STAMP_GAP - JITTER) return no('early'); const q = pos(c, y, t), d = dist(q, STAMPS[ev.coach]); if (lost(c, y, t) || d !== null && d - slack(c, y) > STAMP_FAR && !(q.sure === false && dist({ x: q.tx, z: q.tz }, STAMPS[ev.coach]) <= STAMP_FAR)) return no('far'); return stamp(c, y, ev.coach, t); }
       case 'tip': { if (!free) return no('phase'); if (!y.tip) return no('spent'); const q = int(ev.seat) ? at(L, ev.seat) : null; if (!q || q === y || q.tt || q.caught) return no('seat'); return tip(c, y, q, t); }
-      case 'pass': { if (!free || !y.tk || y.safe) return no('phase'); if (!y.pass) return no('spent'); const q = int(ev.seat) ? at(L, ev.seat) : null; if (!q || q === y || q.tt || q.caught || q.tk) return no('seat'); const d = apart(c, y, q, t), seen = Number.isFinite(ev.d) && ev.d >= 0 && ev.d <= PASS_D + 2; if (lost(c, y, t) || d !== null && d - (seen ? slack(c, y, q) : 0) > CHECK_FAR) return no('far'); return pass(c, y, q, t); }
+      case 'pass': { if (!free || !y.tk || y.safe) return no('phase'); if (!y.pass) return no('spent'); const q = int(ev.seat) ? at(L, ev.seat) : null; if (!q || q === y || q.tt || q.caught || q.tk) return no('seat'); const d = apart(c, y, q, t); if (lost(c, y, t) || d !== null && d > CHECK_FAR && !seen(ev, PASS_D)) return no('far'); return pass(c, y, q, t); }
       case 'bolt': if (!free) return no('phase'); if (!y.bolt) return no('spent'); return bolt(c, y, t);
       case 'check': {
         if (rider || t >= L.until) return no('phase'); if (L.ring) return no('busy'); if (y.checks < 1) return no('spent'); if (t < L.at + HOLD - JITTER) return no('early');
         const q = int(ev.seat) ? at(L, ev.seat) : null; if (!q || q.tt || q.caught) return no('seat');
-        const d = apart(c, y, q, t); const seen = Number.isFinite(ev.d) && ev.d >= 0 && ev.d <= CHECK_D + 2 /* what the TT sees counts, as far as it can be true */; if (q.bu > t || lost(c, y, t) || d !== null && d - (seen ? slack(c, y, q) : 0) > CHECK_FAR) { L.st.far++; return no('far'); }
+        if (q.bu > t + JITTER) return no('early'); const d = apart(c, y, q, t); if (lost(c, y, t) || d !== null && d > CHECK_FAR && !seen(ev, CHECK_D) /* what the TT sees counts */) { L.st.far++; return no('far'); }
         if (cut(c, y, q, t)) return no('shut');
         return check(c, q, t);
       }
-      case 'off': { if (!L.ring || rider && L.ring.seat !== y.seat) return no('phase'); const d = apart(c, tt, at(L, L.ring.seat), t); if (lost(c, y, t) || d !== null && d + slack(c, tt, at(L, L.ring.seat)) < OFF_NEAR) return no('far'); return broken(c, 'ran', t); }
-      case 'whistle': { if (rider) return no('phase'); if (!coach) return no('pick'); if (y.whistles < 1) return no('spent'); if (L.shut && L.shut.until > t) return no('busy'); const k = coachAt(c, y, t); if (k !== null && Math.abs(k - ev.coach) > 1) return no('far'); return whistle(c, y, ev.coach, t); }
-      case 'block': { if (free || !rider) return no('phase'); if (!GATES.includes(ev.gate)) return no('pick'); if (y.bk !== null && t < y.bk + BLOCK_GAP - JITTER) return no('early'); const k = coachAt(c, y, t); if (k !== null && k !== ev.gate && k !== ev.gate + 1) return no('far'); return block(c, y, ev.gate, t); }
+      case 'off': { if (!L.ring || rider && L.ring.seat !== y.seat) return no('phase'); const d = apart(c, tt, at(L, L.ring.seat), t); if (lost(c, y, t) || d !== null && [tt, at(L, L.ring.seat)].every(q => sure(c, q, t) && !behind(c, q, t)) && d < OFF_NEAR) return no('far'); return broken(c, 'ran', t); }
+      case 'whistle': { if (rider) return no('phase'); if (!coach) return no('pick'); if (y.whistles < 1) return no('spent'); if (L.shut && L.shut.until > t) return no('busy'); const k = coachAt(c, y, t); if (k !== null && sure(c, y, t) && Math.abs(k - ev.coach) > 1) return no('far'); return whistle(c, y, ev.coach, t); }
+      case 'block': { if (free || !rider) return no('phase'); if (!GATES.includes(ev.gate)) return no('pick'); if (y.bk !== null && t < y.bk + BLOCK_GAP - JITTER) return no('early'); const q = pos(c, y, t); if (q && sure(c, y, t) && Math.abs(q.z - gateZ(ev.gate)) > PITCH + 2) return no('far'); return block(c, y, ev.gate, t); }
       case 'excuse': if (!y.ex) return no('phase'); if (!y.ex.ids.includes(ev.pick)) return no('pick'); return excuse(c, y, ev.pick, t);
     }
   }
@@ -232,7 +235,7 @@ export function makeRules({ rnd, span, any, pay, tell, all, send, fail, find, hu
   function broken(c, why, t) { const L = c.s.tl, seat = L.ring.seat; L.ring = null; L.st.off++; news(c, 'off', { seat, why }); ending(c, t); }
   function closeRing(c, t) {
     const s = c.s, L = s.tl, tt = ttOf(L), y = at(L, L.ring.seat), d = apart(c, tt, y, t);
-    if (d !== null && d > (tt.pid ? CHECK_FAR + slack(c, tt, y) : BREAK_D)) return broken(c, 'ran', t); // nobody told, or the TT is simulated: in doubt for the runner
+    if (d !== null && (tt.pid ? tt.off !== null && d > CHECK_FAR : d > BREAK_D)) return broken(c, 'ran', t); // a person's page tells when they are apart (`off`), and so does the runner's; a TT whose page is gone tells nothing
     L.ring = null; tt.checks--; L.st.checks++;
     if (y.tk) { tt.w++; L.st.wrong++; const m = tt.mem && tt.mem.find(x => x.seat === y.seat); if (m) m.ok = true; else if (tt.mem) tt.mem.push({ seat: y.seat, n: 0, at: t, ok: true }); news(c, 'valid', { seat: y.seat }); you(c, tt); return ending(c, t); }
     y.caught = true; y.hic = null; tt.c++; L.st.catches++;

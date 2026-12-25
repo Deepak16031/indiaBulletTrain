@@ -15,7 +15,7 @@
 //   stamp    coach: 3..5     rider, the caught too: has stood STAMP_SEC on that coach's machine
 //   tip      seat            uncaught rider, once: point the TT at that rider
 //   bolt                     uncaught rider, once
-//   check    seat, d         TT: that rider is within CHECK_D on the TT's screen; d = the metres there (optional), which count while the engine is unsure of a place
+//   check    seat, d         TT: that rider is within CHECK_D on the TT's screen; d = the metres there. They count; without them the engine's estimate does. `early` while that rider bolts
 //   off                      TT or the rider in the ring: they are more than BREAK_D apart. `far` while the engine is sure that they are not: the page asks again
 //   whistle  coach: 3..5     TT, WHISTLES times: the coach the TT stands in
 //   block    gate: 3 | 4     caught rider, every BLOCK_GAP s: a door of the coach they stand in
@@ -93,7 +93,7 @@
 // trainplan.js          plan.hush(on)                 no friends and no simulated passengers on the plan          plan.flash(i, ms)   data-flash on the cell of coach i
 // audio.js              play(kind, vol = 1)           new kinds: 'hiccup' 'whistle' 'thunk' 'caught'
 // coaches.js            track(prev | null, mv, now) -> track      spotAt(track, now) -> { x, z }     where a rider probably is: moves towards the last target of `mv` at walk or run speed
-// the hosts             apply(state, ev, now, pl)     pl = { [pid]: { x, z, slack } } (coaches.js placeAt(); slack: metres it may be wrong by) while state.tl is there; no pl: distances are not checked; a pid without a place is too far for a check, a stamp, a pass and an `off` of its own, but others may still check it
+// the hosts             apply(state, ev, now, pl)     pl = { [pid]: { x, z, slack, tx, tz, sure } } (coaches.js placeAt()) while state.tl is there; no pl: distances are not checked; a pid without a place is too far for a check, a stamp, a pass and an `off` of its own, but others may still check it. The page's word goes before the estimate: a `d` within reach is enough for a check or a pass
 // session.js            S.state.tl = the public body plus `you`, kept with reduce(); the messages are heard as S.on('tl', m => ...)
 // ticketless.js         makeTicketless({ session, coach: () => coach, host, stage, nameOf }) -> { banner, pad, tags, play, panel, busy, tap(seat) -> bool, update(dt) }
 //
@@ -118,7 +118,7 @@ export const BOLT = 3, SHUT = 6, BLOCK = 3, BLOCK_GAP = 10, EXCUSE = 4, AWAY = 1
 export const GIVER_HIC = [6, 14];                                   // who has given the ticket away starts to hiccup
 export const TIP_WINDOW = 20, LATE = 130;                           // a tip pays when the catch comes so soon; no start so shortly before the arrival
 // ----------------------------------------------------------------------------------------------------- metres
-export const CHECK_D = 2.5, BREAK_D = 3.5, CHECK_FAR = 6, OFF_NEAR = 2.5; // on the TT's screen; there the ring breaks; the engine's own estimate: no check beyond, no `off` from the rider within
+export const CHECK_D = 2.5, BREAK_D = 3.5, CHECK_FAR = 6, OFF_NEAR = 2.5; // on the TT's screen; there the ring breaks; the engine's own estimate: no check beyond without a `d`, no `off` within while both places are sure
 export const PASS_D = 2;                                            // on the giver's screen
 export const STAMP_R = .7, STAMP_FAR = 4;                           // the ring on the floor; the engine's estimate
 export const WALK = 1.75, RUN = 3.2, BOLT_X = 2, DETOUR = 1.1;      // m/s, as in lounge.js; a bolt; furniture in the way
