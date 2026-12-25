@@ -2,7 +2,7 @@
 //   node tools/serve.mjs 5086 &      node tools/tl-seat.mjs --url http://localhost:5086 --port 8960 --name Riya --log <folder> [--speed 1]
 // The player gets what a phone shows: a picture, the words and the buttons on it. The game's state is read once, to know that the coach is ready, and never told.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { chromium } from 'playwright';
-const av = process.argv.slice(2), val = (k, d) => { const i = av.indexOf(`--${k}`); return i < 0 ? d : av[i + 1]; }, AT = val('at', ''), /* --at 2026-12-26T09:55:00Z: the page's clock starts there, e.g. early in a trip, so that the train does not arrive during the match */ url = val('url', 'http://localhost:5086').replace(/\/$/, ''), port = +val('port', 8960), name = val('name', 'Player'), speed = +val('speed', 1) || 1, dir = path.resolve(val('log', `tl-seat-${port}`));
+const av = process.argv.slice(2), val = (k, d) => { const i = av.indexOf(`--${k}`); return i < 0 ? d : av[i + 1]; }, AT = val('at', ''), FROM = val('from', 'train'), /* --from start: the site's first screen instead of a seat in the train: a first-time visitor */ /* --at 2026-12-26T09:55:00Z: the page's clock starts there, e.g. early in a trip, so that the train does not arrive during the match */ url = val('url', 'http://localhost:5086').replace(/\/$/, ''), port = +val('port', 8960), name = val('name', 'Player'), speed = +val('speed', 1) || 1, dir = path.resolve(val('log', `tl-seat-${port}`));
 const W = 390, H = 844, STEP = 32, MOST = 6000, AFTER = { tap: 1500, tapAt: 2500, drag: 500 }, MOODS = ['happy', 'excited', 'tense', 'curious', 'neutral', 'confused', 'bored', 'annoyed', 'left-out'], KINDS = ['tap', 'tapAt', 'stick', 'drag', 'wait'];
 fs.mkdirSync(`${dir}/shots`, { recursive: true }); const LOG = `${dir}/log.jsonl`; if (fs.existsSync(LOG)) { console.error(`${LOG} is there already: give each player a new folder`); process.exit(1); }
 const real0 = Date.now(), nap = ms => new Promise(r => setTimeout(r, ms)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), num = v => typeof v === 'number' && Number.isFinite(v), pair = v => Array.isArray(v) && v.length === 2 && v.every(num);
@@ -18,7 +18,7 @@ const animate = dt => p.evaluate(dt => { const held = window.__seatHeld ||= new 
 async function run(ms) { const t0 = Date.now(); let gone = 0; while (gone < Math.round(ms)) { const d = Math.min(STEP, Math.round(ms) - gone); await p.clock.runFor(d); await animate(d); gone += d; const early = gone / speed - (Date.now() - t0); if (early > 1) await nap(early); } }
 
 async function board() {
-  await p.clock.install(AT ? { time: new Date(AT) } : undefined); await p.goto(`${url}/#party`); await p.waitForFunction(() => window.LINE?.ready, null, { timeout: 90000 });
+  await p.clock.install(AT ? { time: new Date(AT) } : undefined); await p.goto(FROM === 'start' ? url : `${url}/#party`); await p.waitForFunction(() => window.LINE?.ready, null, { timeout: 90000 }); if (FROM === 'start') { await nap(2500); await p.clock.pauseAt(await p.evaluate(() => Date.now()) + 50); await animate(0); page0 = await p.evaluate(() => Date.now()); await run(200); return; }
   const pt = p.locator('section.pt'); await nap(500); await pt.getByRole('button', { name: /^(Get on|Join)/ }).first().click({ timeout: 20000 }); await nap(400); const n = pt.getByRole('button', { name: /^Join the train/ }); if (await n.isVisible().catch(() => false)) await n.click();
   await p.waitForFunction(() => window.COACH?.session?.state.you && COACH.people[COACH.session.state.you.seat]?.on && COACH.cars.list[3].plan && COACH.cars.list[5].plan, null, { timeout: 60000 }); await nap(2500);
   await p.clock.pauseAt(await p.evaluate(() => Date.now()) + 50); await animate(0); page0 = await p.evaluate(() => Date.now()); await run(200);
@@ -65,7 +65,7 @@ async function act(o) {
 }
 
 // ================================================================ HTTP: one request after the other
-const base = `http://127.0.0.1:${port}`, BRIEF = `You are ${name}. You hold a phone with a game on it, and you play it as yourself.
+const base = `http://127.0.0.1:${port}`, BRIEF = `You are ${name}. ${FROM === 'start' ? 'You hold a phone with a web page open on it, and you use it as yourself.' : 'You hold a phone with a game on it, and you play it as yourself.'}
 
 Time in the game stands still while you think. It only runs during your own action: a tap 1.5 s, a tap on the scene 2.5 s, a drag 0.5 s, the joystick and waiting as long as you say (6000 ms at most).
 
