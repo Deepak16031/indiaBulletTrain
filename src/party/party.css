@@ -258,3 +258,30 @@
 }
 @media (prefers-reduced-motion:reduce){.pt *,.pt *::before{animation-name:none!important}.pt :is(.pt-sheet,.pt-log,.pt-tool,.btn,.pt-token,.pt-punch,.pt-shuffle){transition-property:opacity!important}.pt .pt-sheet:not(.pt-mid),.pt .pt-log{transform:none!important}.pt .pt-seal{transform:rotate(-9deg);transition-property:opacity}.pt .pt-punch{transform:none}}
 @media (prefers-reduced-motion:reduce) and (min-width:760px) and (min-height:481px){.pt .pt-sheet.pt-mid{transform:translateY(-50%)!important}}
+
+/* ---- the lounge: the coach fills the screen, so what stands over it is small and floats */
+.pt-hud>.pt-top{background:none;pointer-events:none;padding-bottom:0}
+.pt-bar{gap:6px}.pt-bar>*{pointer-events:auto}
+#ui .pt-plate{flex:0 1 auto;padding:7px 12px 5px;border-radius:10px;background:var(--pt-glass)}#ui .pt-plate.sign{background:var(--board)}
+.pt-plate p{min-width:0}.pt-plate b{font-size:17px;overflow:hidden;text-overflow:ellipsis}.pt-lead,.pt-sub{font-size:13px}.pt-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ui :is(.pt-inv,.pt-purse){min-height:46px;border-radius:10px;background:var(--pt-glass);padding:2px 10px 0}
+#ui .pt-inv{margin-left:auto;min-width:46px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:600;font-size:14px}
+.pt-inv .icon{width:19px;height:19px}
+#ui .pt .pt-leave{border-radius:10px;background:var(--pt-glass)}
+.pt-tip{width:fit-content;max-width:100%;margin-left:auto;padding:4px 4px 4px 12px;border:0;border-radius:10px;background:var(--pt-glass);pointer-events:auto}
+#ui .pt-over{display:flex;flex-direction:column-reverse;align-items:center;gap:4px;padding:0;background:none;font-size:12.5px;max-width:210px;white-space:normal;text-align:center}
+.pt-over span{padding:2px 7px 0;border-radius:5px;background:rgba(6,19,29,.62);white-space:nowrap}
+.pt-over span:empty{display:none}.pt-over.duty span{background:var(--board);color:#000;font-weight:700}.pt-over.you span{display:none}
+.pt-over.talking span{box-shadow:0 0 0 2px var(--rail)}.pt-over.hush span{text-decoration:line-through;opacity:.7}
+.pt-over b{padding:7px 11px 5px;border-radius:12px;background:#fff;color:#0b1620;font-weight:600;font-size:14px;line-height:1.25;opacity:0;transform:translateY(6px) scale(.95);transform-origin:50% 100%;transition:opacity .16s,transform .16s var(--ease);position:absolute;bottom:calc(100% + 4px);width:max-content;max-width:210px}
+.pt-over.says b{opacity:1;transform:none}.pt-over.says{z-index:2}
+.pt-moves{display:flex;gap:4px;padding:5px;border-radius:12px;background:var(--pt-glass);pointer-events:auto;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x}
+#ui .pt-moves button{flex:none;min-height:46px;padding:2px 14px 0;border-radius:8px;background:var(--sea2);font-weight:600;font-size:15px;white-space:nowrap;transition:transform .16s var(--ease)}
+#ui .pt-moves button:active{transform:scale(.96)}
+#ui .pt-moves .say{order:-1;display:flex;align-items:center;gap:7px;background:#fff;color:#000}.pt-moves .icon{width:18px;height:18px}
+.pt-stick{display:none;position:absolute;left:calc(18px + var(--safe-l));bottom:calc(98px + var(--safe-b));width:112px;height:112px;border-radius:50%;background:rgba(6,19,29,.28);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.34);pointer-events:auto;touch-action:none}
+.pt-stick i{position:absolute;left:31px;top:31px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.72);transition:transform .16s var(--ease)}.pt-stick.held i{transition:none;background:#fff}
+@media (pointer:coarse){.pt-hud.inside .pt-stick{display:block}}
+.pt-hud:has(.pt-moves:not([hidden])) .pt-stick{bottom:calc(162px + var(--safe-b))}
+.pt-riders li{padding:0!important}#ui .pt-riders button{display:flex;gap:10px;align-items:baseline;width:100%;min-height:44px;padding:9px 8px 5px;text-align:left;color:inherit}
+@media (max-width:759px){#ui .pt-purse{padding:2px 9px 0}.pt-purse span,.pt-inv span{display:none}#ui .pt .pt-leave{padding:1px 11px 0}}
