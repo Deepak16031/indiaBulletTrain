@@ -222,7 +222,7 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
     else if (p.p === 'approach') { lead = T.arriving; sub = `${fill(T.inTime, { time: soon(p.arr - now) })}, ${fill(T.kmh, { n: Math.round(k) })}`; sign = true; }
     else if (p.p === 'station') { lead = T.standing; id = p.station; sub = fill(T.leaves, { time: mmss(p.dep - now) }); sign = true; }
     else { lead = T.arrived; id = p.station; sub = T.doneSub; sign = true; }
-    setText(nx.lead, lead); setText(nx.name, stationName(id) || ''); setText(nx.sub, st.status === 'reconnecting' ? WELCOME.errors.reconnecting : sub); plate.classList.toggle('sign', sign && st.status !== 'reconnecting');
+    setText(nx.lead, lead); setText(nx.name, stationName(id) || ''); setText(nx.sub, st.status === 'reconnecting' ? 'Reconnecting' /* the note below says the rest */ : sub); plate.classList.toggle('sign', sign && st.status !== 'reconnecting');
     setText(cash, fill(T.chillar, { n: y.wallet })); attr(purse, 'aria-label', `${fill(T.chillar, { n: y.wallet })}, ${T.play}. ${T.menuTitle}`);
   }
 

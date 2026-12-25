@@ -242,7 +242,7 @@ export function makeCalls({ session: S, host = {}, stage = null }) {
       const list = open();
       if (cur && cur.state !== 'done' && !list.some(c => c.id === cur.c.id)) leave();          // taken away without a word (a fresh snapshot, a lost line)
       const top = list.find(c => S.now() < ends(c)) || null;                                     // one that is over only waits for its result
-      if (!cur) { if (top) show(top); }
+      if (!cur) { if (top && !host.playing?.()) show(top); } /* nothing covers a round of Statue!; a passenger loses nothing by it */
       else if (cur.state === 'done') { if (top && top.id !== cur.c.id && !cur.rushed) { cur.rushed = true; stay(cur, Math.max(0, cur.until - performance.now())); } }
       else if (cur.state === 'open' && top && top.id !== cur.c.id && !cur.locked?.() && !(cur.c.kind === 'pour' && top.kind === 'pour') && ends(top) < ends(cur.c)) { leave(true); show(top); }
       if (cur?.c.kind === 'pour') rail(list);

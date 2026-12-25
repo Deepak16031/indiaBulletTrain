@@ -286,6 +286,7 @@
 .pt-riders li{padding:0!important}#ui .pt-riders button{display:flex;gap:10px;align-items:baseline;width:100%;min-height:44px;padding:9px 8px 5px;text-align:left;color:inherit}
 @media (max-width:759px){#ui .pt-purse{padding:2px 9px 0}.pt-purse span,.pt-inv span{display:none}#ui .pt .pt-leave{padding:1px 11px 0}}
 .pt-plate{flex-shrink:1!important;min-width:0;overflow:hidden}
+#ui .pt-hud>.pt-top{min-width:0;max-width:100vw}.pt-bar{min-width:0}.pt-bar>:not(.pt-plate){flex:none}@media (max-width:379px){.pt-bar{gap:5px}#ui .pt-inv{padding:2px 8px 0}}
 
 /* ---- Statue! a signal lamp, one word, and one big button */
 .pt-game{grid-row:3;justify-self:center;margin:8px 12px 0;display:flex;align-items:center;gap:14px;padding:9px 10px 9px 14px;border-radius:12px;background:var(--pt-glass);pointer-events:auto;max-width:calc(100% - 24px);animation:pt-in .22s var(--ease)}
