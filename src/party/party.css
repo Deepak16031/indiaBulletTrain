@@ -287,6 +287,8 @@
 #ui .pt-moves .say{order:-1;display:flex;align-items:center;gap:7px;background:#fff;color:#000}.pt-moves .icon{width:18px;height:18px}
 .pt-stick{display:none;position:absolute;left:calc(18px + var(--safe-l));bottom:calc(98px + var(--safe-b));width:112px;height:112px;border-radius:50%;background:rgba(6,19,29,.28);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.34);pointer-events:auto;touch-action:none}
 .pt-stick i{position:absolute;left:31px;top:31px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.72);transition:transform .16s var(--ease)}.pt-stick.held i{transition:none;background:#fff}
+#ui .pt-turn{position:absolute;left:50%;bottom:calc(100% + 8px);width:84px;height:44px;margin-left:-42px;padding:1px 6px 0 0;border-radius:22px;display:flex;align-items:center;justify-content:center;gap:5px;background:var(--pt-glass);font-weight:600;font-size:14px;touch-action:manipulation;transition:transform .16s var(--ease)}#ui .pt-turn:active{transform:scale(.95)}.pt-turn .icon{width:18px;height:18px}
+@media (max-height:500px){#ui .pt-turn{left:calc(100% + 8px);bottom:0;margin-left:0}.pt-hud:has(.pt-offer:not([hidden])) .pt-turn{display:none!important}}
 @media (pointer:coarse){.pt-hud.inside .pt-stick{display:block}}
 .pt-hud:has(.pt-moves:not([hidden])) .pt-stick{bottom:calc(162px + var(--safe-b))}.pt-hud:has(.pt-voice:not([hidden])) .pt-stick{bottom:calc(var(--vbar,186px) + 10px)!important}
 .pt-riders li{padding:0!important}#ui .pt-riders button{display:flex;gap:10px;align-items:baseline;width:100%;min-height:44px;padding:9px 8px 5px;text-align:left;color:inherit}
