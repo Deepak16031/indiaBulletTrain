@@ -8,12 +8,14 @@ entry, vertex colour r = crevices, g = daylight (square root), b = lamps (square
 3.4 m: nobody sees the outside from within. The looks of the palette and the plan (seats, tables, footprints, places to stand) are in the root's extras.
 
 From the front (z in metres):
-   11.9          the door to the driver's cab, a signal that shows green
+   11.9          the doorway to the coach in front, a signal that shows green
    11.4 -  8.0   Chai Point: stall on +X, two standing tables on -X
     7.6 - -1.3   +X three booths, -X a window counter with four stools, then a long sofa with a low table
    -1.8 - -7.6   the adda: a round rug with dancers in the manner of a Warli circle (our own drawing), low sofas, poufs, string lights, lanterns
    -7.8 - -11.4  -X luggage shelf and the ticket examiner's desk, +X a carrom table, books, a water pot
-  -11.9          the rear door
+  -11.9          the doorway to the coach behind
+Both doorways are open holes, 1.2 m wide and 2.1 m high; two leaves close each (door_front_l, door_front_r, door_rear_l, door_rear_r: l is the +X one). They
+stand just outside the end wall and slide apart behind it, each by 0.62 m along x.
 A runner with a railway track woven into it leads from door to door; the rug is its turntable. All models are our own; no outside assets.
 """
 import sys, os, math, json, time
@@ -38,7 +40,7 @@ SEATS, TABLES, BLOCKS, PLANTS = [], [], [], []
 def seat(x, z, r, h, kind, front): SEATS.append(dict(x=round(x, 3), z=round(z, 3), ry=round(r, 4), h=h, kind=kind, front=[round(front[0], 3), round(front[1], 3)]))
 def table(x, z, y, r): TABLES.append(dict(x=x, z=round(z, 3), y=round(y, 3), r=r))
 def block(x0, z0, x1, z1): BLOCKS.append([round(v, 3) for v in (min(x0, x1), min(z0, z1), max(x0, x1), max(z0, z1))])
-SPOTS = dict(tt=[-2.02, -10.70, HP], pantry=[1.76, 9.40, -HP], counter=[.62, 9.40, HP], driver=[0, 11.25, PI], rear=[0, -11.25, 0], dance=[ADDA[0], ADDA[1], 0])
+SPOTS = dict(tt=[-2.02, -10.70, HP], pantry=[1.76, 9.40, -HP], counter=[.62, 9.40, HP], driver=[0, 11.25, PI], rear=[0, -11.25, 0], dance=[ADDA[0], ADDA[1], 0], arrive=[0, 1.8, PI])
 
 # name: [colour, shine, glow, kind], read as LOOKS in src/party/coach3d.js
 LOOKS = dict(
@@ -175,7 +177,13 @@ def room(p, g):
 def mural(q, day):
     """Front: the sun comes up behind the cab door, over the Ghats. Rear: a night with a moon. Flat shapes on the wall, u = x, seen along +z."""
     b = F + .65; xs = np.linspace(-HW, HW, 41); top = lambda x: vault(min(abs(x), HW*.9999))
-    def shape(pts, m, k): P = np.array([(x, y, -.003*k) for x, y in pts]); n = np.cross(P[1] - P[0], P[2] - P[0])[2]; P = P if n < 0 else P[::-1]; q.raw(P, [(0, 0, -1)]*len(P), [(0, i, i + 1) for i in range(1, len(P) - 1)], m)
+    def shape(pts, m, k):                                                  # whatever covers the doorway is cut away: left of it, right of it, above it
+        cut = lambda P, a, b, c: [q for (x0, y0), (x1, y1) in zip(P, P[1:] + P[:1]) for d0, d1 in [(a*x0 + b*y0 - c, a*x1 + b*y1 - c)] for q in ([(x0, y0)] if d0 >= 0 else []) + ([(x0 + (x1 - x0)*d0/(d0 - d1), y0 + (y1 - y0)*d0/(d0 - d1))] if d0*d1 < 0 else [])]
+        P = [(float(x), float(y)) for x, y in pts]; y1 = F + DH + .44; mid = cut(cut(P, 1, 0, -DW), -1, 0, -DW); sides = [cut(P, -1, 0, DW), cut(P, 1, 0, DW)]       # a seam at y1 gives the light a row of corners above the display
+        for Q_ in [cut(mid, 0, 1, F + DH), *sides]:
+            for q_ in (cut(Q_, 0, 1, y1), cut(Q_, 0, -1, -y1)):
+                if len(q_) > 2: flat_(q_, m, k)
+    def flat_(pts, m, k): P = np.array([(x, y, -.003*k) for x, y in pts]); n = np.cross(P[1] - P[0], P[2] - P[0])[2]; P = P if n < 0 else P[::-1]; q.raw(P, [(0, 0, -1)]*len(P), [(0, i, i + 1) for i in range(1, len(P) - 1)], m)
     def hills(h, m, k):
         for x0, x1 in zip(xs[:-1], xs[1:]): shape([(x0, b), (x1, b), (x1, max(b + .01, min(top(x1), h(x1)))), (x0, max(b + .01, min(top(x0), h(x0))))], m, k)
     if day:
@@ -200,25 +208,56 @@ def mural(q, day):
             if y > top(x) - .08 or abs(x) < .75 and y < F + 2.35 or .7 < x < 2.0 and y < F + 1.85 or math.hypot(x + 1.3, y - F - 1.95) < .34: continue
             shape([(x - s, y), (x, y - s*.35), (x + s, y), (x, y + s*.35)], 'cream', 2); shape([(x, y - s), (x + s*.35, y), (x, y + s), (x - s*.35, y)], 'cream', 2)
         hills(lambda x: b + .30 + .18*sin(x*1.9 + 2) + .08*sin(x*5.9), 'mural_hill', 3)
+DW, DH = .60, 2.10                                                       # half the width and the height of the doorway
+def arch(w, h, z, r=.26, n=6): return [(w, F, z), (w, F + h - r, z)] + [(w - r + r*cos(a), F + h - r + r*sin(a), z) for a in np.linspace(0, HP, n)[1:]] + [(-(w - r + r*cos(a)), F + h - r + r*sin(a), z) for a in np.linspace(HP, 0, n)] + [(-w, F, z)]
+def doorway(q):
+    """The frame round the opening and its threshold, in the frame of the front wall (z = 0 is the wall, the room lies at -z)."""
+    a, b, c, d, e = arch(DW, DH, .08, .05), arch(DW, DH, -.045, .05), arch(DW + .02, DH + .02, -.06, .07), arch(DW + .085, DH + .085, -.06, .14), arch(DW + .10, DH + .10, 0, .15); n = len(a)
+    q.poly(a + b + c + d + e, [[k*n + i, k*n + i + 1, (k + 1)*n + i + 1, (k + 1)*n + i] for k in range(4) for i in range(n - 1)], 'sill', 40, flip=False)
+    o = [(x + (.75 if x > 0 else -.75), y + (.55 if y > F + .1 else 0), z) for x, y, z in a]; q.poly(a + o, [[i, i + 1, n + i + 1, n + i] for i in range(n - 1)], 'wall', 20, flip=True)       # the outside of the wall, seen from the gangway; the leaves run between the two
+    quad(q, (-DW, F + .001, .08), (2*DW, 0, 0), (0, 0, -.14), 'brass', 3, 1)
+def leaf_door(q, s, col, pane='glass_c'):
+    """One sliding leaf; s = 1: at x 0 .. 0.62, s = -1: its mirror image. A round window is shared by the pair, and both faces are finished."""
+    w, z0, z1 = DW + .02, .024, .062; h = Part(); y0, y1 = F - .01, F + DH + .02; R, yc = .33, F + 1.30
+    for z, e in ((z0, -1), (z1, 1)):
+        a = Part(); A = np.linspace(-HP, HP, 15); C_ = [(R*cos(t), yc + R*sin(t)) for t in A]; O = [(0, y0), (w*.5, y0)] + [(w, y0 + (y1 - y0)*k/10) for k in range(11)] + [(w*.5, y1), (0, y1)]; B_ = [((a_[0] + b_[0])/2, (a_[1] + b_[1])/2) for a_, b_ in zip(C_, O)]      # the face runs round half a window
+        a.poly([(x, y, z) for L_ in (C_, B_, O) for x, y in L_], [[k*15 + i, k*15 + i + 1, k*15 + 16 + i, k*15 + 15 + i] for k in (0, 1) for i in range(14)], col, 5, flip=e > 0)
+        a.poly([(0, yc, z - e*.008)] + [(x, y, z - e*.008) for x, y in C_], [[0, i + 1, i + 2] for i in range(14)], pane, 5, flip=e < 0)
+        for k, m in ((.02, .10), (-.09, -.045)): a.poly([(u, yc + v, z - e*.006) for u, v in ((.04, s*e*.04 + k), (.04, s*e*.04 + m), (.17, s*e*.17 + m), (.17, s*e*.17 + k))], [[0, 1, 2, 3]], 'cream', 5, flip=e > 0)       # the shine on the glass
+        r = lambda k, d: [((R + k)*cos(t), yc + (R + k)*sin(t), z + e*d) for t in A]; a.poly(r(-.012, -.008) + r(-.006, .010) + r(.040, .010) + r(.046, 0), [[k*15 + i, k*15 + i + 1, (k + 1)*15 + i + 1, (k + 1)*15 + i] for k in range(3) for i in range(14)], 'brass', 40, flip=e > 0)
+        bx(a, (w/2 + .01, F + .15, z + e*.004), (w - .08, .20, .008), 'brass', faces='xXyY' + ('Z' if e > 0 else 'z')); box(a, (.075, F + .72, z + e*.006), (.05, .30, .014), 'brass', .005)
+        for i in range(5): x = .10 + i*.105; a.poly([(x - .040, F + .42, z + e*.002), (x, F + .36, z + e*.002), (x + .040, F + .42, z + e*.002), (x, F + .48, z + e*.002)], [[0, 1, 2, 3]], 'yellow' if i % 2 else 'cream', 5, flip=e < 0)
+        h.merge(a)
+    for x, f in ((0, True), (w, False)): h.poly([(x, y0, z0), (x, y0, z1), (x, y1, z1), (x, y1, z0)], [[0, 1, 2, 3]], 'rubber' if x == 0 else col, 5, flip=not f)
+    q.merge(h, None if s > 0 else MX)
+LEAVES = []
+def leaf_light():
+    """The leaves touch each other and stand in the frame's shadow, so rays from their few corners say nothing: they take the light of the wall beside them, a little less near the frame."""
+    v, nn, t, m = next(n for n in NODES if n['name'] == 'coach_shell')['arr']; col = next(n for n in NODES if n['name'] == 'coach_shell')['col']
+    out = np.abs(v[:, 2]) > Z1 + .07; col[out] = [.8, .42, .72]                # what one sees from the gangway only
+    for n in NODES:
+        if not n['name'].startswith('door_'): continue
+        e = 1 if 'front' in n['name'] else -1; w = (np.abs(v[:, 2] - e*Z1) < .001) & (np.abs(nn[:, 2] + e) < .01) & (np.abs(np.abs(v[:, 0]) - 1.1) < .35) & (v[:, 1] < F + 2.3); fit = [np.polyfit(v[w, 1], col[w, k], 1) for k in (1, 2)]
+        p, q = n['arr'][:2]; x, y = np.abs(p[:, 0]), p[:, 1]; near = np.minimum(np.maximum(DW - x, 0), np.minimum(np.maximum(F + DH - y, 0), np.maximum(y - F, 0) + .05)); ao = 1 - .42*np.exp(-near/.10); inn = q[:, 2]*e < .3
+        n['col'] = np.stack([ao, np.where(inn, np.polyval(fit[0], y), .42), np.where(inn, np.polyval(fit[1], y), .72)], 1)*np.stack([np.ones_like(ao), .55 + .45*ao, .55 + .45*ao], 1)
 def ends(p, D):
     """The two end walls, each with a door in the middle and a display above it."""
     for e, nm in ((1, 'f'), (-1, 'r')):
-        q = Part(); nx = 14; xs = np.linspace(-HW, HW, nx + 1); dw, dh = .47, 1.86                 # built for the front wall seen from inside: u = x, normal -z; the rear one is turned by 180 degrees
-        ys = [F, F + .3, F + .6, F + .65, F + 1.1, F + 1.5, F + 1.9, F + 2.3]
-        for i in range(nx):
-            x0, x1 = xs[i], xs[i + 1]; y0, y1 = vault(x0), vault(x1); L0, L1 = ys + [(ys[-1] + y0)/2, y0], ys + [(ys[-1] + y1)/2, y1]
-            for j in range(len(L0) - 1): q.raw([(x0, L0[j], 0), (x1, L1[j], 0), (x1, L1[j + 1], 0), (x0, L0[j + 1], 0)], [(0, 0, -1)]*4, [(0, 2, 1), (0, 3, 2)], 'panel' if j < 2 else 'sill' if j == 2 else 'wall')
+        q = Part(); xs = np.concatenate([np.linspace(-HW, -DW, 6), np.linspace(-DW, DW, 5)[1:-1], np.linspace(DW, HW, 6)])                 # built for the front wall seen from inside: u = x, normal -z; the rear one is turned by 180 degrees
+        ys = [F, F + .3, F + .6, F + .65, F + 1.1, F + 1.5, F + 1.8, F + DH, F + DH + .44]
+        for x0, x1 in zip(xs[:-1], xs[1:]):
+            y0, y1 = vault(x0), vault(x1); L0, L1 = ys + [(ys[-1] + y0)/2, y0], ys + [(ys[-1] + y1)/2, y1]
+            for j in range(len(L0) - 1):
+                if abs(x0 + x1)/2 > DW or j >= 7: q.raw([(x0, L0[j], 0), (x1, L1[j], 0), (x1, L1[j + 1], 0), (x0, L0[j + 1], 0)], [(0, 0, -1)]*4, [(0, 2, 1), (0, 3, 2)], 'panel' if j < 2 else 'sill' if j == 2 else 'wall')
         mu = Part(); mural(mu, e > 0); M = T4((0, 0, Z1)) if e > 0 else T4((0, 0, Z0), ry(180)); D.merge(mu, M)
-        # door: a rounded leaf with a porthole, a thick frame
-        def arch(w, h, z): r = .26; return [(w, 0, z), (w, h - r, z)] + [(w - r + r*cos(a), h - r + r*sin(a), z) for a in np.linspace(0, HP, 6)[1:]] + [(-(w - r + r*cos(a)), h - r + r*sin(a), z) for a in np.linspace(HP, 0, 6)] + [(-w, 0, z)]
-        for w, h, z, m in ((dw + .09, dh + .09, -.05, 'sill'), (dw, dh, -.07, 'blue' if e > 0 else 'coral')):
-            A = [np.array(v) + [0, F, 0] for v in arch(w, h, z)]; B = [v*[1, 1, 0] for v in A]; n = len(A); q.poly(A, [list(range(n))], m, 10, flip=True); q.poly(A + B, [[i, n + i, n + i + 1, i + 1] for i in range(n - 1)], m, 40, flip=True)
-        RF = Q.facing((0, 0, -1)); disc(q, (0, F + 1.22, -.074), .25, 'brass', 24, .19, rx(-90)); disc(q, (0, F + 1.22, -.072), .195, 'glass_c' if e < 0 else 'ink', 24, 0, rx(-90)); box(q, (-.33, F + .82, -.10), (.05, .24, .05), 'brass', .015); box(q, (0, F + .18, -.074), (.72, .20, .012), 'brass', .004)
-        box(q, (0, F + 2.12, -.05), (1.02, .22, .09), 'ink', .025)
-        for sx in (-1, 1): box(q, (sx*.60, F + 2.12, -.05), (.10, .22, .07), 'sill', .02)
-        M = T4((0, 0, Z1)) if e > 0 else T4((0, 0, Z0), ry(180)); p.merge(q, M); place(f'pl_info_{nm}', (0, F + 2.12, e*(11.9 - .098)), (0, 0, -e), .90, .13)
-        g = Part(); garland(g, (-.66, F + 2.02, -.10), (.66, F + 2.02, -.10), .10, 16, .054)
-        for sx in (-1, 1): garland(g, (sx*.66, F + 2.0, -.10), (sx*.66, F + 1.40, -.10), 0, 7, .046, ('yellow', 'saffron'))
+        # an open doorway in a yellow frame; its two leaves are nodes of their own
+        doorway(q); yd = F + DH + .27
+        for s, k in ((1, 'l'), (-1, 'r')): a = Part(); leaf_door(a, s*e, 'blue' if e > 0 else 'coral'); b = Part(); b.merge(a, M); LEAVES.append((f'door_{"front" if e > 0 else "rear"}_{k}', b))
+        box(q, (0, yd, -.05), (1.02, .22, .09), 'ink', .025)
+        for sx in (-1, 1): box(q, (sx*.60, yd, -.05), (.10, .22, .07), 'sill', .02)
+        p.merge(q, M); place(f'pl_info_{nm}', (0, yd, e*(11.9 - .098)), (0, 0, -e), .90, .13)
+        g = Part(); garland(g, (-.755, F + DH + .16, -.10), (.755, F + DH + .16, -.10), .10, 18, .052)
+        for sx in (-1, 1): garland(g, (sx*.755, F + DH + .14, -.10), (sx*.755, F + 1.55, -.10), 0, 7, .044, ('yellow', 'saffron'))
         p.merge(g, M)
     # front: a colour light signal, green; and a round picture of the hills
     c = at(-1.05, 1.30, Z1 - .08); box(p, c, (.22, .62, .12), 'ink', .05); cyl(p, c - [0, .55, 0], .03, 1.1, 'Y', 'steel', 8)
@@ -425,7 +464,7 @@ def bake():
     t0 = time.time(); S = [n for n in NODES if n['kind'] == 'static']; BV, BT, RHO, k = [], [], [], 0
     for n in S: n['arr'] = v, nn, t, m = n['part'].arrays(); n['at'] = k; BV.append(v); BT.append(t + k); RHO.append(np.array([ALBEDO.get(q, .3) for q in n['part'].names])[m]); k += len(v)
     nt = sum(len(t) for t in BT[:-1]); BV, BT, RHO = map(np.concatenate, (BV, BT, RHO)); NV = np.concatenate([n['arr'][1] for n in S]); bvh = BVHTree.FromPolygons([tuple(v) for v in BV], [tuple(t) for t in BT[:nt].tolist()], all_triangles=True)      # the decals come last and cast nothing
-    P = np.array([c + R[:, 2]*.012 for _, c, R, w, h in PLACES]); PN = np.array([R[:, 2] for _, c, R, w, h in PLACES]); r = cast(np.concatenate([BV, P]), np.concatenate([NV, PN]), bvh); print(f'bake: {len(BV)} vertices, {len(BT)} triangles, {len(Q.LAMPS)} lamps, leak {r["leak"]*100:.2f} %, {time.time() - t0:.0f} s', flush=True)
+    P = np.array([c + R[:, 2]*.012 for _, c, R, w, h in PLACES]).reshape(-1, 3); PN = np.array([R[:, 2] for _, c, R, w, h in PLACES]).reshape(-1, 3); r = cast(np.concatenate([BV, P]), np.concatenate([NV, PN]), bvh); print(f'bake: {len(BV)} vertices, {len(BT)} triangles, {len(Q.LAMPS)} lamps, leak {r["leak"]*100:.2f} %, {time.time() - t0:.0f} s', flush=True)
     b0 = Q.lamps_direct(r['O'], np.concatenate([NV, PN]), bvh); tot = []
     for a in (r['g0'], b0):
         s, cur = a.copy(), a
@@ -460,13 +499,20 @@ def check(bvh):
     print(f'check: {len(SEATS)} seats, {len(TABLES)} tables, {len(BLOCKS)} blocks:', 'all agree with the model' if not bad else '\n  ' + '\n  '.join(bad)); return not bad
 
 # ------------------------------------------------------------------ build and export
+def corners(p):
+    """The last hand's breadth of the side walls beside the end walls: room() draws it facing outwards, so one saw out there. (carkit.room() does the same for the other coaches.)"""
+    for a, b in ((Z1, 11.55), (-11.55, Z0)):
+        for s in (1, -1): quad(p, (s*(HW - .001), F, a), (0, 0, b - a), (0, SPRING - F, 0), 'wall', 1, 6, s > 0)
 def main():
-    bpy.ops.wm.read_factory_settings(use_empty=True); p, f, g, d = Part(), Part(), Part(), Part(); room(p, g); print('room', sum(len(t) for t in p.T)); count = lambda: sum(len(t) for q in (p, f, d) for t in q.T); was = count()
+    bpy.ops.wm.read_factory_settings(use_empty=True); p, f, g, d = Part(), Part(), Part(), Part(); room(p, g); corners(p); print('room', sum(len(t) for t in p.T)); count = lambda: sum(len(t) for q in (p, f, d) for t in q.T); was = count()
     for q, fn in ((p, lambda q: (ends(q, d), route(q))), (d, lambda q: (runner(q, 11.55, ADDA[1] + RUG + .02), runner(q, ADDA[1] - RUG - .02, -11.55), rug(q))), (f, booths), (f, window_side), (f, adda), (f, signs), (f, chai), (f, rear)): fn(q); print(f'  {getattr(fn, "__name__", "")}: {count() - was} triangles'); was = count()
-    node('coach_shell', p); node('coach_furniture', f); node('decals', d); node('coach_glass', g, 'glass'); pcol, bvh = bake(); check(bvh)
-    names = sorted({m for n in NODES if n['kind'] == 'static' for m in n['part'].names} | {'glass'}); looks = {k: LOOKS.get(k, [0xbfd0d0, .5]) for k in names}; mat = bpy.data.materials.new('lounge'); mat.use_backface_culling = True; gmat = bpy.data.materials.new('glass_lounge'); gmat.use_backface_culling = False
+    node('coach_shell', p); node('coach_furniture', f); [node(k, q) for k, q in LEAVES]; node('decals', d); node('coach_glass', g, 'glass'); pcol, bvh = bake(); leaf_light(); check(bvh)
+    export(dict(floor=F, hw=HW, z0=Z0, z1=Z1, ceil=CEIL, seats=SEATS, home=[4, 5, 6, 7, 8, 9, 10, 11], tables=TABLES, blocks=BLOCKS, spots=SPOTS, doors=dict(front=True, rear=True), windows=[[round(z - WW/2, 3), round(z + WW/2, 3), WY0, WY1] for z in WINZ], glass_x=GX, skylights=dict(x=SKY_X, w=SKY_W, y=round(vault(1.22), 3))), pcol)
+def export(plan, pcol, out=None, name='lounge'):
+    out = out or OUT
+    names = sorted({m for n in NODES if n['kind'] == 'static' for m in n['part'].names} | {'glass'}); looks = {k: LOOKS.get(k, [0xbfd0d0, .5]) for k in names}; mat = bpy.data.materials.new(name); mat.use_backface_culling = True; gmat = bpy.data.materials.new('glass_' + name); gmat.use_backface_culling = False
     root = bpy.data.objects.new('coach', None); bpy.context.collection.objects.link(root); root['palette'] = ','.join(names); root['looks'] = json.dumps(looks, separators=(',', ':'))
-    root['plan'] = json.dumps(dict(floor=F, hw=HW, z0=Z0, z1=Z1, ceil=CEIL, seats=SEATS, home=[4, 5, 6, 7, 8, 9, 10, 11], tables=TABLES, blocks=BLOCKS, spots=SPOTS, windows=[[round(z - WW/2, 3), round(z + WW/2, 3), WY0, WY1] for z in WINZ], glass_x=GX, skylights=dict(x=SKY_X, w=SKY_W, y=round(vault(1.22), 3))), separators=(',', ':'))
+    root['plan'] = json.dumps(plan, separators=(',', ':'))
     def matrix(c, R, s=(1, 1, 1)): B = np.eye(4); B[:3, :3] = C @ (R*np.asarray(s)) @ C.T; B[:3, 3] = C @ c; return Matrix(B.tolist())
     tot = 0; lo, hi = np.full(3, 9.), np.full(3, -9.)
     dn = NODES.pop([n['name'] for n in NODES].index('decals'))
@@ -477,10 +523,11 @@ def main():
         uq, first, inv = np.unique(np.concatenate([np.round(v[ci]/1e-4), np.round(nn[ci]*400), cm[:, None]], 1).astype(np.int64), axis=0, return_index=True, return_inverse=True); inv = np.asarray(inv).ravel()
         cs = np.zeros((len(uq), 3)); np.add.at(cs, inv, col[ci]); mi = cm[first]; t = inv.reshape(-1, 3); v, nn, col = v[ci[first]], nn[ci[first]], cs/np.bincount(inv, minlength=len(uq))[:, None]; lo, hi = np.minimum(lo, v.min(0)), np.maximum(hi, v.max(0))
         me = bpy.data.meshes.new('geo_' + n['name']); me.from_pydata((v @ C.T).tolist(), [], t.tolist()); me.update(); me.materials.append(gmat if n['kind'] == 'glass' else mat); me.polygons.foreach_set('use_smooth', np.ones(len(t), bool)); me.normals_split_custom_set_from_vertices((nn @ C.T).tolist())
-        ca = me.color_attributes.new('Color', 'BYTE_COLOR', 'POINT'); k = np.ones((len(v), 4), np.float32); k[:, :3] = col; ca.data.foreach_set('color', k.ravel()); me.color_attributes.active_color = ca
+        ca = me.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT'); k = np.ones((len(v), 4), np.float32); k[:, :3] = np.minimum(1, np.round(col*256)*256/65535); ca.data.foreach_set('color', k.ravel()); me.color_attributes.active_color = ca
+        # (256 steps of light that leave the low byte empty: a smaller file)
         uv = me.uv_layers.new(name='UVMap'); li = np.zeros(len(me.loops), int); me.loops.foreach_get('vertex_index', li); U = np.zeros((len(li), 2), np.float32); U[:, 0] = (mi[li] + .5)/len(names); U[:, 1] = .5; uv.data.foreach_set('uv', U.ravel())
         o = bpy.data.objects.new(n['name'], me); bpy.context.collection.objects.link(o); o.parent = root; tot += len(t); print(f'{n["name"]:18s} tris {len(t):6d} verts {len(v):6d}  ao {col[:, 0].mean():.2f} day {col[:, 1].mean():.2f} lamp {col[:, 2].mean():.2f}')
-    for name, c, R, w, h in PLACES: o = bpy.data.objects.new(name, None); bpy.context.collection.objects.link(o); o.parent = root; o.matrix_basis = matrix(c, R, (w, h, 1)); o['bake'] = [round(float(x), 3) for x in pcol[name]]
-    bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_yup=True, export_apply=False, export_texcoords=True, export_normals=True, export_extras=True, export_tangents=False, export_animations=False, export_cameras=False, export_lights=False, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True)
-    print(f'GLB {OUT} {os.path.getsize(OUT)/1e3:.0f} KB, {tot} triangles, extent {np.round(lo, 2)} {np.round(hi, 2)}, palette {len(names)}')
+    for nm, c, R, w, h in PLACES: o = bpy.data.objects.new(nm, None); bpy.context.collection.objects.link(o); o.parent = root; o.matrix_basis = matrix(c, R, (w, h, 1)); o['bake'] = [round(float(x), 3) for x in pcol[nm]]
+    bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_yup=True, export_apply=False, export_texcoords=True, export_normals=True, export_extras=True, export_tangents=False, export_animations=False, export_cameras=False, export_lights=False, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True)
+    print(f'GLB {out} {os.path.getsize(out)/1e3:.0f} KB, {tot} triangles, extent {np.round(lo, 2)} {np.round(hi, 2)}, palette {len(names)}')
 if __name__ == '__main__': main()
