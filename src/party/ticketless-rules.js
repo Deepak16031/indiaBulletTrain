@@ -16,6 +16,7 @@
 //   TT: checks, whistles, tips        simulated: leg, act (the next decision), goal; a simulated TT: mem }
 import { CAUGHT_LINES, AWAY, BLOCK, BLOCK_GAP, BOLT, BOLT_X, BREAK_D, CHECK_D, CHECK_FAR, DETOUR, EXCUSE, EXCUSES, EXCUSE_CHOICES, FAKES, FEWEST, FOREHEAD, GATES, HI, HIC_MAX, HIC_MEAN, HIC_MIN, HOLD, JOIN, LATE, LO, MIN_RIDERS, OFF_NEAR, PAY, RING, RING_LAG, ROUND, RUN, SHUT, SPOTS, STAMPS, STAMPS_SAFE, STAMP_FAR, STAMP_GAP, STAMP_SEC, START, SUM, TEAM_BONUS, TIP_WINDOW, WALK, WHISTLES, checksOf, gateZ, legAt, playCoach, wtOf } from './ticketless-shared.js';
 const TV = 1;                                       // the shape of st.tl: a round of another shape is dropped, the coach goes on
+const JITTER = .25;                                 // s a press may come early: the page's clock is not exactly the engine's
 const SLACK = 2;                                    // s a simulated player's decision may wait for another wake-up
 const SIM_EVERY = [5, 9], TT_EVERY = [2.4, 3.6], TT_V = 2.4, TT_FROM = 20, TT_LAST = 30; // between decisions; the simulated TT's pace; its first check; so close to the end it takes whoever hiccuped last
 const NEAR = 7;                                     // m at which a simulated rider minds the TT
@@ -114,18 +115,18 @@ export function makeRules({ rnd, span, any, pay, tell, all, send, fail, find, hu
     const tt = ttOf(L), rider = !y.tt, free = rider && !y.caught, int = x => Number.isInteger(x), coach = int(ev.coach) && ev.coach >= LO && ev.coach <= HI;
     switch (ev.do) {
       case 'hic': if (!free || !y.tk) return no('phase'); if (y.fakes < 1) return no('spent'); return fake(c, y, t);
-      case 'stamp': { if (!rider) return no('phase'); if (!coach) return no('pick'); if (y.last === ev.coach) return no('spent'); if (t < L.at + STAMP_SEC || t < y.sat + STAMP_GAP) return no('early'); const d = dist(pos(c, y, t), STAMPS[ev.coach]); if (d !== null && d > STAMP_FAR) return no('far'); return stamp(c, y, ev.coach, t); }
+      case 'stamp': { if (!rider) return no('phase'); if (!coach) return no('pick'); if (y.last === ev.coach) return no('spent'); if (t < L.at + STAMP_SEC - JITTER || t < y.sat + STAMP_GAP - JITTER) return no('early'); const d = dist(pos(c, y, t), STAMPS[ev.coach]); if (d !== null && d > STAMP_FAR) return no('far'); return stamp(c, y, ev.coach, t); }
       case 'tip': { if (!free) return no('phase'); if (!y.tip) return no('spent'); const q = int(ev.seat) ? at(L, ev.seat) : null; if (!q || q === y || q.tt || q.caught) return no('seat'); return tip(c, y, q, t); }
       case 'bolt': if (!free) return no('phase'); if (!y.bolt) return no('spent'); return bolt(c, y, t);
       case 'check': {
-        if (rider) return no('phase'); if (L.ring) return no('busy'); if (y.checks < 1) return no('spent'); if (t < L.at + HOLD) return no('early');
+        if (rider || t >= L.until) return no('phase'); if (L.ring) return no('busy'); if (y.checks < 1) return no('spent'); if (t < L.at + HOLD - JITTER) return no('early');
         const q = int(ev.seat) ? at(L, ev.seat) : null; if (!q || q.tt || q.caught) return no('seat');
         const d = apart(c, y, q, t); if (q.bu > t || d !== null && d > CHECK_FAR) { L.st.far++; return no('far'); }
         return check(c, q, t);
       }
       case 'off': { if (!L.ring || rider && L.ring.seat !== y.seat) return no('phase'); const d = rider ? apart(c, y, tt, t) : null; if (d !== null && d < OFF_NEAR) return no('far'); return broken(c, 'ran', t); }
       case 'whistle': { if (rider) return no('phase'); if (!coach) return no('pick'); if (y.whistles < 1) return no('spent'); if (L.shut && L.shut.until > t) return no('busy'); const k = coachAt(c, y, t); if (k !== null && Math.abs(k - ev.coach) > 1) return no('far'); return whistle(c, y, ev.coach, t); }
-      case 'block': { if (free || !rider) return no('phase'); if (!GATES.includes(ev.gate)) return no('pick'); if (y.bk !== null && t < y.bk + BLOCK_GAP) return no('early'); const k = coachAt(c, y, t); if (k !== null && k !== ev.gate && k !== ev.gate + 1) return no('far'); return block(c, y, ev.gate, t); }
+      case 'block': { if (free || !rider) return no('phase'); if (!GATES.includes(ev.gate)) return no('pick'); if (y.bk !== null && t < y.bk + BLOCK_GAP - JITTER) return no('early'); const k = coachAt(c, y, t); if (k !== null && k !== ev.gate && k !== ev.gate + 1) return no('far'); return block(c, y, ev.gate, t); }
       case 'excuse': if (!y.ex) return no('phase'); if (!y.ex.ids.includes(ev.pick)) return no('pick'); return excuse(c, y, ev.pick, t);
     }
   }
@@ -274,7 +275,7 @@ export function makeRules({ rnd, span, any, pay, tell, all, send, fail, find, hu
     const seen = y.mem.filter(m => !m.ok && m.n > 0 && R.some(q => q.seat === m.seat)).sort((a, b) => sure(b) - sure(a) || b.at - a.at)[0], q = seen && R.find(q => q.seat === seen.seat);
     if (q) {
       const p = pos(c, q, t), d = dist(me, p), go4 = sure(seen) || left <= TT_LAST;
-      if (go4 && t >= L.at + TT_FROM && y.checks > 0 && !(q.bu > t) && (d === null || d <= CHECK_D)) { if (p) walkTo(c, y, p, TT_V, t); return check(c, q, t); }
+      if (go4 && left > 0 && t >= L.at + TT_FROM && y.checks > 0 && !(q.bu > t) && (d === null || d <= CHECK_D)) { if (p) walkTo(c, y, p, TT_V, t); return check(c, q, t); }
       if (go4 && d !== null && y.whistles > 0 && playCoach(p.z) === playCoach(me.z) && d > 4 && !(L.shut && L.shut.until > t) && rnd(s) < .35) whistle(c, y, playCoach(me.z), t);
       if (p && d > 1.2) { const k = Math.max(0, d - .9) / d; walkTo(c, y, { x: me.x + (p.x - me.x) * k, z: me.z + (p.z - me.z) * k }, TT_V, t); y.act = ms(Math.min(y.act, Math.max(t + 1.5, y.leg.to + .2))); }
       return;
