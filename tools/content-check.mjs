@@ -32,7 +32,7 @@ const KIND = [
   [/^WELCOME\.what\[\d+\]$/, 'notice'], [/^WELCOME\.late$/, 'card'], [/^WELCOME\.(lateStanding|solo\.\w+|platform\.\w+|shift\.\w+|errors\.\w+)$/, 'short'],
   [/^RULES\.notices\[\d+\]\.title$/, 'label'], [/^RULES\.notices\[\d+\]\.text$/, 'notice'], [/^RULES\.voice\.\w+$/, 'card'], [/^RULES\.(money|simulated)$/, 'short'], [/^LOG\.\w+$/, 'log'],
   [/^TICKETLESS\.names\.[\w-]+$/, 'tag'], [/^TICKETLESS\.buttons\.\w+$/, 'button'], [/^TICKETLESS\.(tool|count|labels|coaches)\.\w+$/, 'does'], [/^TICKETLESS\.(name|you)$/, 'does'], [/^TICKETLESS\.away\.\w+$/, 'short'], [/^TICKETLESS\.roles\.\w+\.(title|now)$/, 'short'], [/^TICKETLESS\.roles\.\w+\.line$/, 'log'], [/^TICKETLESS\.sum\.(parts|fate)\.\w+$/, 'label'],
-  [/^TICKETLESS\.sum\.(informer|decoy|none|pass)$/, 'log'], [/^TICKETLESS\.(tip|join)\.text$/, 'notice'], [/^TICKETLESS\.help\.lines\[\d+\]$/, 'card'], [/^TICKETLESS\.(events|errors|excuseCard|tip|help|join|sum)\.\w+$/, 'card'], [/^TICKETLESS\.sum\.why\.\w+$/, 'short'], [/^TICKETLESS\.(hints|excuses|caughtLines|calls)\[\d+\]\.text$/, 'card'],
+  [/^TICKETLESS\.sum\.(informer|decoy|none|pass)$/, 'log'], [/^TICKETLESS\.(tip|join)\.text$/, 'notice'], [/^TICKETLESS\.(help|start)\.lines\[\d+\]$/, 'card'], [/^TICKETLESS\.start\.go$/, 'button'], [/^TICKETLESS\.(events|errors|excuseCard|tip|help|join|sum)\.\w+$/, 'card'], [/^TICKETLESS\.sum\.why\.\w+$/, 'short'], [/^TICKETLESS\.(hints|excuses|caughtLines|calls)\[\d+\]\.text$/, 'card'],
 ];
 // placeholders a text may use, by where it sits (o = the entry that holds the text)
 const HOLDERS = [
