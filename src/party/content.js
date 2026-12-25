@@ -751,7 +751,7 @@ export const TICKETLESS = freeze({
   you: 'You', somebody: 'Somebody',
   join: { title: 'Ticketless starts. Join?', text: '{who} wears the TT cap. Some riders have no ticket, and they hiccup.', yes: 'Join', no: 'Not now', wait: 'You are in. It starts in {sec}.', with: 'You are in, with {n} more. It starts in {sec}.', late: 'Join the next round' },
   roles: {
-    tt: { title: 'You are the TT', line: 'Two hiccups: almost surely no ticket. One: a guess.', now: '{checks}, {whistles} left' },
+    tt: { title: 'You are the TT', line: 'Two hiccups = no ticket: check them.', now: '{checks}, {whistles} left' },
     wt: { title: 'You have NO ticket', line: 'Stamp in {n} coaches, or hide until time is up.', now: 'Stamps {have} of {n} coaches, or hide till the end' },
     pakka: { title: 'You have a ticket', line: 'Help one rider get away: +{team}. Block a door against the TT.', now: 'Block doors: one rider gets away, +{team}' },
     safe: { title: 'Bach gaye!', line: 'You got away: +{team} for all riders. Now block doors for the others.', now: 'You are safe. Block doors for the others' },
@@ -802,7 +802,7 @@ export const TICKETLESS = freeze({
   calls: [{ id: 'notme', text: 'Not me!' }, { id: 'thatone', text: 'That one!' }, { id: 'help', text: 'Help!' }, { id: 'ttaagaya', text: 'TT aa gaya!' }], // not used yet
   sum: {
     title: 'Round {n} of {of} is over', last: 'The match is over',
-    why: { caught: 'All riders without a ticket are caught.', safe: 'All riders without a ticket have {n} stamps now: safe.', none: 'Nobody is left to catch: some caught, the others safe.', checks: 'The TT has made the last wrong check.', time: 'Time is up.', left: 'Too few riders are left.' }, whyPass: '{who} gave the ticket away and is safe with {n} stamps: nobody left to catch.', whyGave: 'You gave your ticket away. With {n} stamps you are safe, so nobody is left to catch.', buys: 'Chillar buys chai and samosa: tap Order.',
+    why: { caught: 'All riders without a ticket are caught.', safe: 'All riders without a ticket are safe now.', none: 'Nobody is left to catch: caught or safe.', checks: 'The TT has made the last wrong check.', time: 'Time is up.', left: 'Too few riders are left.' }, whyPass: '{who} gave a ticket away with {n} stamps: safe at once.', whyGave: 'You gave your ticket away with {n} stamps: safe at once.', by: { caught: 'The last one was {who}.', stamps: 'The last stamp was from {who}.', left: '{who} has left.' }, byYou: { caught: 'You were the last one.', stamps: 'The last stamp was yours.' }, buys: 'Chillar buys chai and samosa: tap Order.',
     yours: 'Your round', got: '{n} chillar', bare: 'Who had no ticket', fate: { caught: 'Caught', safe: 'Earned a ticket with stamps', free: 'Never caught', left: 'Left the round', given: 'Got a ticket from a friend' },
     passes: 'Tickets given', pass: '{who} gave a ticket to {whom}.',
     tips: 'Tips', informer: '{who} gave {whom} away with a secret tip. Informer!', decoy: '{who} pointed the TT at {whom}, who had a ticket. Decoy!', none: '{who} pointed the TT at {whom}, who was not caught.',
