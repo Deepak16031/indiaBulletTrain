@@ -1,6 +1,68 @@
 # Chain pulling: sweep and findings
 
-2,000 bot games per cell (`node table.mjs`). `clue` weighs alibis and hands; `blind` points at anybody.
+2,000 bot games per cell (`node table.mjs`). `clue` weighs alibis and hands; `blind` points at anybody. **All shared**: every human passenger knows what all the others saw, believes it, and they search and point together (`sharing.mjs`).
+
+## v2 against the intents (2 / 3 / 4 / 6 / 8 humans)
+
+| intent | v2 | |
+| --- | --- | --- |
+| clue beats blind by 20 points of right fingers | +32 / 36 / 37 / 36 / 32 | holds |
+| puller away 40 to 60% | 38 / 44 / 42 / 42 / 41 | just missed with 2 |
+| away 30 to 50%, all shared | 39 / 47 / 46 / 42 / 44 | holds |
+| real choice in 80% of steps, every player | 94 to 99% of games | holds |
+| nobody waits more than 2 steps | 96 to 99% | holds |
+| round 60 to 120 s | mean 66 s | holds |
+| somebody caught still wins the game | 0 to 2% (`baseline` 2 to 12%) | holds |
+| getting away is the best result of the round | 100% (`baseline` 64 to 100%) | holds |
+
+## Why the pilot caught 3 of 3
+
+Read from the log: one puller had said on the call that they were alone in the coach; one was placed by their own words, and a watcher elsewhere ruled out the other coach; one was seen by a watcher. Sharing facts alone is not the reason: with all shared, `baseline` still lets 40 to 43% away. Watching, and pullers announcing where they are, seem to have done it (only three rounds). v2 removes the first. **No bot models the second**, nor a nervous voice.
+
+## Changed on the way to v2
+
+1. Oil for one step on the eater: 53% of the innocent are oily (59% with the puller), so a look clears about half. With plates handed over only inside a coach it was 13%, and the puller got away in 11 to 26%. With oil for 2 steps it is 75%, and looks say little (gap 9 with 8 humans).
+2. Meeting in the door counts; else two people chasing each other swap coaches for ever.
+3. The fine is 10: with 5, a caught puller still won 7% of the games with 2 or 3 humans.
+
+## Still weak in v2
+
+- **The best moment to pull hardly matters**: with 4 humans, 41 to 43% for nearly every timing tried. The exception is waiting until somebody has fed you: 47%, and 59% with 8 humans, above the target. 90% of pulls happen with two or more others near.
+- **Standing at the chain is rarely worth it**: bots do it 0.8 times a round, and without it the results hardly change. It is there for people.
+- **Being the puller pays less** than being a passenger with 2 to 8 humans (0.2 to 1.8 against 2.4 to 4.0 a round). It is a gamble of +15 or -10.
+- **A careless puller** gets away in 19% with 8 humans.
+- **Passing the lot** is not used by any bot; only its secrecy is tested.
+
+## Mutants of v2
+
+`v2-m-idle`: 58% of passenger steps have no choice. `v2-m-eye`: the puller gets away in 1 to 2%.
+
+## Table: v2
+
+| variant | humans | away %: clue, careful | clue, careless | blind, careful | away %, all shared | right fingers %: clue | blind | gap | nobody % | never pulled % | round s | pull in step | pulled alone/one/more % | away % alone/one/more | seen % | oily % | delivered, watches | vouches, looks, blames | chillar puller/passenger | one sensible action %: puller/passenger | winner was caught % | away is best of the round % | intents 1-4 met % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| baseline | 2 | 40 | 42 | 78 | 40 | 48 | 14 | 34 | 18 | 0 | 70 | 4.0 | 8/19/72 | 35/47/39 | 14 | 61 | 5.8, 1.5 | 2.3, 3.4, 0.4 | 4.7/2.1 | 1/6 | 12 | 100 | 99 100 100 100 |
+| baseline | 3 | 43 | 39 | 71 | 42 | 53 | 15 | 38 | 11 | 0 | 70 | 4.0 | 8/20/72 | 44/51/42 | 15 | 61 | 5.8, 1.6 | 2.2, 5.2, 0.4 | 4.7/2.5 | 1/6 | 12 | 65 | 99 100 100 100 |
+| baseline | 4 | 43 | 37 | 72 | 43 | 52 | 14 | 37 | 12 | 0 | 70 | 4.0 | 8/21/71 | 39/49/42 | 15 | 61 | 5.8, 1.5 | 2.0, 6.9, 0.4 | 4.4/2.8 | 1/6 | 8 | 64 | 98 100 100 100 |
+| baseline | 6 | 47 | 28 | 79 | 42 | 46 | 14 | 31 | 24 | 0 | 70 | 4.0 | 8/20/72 | 41/56/45 | 15 | 61 | 5.9, 1.6 | 1.6, 10.3, 0.4 | 4.4/3.4 | 1/6 | 4 | 65 | 97 99 100 100 |
+| baseline | 8 | 54 | 23 | 79 | 42 | 37 | 14 | 23 | 39 | 0 | 70 | 4.0 | 9/20/71 | 52/64/52 | 15 | 61 | 5.8, 1.6 | 1.3, 13.7, 0.4 | 4.9/3.6 | 1/6 | 2 | 71 | 96 99 100 100 |
+| v2 | 2 | 38 | 37 | 77 | 39 | 46 | 15 | 32 | 21 | 1 | 66 | 3.7 | 2/7/91 | 18/30/39 | 0 | 59 | 14.5, 0.8 | 2.3, 3.6, 0.0 | 0.2/2.4 | 2/5 | 1 | 100 | 99 99 100 98 |
+| v2 | 3 | 44 | 40 | 72 | 47 | 50 | 14 | 36 | 12 | 1 | 66 | 3.6 | 2/7/91 | 23/35/46 | 0 | 59 | 14.4, 0.8 | 2.2, 5.2, 0.1 | 1.8/2.7 | 2/5 | 2 | 100 | 98 99 100 98 |
+| v2 | 4 | 42 | 38 | 73 | 46 | 51 | 14 | 37 | 10 | 0 | 67 | 3.7 | 2/7/90 | 27/31/43 | 0 | 59 | 14.6, 0.8 | 2.0, 6.8, 0.1 | 1.0/3.0 | 2/5 | 1 | 100 | 97 99 100 99 |
+| v2 | 6 | 42 | 28 | 80 | 42 | 50 | 14 | 36 | 15 | 1 | 66 | 3.7 | 2/8/90 | 14/34/43 | 0 | 59 | 14.5, 0.8 | 1.8, 9.6, 0.1 | 0.7/3.5 | 2/5 | 0 | 100 | 96 98 100 98 |
+| v2 | 8 | 41 | 19 | 79 | 44 | 47 | 14 | 32 | 24 | 1 | 66 | 3.6 | 2/7/91 | 22/23/43 | 0 | 59 | 14.5, 0.8 | 1.6, 12.0, 0.1 | 0.2/4.0 | 2/5 | 1 | 100 | 94 96 100 98 |
+| v2-m-idle | 2 | 40 | 43 | 78 | 39 | 46 | 14 | 32 | 6 | 0 | 72 | 4.2 | 21/37/43 | 33/38/45 | 0 | 59 | 0.0, 0.0 | 2.8, 3.3, 0.0 | -0.1/0.6 | 37/58 | 6 | 100 | 0 0 100 100 |
+| v2-m-idle | 3 | 48 | 44 | 73 | 39 | 50 | 14 | 36 | 3 | 0 | 72 | 4.2 | 21/36/42 | 43/46/52 | 0 | 58 | 0.0, 0.0 | 2.6, 5.0, 0.0 | 1.8/0.9 | 37/58 | 4 | 100 | 0 0 100 100 |
+| v2-m-idle | 4 | 46 | 42 | 73 | 42 | 50 | 14 | 35 | 4 | 0 | 72 | 4.2 | 21/37/42 | 43/44/48 | 0 | 59 | 0.0, 0.0 | 2.4, 6.7, 0.0 | 1.1/1.1 | 37/58 | 2 | 100 | 0 0 100 100 |
+| v2-m-idle | 6 | 52 | 35 | 80 | 52 | 41 | 14 | 27 | 17 | 0 | 72 | 4.2 | 21/37/43 | 45/50/57 | 0 | 59 | 0.0, 0.0 | 1.9, 10.2, 0.1 | 2.2/1.3 | 37/58 | 1 | 100 | 0 0 100 100 |
+| v2-m-idle | 8 | 60 | 28 | 79 | 58 | 31 | 14 | 17 | 37 | 0 | 71 | 4.1 | 21/37/43 | 49/56/68 | 0 | 59 | 0.0, 0.0 | 1.5, 13.6, 0.1 | 3.7/1.4 | 37/58 | 1 | 100 | 0 0 100 100 |
+| v2-m-eye | 2 | 1 | 1 | 78 | 2 | 98 | 14 | 84 | 1 | 0 | 71 | 4.1 | 3/8/89 | 1/1/1 | 96 | 57 | 16.0, 6.7 | 1.2, 2.1, 7.0 | -9.7/3.2 | 2/11 | 0 | 100 | 91 98 100 100 |
+| v2-m-eye | 3 | 2 | 1 | 73 | 2 | 98 | 14 | 85 | 1 | 0 | 71 | 4.1 | 3/8/89 | 1/1/2 | 96 | 56 | 16.0, 6.7 | 1.1, 3.1, 7.1 | -9.5/3.9 | 2/10 | 0 | 100 | 85 97 100 100 |
+| v2-m-eye | 4 | 2 | 2 | 73 | 2 | 98 | 14 | 84 | 0 | 0 | 71 | 4.1 | 4/8/88 | 0/2/2 | 96 | 56 | 16.0, 6.7 | 1.0, 4.1, 7.1 | -9.6/4.5 | 2/10 | 0 | 100 | 81 96 100 100 |
+| v2-m-eye | 6 | 1 | 1 | 79 | 2 | 98 | 14 | 84 | 0 | 0 | 71 | 4.1 | 3/9/88 | 0/1/1 | 96 | 56 | 16.1, 6.7 | 0.9, 5.8, 7.3 | -9.7/5.9 | 2/10 | 0 | 100 | 70 93 100 100 |
+| v2-m-eye | 8 | 1 | 1 | 79 | 2 | 98 | 14 | 84 | 1 | 0 | 71 | 4.1 | 3/9/88 | 0/1/2 | 96 | 56 | 16.1, 6.7 | 0.7, 7.4, 7.4 | -9.6/7.2 | 2/10 | 0 | 100 | 63 90 100 100 |
+
+# The first sweep (`baseline` and its variants)
 
 ## Against the intents (`baseline`, 2 / 3 / 4 / 6 / 8 humans)
 

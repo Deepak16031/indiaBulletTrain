@@ -1,5 +1,20 @@
 # Chain pulling: spec
 
+## v2 (after the pilot): what differs from the rules below
+
+**One new sentence to learn:** "Your pakoras are for a person: catch them." The rest is less to know, or on the screen.
+
+1. **Plates are for people.** Your plate is for one named traveller; the screen says which coach they are in now. Meet them (same coach, or walking towards each other): +1 for you, a new plate, and **their** hands are oily for the next step. Yours stay clean. So every step is a guess where they will go, and whom to be seen with.
+2. **Standing at the chain** replaces watching. It blocks the chain in your coach in the *next* step. Everybody in the coach sees you there, the puller too, who can wait or walk on. Nobody ever sees the hand.
+3. **Being caught costs the round.** The puller loses the chillar of this round and pays 10. Getting away pays 15, more than anybody else can earn in a round. A wrongly blamed person gets one chai, however many fingers.
+4. **Passing the lot.** Before the ride, once a game, the puller may pass the lot on. A new draw picks somebody else; only those two are told, and the first does not learn who.
+5. **Screens.** Countdown to the first step in which chains work; the row of coaches with names where you are and numbers next door; "a friend, or a simulated passenger"; who came, left and walked with you; at the stop your ride in two lines; clean hands listed as innocent, oily ones as "proves nothing alone"; for the puller whether the chain can be pulled now.
+
+**Mutants of v2.** `v2-m-idle` (boring): no plates and no chain duty, all sit until the stop. `v2-m-eye` (unfair): a watcher in any coach sees the hand.
+**Pairs.** `p-v2-base`, `p-v2-idle`, `p-v2-eye` and the reverse orders: 2 rounds, one per rule set, a new draw for each. `tags.rules` names the rule set in the log, never on a screen.
+
+## The first rules (`baseline`)
+
 **One line each.** Passenger: "Carry pakoras, remember who is with you; when the train stops, find who did it." Chain puller: "Stop the train for a samosa, then look innocent."
 
 **Setting.** Always 8 travellers (simulated passengers fill up), 5 coaches in a row: front half (3), rear half (2). 3 rounds. One step = 10 s.
