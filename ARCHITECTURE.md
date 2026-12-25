@@ -66,6 +66,7 @@ Then, with the world on screen: track kit, train, life, one after another. `?sho
 
 - The sky follows the clock in India (`ctx.skyLive`, `indiaHour()` in `src/core/world.js`) until somebody picks a time; the film sets its own light and gives it back. `?shot` always starts at 15.6.
 - Sound is on by default. Browsers allow it only after the first tap, click or key; turning it off is remembered on that device.
+- The sound is music in raga Hamsadhwani on G (see the top of `src/ui/audio.js`); `node tools/sound-check.mjs` measures it without a loudspeaker, `node tools/sound-render.mjs demo.wav` writes a short trip to a file.
 
 ## Things that are the same for everybody
 
