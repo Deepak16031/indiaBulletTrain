@@ -499,8 +499,12 @@ def check(bvh):
     print(f'check: {len(SEATS)} seats, {len(TABLES)} tables, {len(BLOCKS)} blocks:', 'all agree with the model' if not bad else '\n  ' + '\n  '.join(bad)); return not bad
 
 # ------------------------------------------------------------------ build and export
+def corners(p):
+    """The last hand's breadth of the side walls beside the end walls: room() draws it facing outwards, so one saw out there. (carkit.room() does the same for the other coaches.)"""
+    for a, b in ((Z1, 11.55), (-11.55, Z0)):
+        for s in (1, -1): quad(p, (s*(HW - .001), F, a), (0, 0, b - a), (0, SPRING - F, 0), 'wall', 1, 6, s > 0)
 def main():
-    bpy.ops.wm.read_factory_settings(use_empty=True); p, f, g, d = Part(), Part(), Part(), Part(); room(p, g); print('room', sum(len(t) for t in p.T)); count = lambda: sum(len(t) for q in (p, f, d) for t in q.T); was = count()
+    bpy.ops.wm.read_factory_settings(use_empty=True); p, f, g, d = Part(), Part(), Part(), Part(); room(p, g); corners(p); print('room', sum(len(t) for t in p.T)); count = lambda: sum(len(t) for q in (p, f, d) for t in q.T); was = count()
     for q, fn in ((p, lambda q: (ends(q, d), route(q))), (d, lambda q: (runner(q, 11.55, ADDA[1] + RUG + .02), runner(q, ADDA[1] - RUG - .02, -11.55), rug(q))), (f, booths), (f, window_side), (f, adda), (f, signs), (f, chai), (f, rear)): fn(q); print(f'  {getattr(fn, "__name__", "")}: {count() - was} triangles'); was = count()
     node('coach_shell', p); node('coach_furniture', f); [node(k, q) for k, q in LEAVES]; node('decals', d); node('coach_glass', g, 'glass'); pcol, bvh = bake(); leaf_light(); check(bvh)
     export(dict(floor=F, hw=HW, z0=Z0, z1=Z1, ceil=CEIL, seats=SEATS, home=[4, 5, 6, 7, 8, 9, 10, 11], tables=TABLES, blocks=BLOCKS, spots=SPOTS, doors=dict(front=True, rear=True), windows=[[round(z - WW/2, 3), round(z + WW/2, 3), WY0, WY1] for z in WINZ], glass_x=GX, skylights=dict(x=SKY_X, w=SKY_W, y=round(vault(1.22), 3))), pcol)
