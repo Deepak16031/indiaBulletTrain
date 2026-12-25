@@ -1,8 +1,8 @@
 // The party shell in the lab, at four sizes: layout, keyboard, texts, and the main flows with the real engine in solo mode.
 //   node tools/party-check.mjs [--out folder] [--only phone,small] [--shots] [--part screens|flows|moments] (--shots: pictures only, no flows; --part: one part, so that they can run side by side)
-// Needs the dev server on 5080. Always muted, always Chrome.
+// Needs the dev server on 5080, or PORT=5081. Always muted, always Chrome.
 import { chromium } from 'playwright'; import fs from 'node:fs'; import path from 'node:path';
-const av = process.argv.slice(2), val = (k, d) => { const i = av.indexOf(k); return i < 0 ? d : av[i + 1]; }, out = val('--out', '/Users/deepak.malik/.claude/jobs/da873949/tmp/ui/shots'), only = val('--only', '')?.split(',').filter(Boolean), base = 'http://localhost:5080/tools/party-lab.html';
+const av = process.argv.slice(2), val = (k, d) => { const i = av.indexOf(k); return i < 0 ? d : av[i + 1]; }, out = val('--out', '/Users/deepak.malik/.claude/jobs/da873949/tmp/ui/shots'), only = val('--only', '')?.split(',').filter(Boolean), base = `http://localhost:${process.env.PORT || 5080}/tools/party-lab.html`;
 const SIZES = { phone: [390, 844, true], small: [360, 640, true], land: [844, 390, true], desk: [1280, 720, false] };
 const SCREENS = { // name: [query, what must be on the screen]
   boarding: ['screen=boarding&many=14', '.pt-ticket'], 'boarding-wait': ['screen=boarding&at=boarding', '.pt-ticket'], notice: ['screen=notice', '.pt-lines'], rules: ['screen=rules', '.pt-lines'], titles: ['screen=titles', '.pt-titles'], start: ['screen=start', '.pt-code'], link: ['screen=link', '.pt-code'], code: ['screen=code', '.pt-codein'],

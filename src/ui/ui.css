@@ -185,7 +185,7 @@ figcaption{display:flex;justify-content:space-between;align-items:center;font-we
 .chart-tip b{color:#fff;font-weight:700}
 .chart-tip i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
 .table{border-top:1px solid var(--rule);padding-top:6px}
-table{border-collapse:collapse;font-size:13.5px;width:100%;font-stretch:90%}
+table{border-collapse:collapse;font-size:13.5px;width:100%;font-stretch:90%}td .src{display:inline-block;min-height:44px}
 th,td{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--rule);vertical-align:top;font-weight:500}
 th{color:var(--ink3)}td:nth-child(-n+3){white-space:nowrap;font-variant-numeric:tabular-nums}
 
