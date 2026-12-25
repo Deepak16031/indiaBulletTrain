@@ -41,7 +41,7 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
   // ---- the banner: the clock on the colour of your role, who you are, and what to do
   const bClock = h('b', { class: 'tl-clock' }), bTitle = h('b'), bLine = h('span'), banner = h('button', { type: 'button', class: 'tl-banner', hidden: true, onclick: e => playing() && !here() ? shell.inside?.(true) : openPanel(T()?.ph === 'sum' && T().sum ? 'sum' : 'help', e.currentTarget) }, bClock, h('span', { class: 'tl-role' }, bTitle, bLine));
   // ---- the dock's tool
-  const play = h('button', { type: 'button', class: 'pt-tool tl-play', 'aria-label': W.tool.long, hidden: true, onclick: () => { if (st.tl) return; say({ do: 'start' }); } }, pict('play'), h('span', { class: 'pt-tl', text: W.tool.play }));
+  const play = h('button', { type: 'button', class: 'pt-tool tl-play', 'aria-label': W.tool.long, hidden: true, onclick: () => { if (st.tl) return; if (shared()) return note(W.errors.shared); say({ do: 'start' }); } }, pict('play'), h('span', { class: 'pt-tl', text: W.tool.play }));
   // ---- cards with a clock: join, and the excuse
   const bar = () => { const i = h('i'); return { i, el: h('div', { class: 'pt-time', 'aria-hidden': true }, i) }; }, run = (b, until, all) => { const left = max(.1, until - now()); b.i.getAnimations?.().forEach(a => a.cancel()); b.i.animate?.([{ transform: `scaleX(${min(1, left / all)})` }, { transform: 'scaleX(0)' }], { duration: left * 1000, fill: 'forwards', easing: still.matches ? 'steps(8)' : 'linear' }); };
   const jBar = bar(), jText = h('p'), join = h('div', { class: 'pt-offer tl-join', role: 'group', 'aria-label': W.join.title, hidden: true }, jBar.el, h('b', { text: W.join.title }), jText, h('div', { class: 'pt-two' }, btn(W.join.no, () => { declined = T()?.id || 0; say({ do: 'join', on: false }); paint(); }), btn(W.join.yes, () => { say({ do: 'join', on: true }); }, 'main')));
@@ -116,7 +116,8 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
     const x = t?.ph === 'play' && you()?.excuses, k = x && x.until > now() - .5 && !picked(x) ? `${t.id} ${x.until}` : ''; show(excuse, k); if (k !== xKey) { xKey = k; if (k) { xList.replaceChildren(...x.ids.map(id => h('button', { type: 'button', text: find(W.excuses, id)?.text || id, onclick: () => { chosen = `${x.until}`; say({ do: 'excuse', pick: id }); paint(); } }))); run(xBar, x.until, max(1, x.until - now())); shell.floor?.(); } }
   }
   let chosen = ''; const picked = x => chosen === `${x.until}`;
-  function paintPlay() { const people = st.seats.filter(p => !p.sim).length, here = coach()?.here?.().coach; show(play, st.tl === null && st.status === 'aboard' && here === HOME && !(st.mode === 'coach' && st.kind === 'pub' && people > 1)); }
+  function shared() { return st.mode === 'coach' && st.kind === 'pub' && st.seats.filter(p => !p.sim).length > 1; } // strangers share this coach: the tool stays, and says where the game can be played
+  function paintPlay() { const here = coach()?.here?.().coach; show(play, st.tl === null && st.status === 'aboard' && here === HOME); play.classList.toggle('grey', shared()); }
   function paint() { paintPlay(); paintBanner(); paintCards(); paintKeys(); paintHint(); if (panel.mode && shell.isOpen?.(panel)) panel.paint(); }
 
   // ================================================================ hints: one line, once in this browser

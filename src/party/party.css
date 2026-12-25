@@ -397,3 +397,4 @@
   .pt-sheet.pt-free,.pt-sheet.pt-free.in{left:50%;right:auto;bottom:calc(66px + var(--safe-b));max-height:calc(100% - 132px - var(--safe-b));border-radius:12px}
 }
 @media (prefers-reduced-motion:reduce){.pt :is(.tl-key,.tl-main,.tl-give,.tl-bubble,.tl-picks button,.tl-people button){transition-property:opacity!important;transform:none!important}.pt .tl-dust i{opacity:.6}}
+.tl-play.grey{opacity:.55}
