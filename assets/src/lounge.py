@@ -42,12 +42,12 @@ SPOTS = dict(tt=[-2.02, -10.70, HP], pantry=[1.78, 9.55, -HP], counter=[.62, 9.4
 
 # name: [colour, shine, glow, kind], read as LOOKS in src/party/coach3d.js
 LOOKS = dict(
-    wall=[0xf3ead6, .05], vault=[0xfaf4e6, .03], panel=[0x274a7c, .12], sill=[0xf2b632, .15], rib=[0xc98d52, .15], reveal=[0xe9dcc0, .05],
-    plank_a=[0xd9a56c, .12], plank_b=[0xcf9960, .12], plank_c=[0xe2b37c, .12], runner=[0x24406e, 0], runner_e=[0xf0a32c, 0], rail=[0xf5e8cb, 0], sleeper=[0x3d629b, 0],
+    wall=[0xf6e9cd, .05], vault=[0xfaf4e6, .03], panel=[0x274a7c, .12], sill=[0xf2b632, .15], rib=[0xc98d52, .15], reveal=[0xe9dcc0, .05],
+    plank_a=[0xd9a56c, .12], plank_b=[0xcf9960, .12], plank_c=[0xe2b37c, .12], runner=[0x27487a, 0], runner_e=[0xf0a32c, 0], rail=[0xf5e8cb, 0], sleeper=[0x345a92, 0],
     wood=[0xb9783f, .15], wood_d=[0x7d4d28, .1], cream=[0xfaf0dc, .15], top=[0xfff6e2, .3], blue=[0x2f62a8, .05], blue_d=[0x1f3c69, .08], saffron=[0xf07f23, .05], yellow=[0xf9bd2e, .05], coral=[0xe0533d, .05],
     teal=[0x2f9a8f, .05], pink=[0xe0508a, .05], terracotta=[0xb9502f, .05], leaf=[0x3f8f4a, .1], leaf_l=[0x6cb552, .1], ink=[0x1b2233, .1], paper=[0xfaf5e8, 0], board=[0x16263f, .1],
     steel=[0xc6cbd0, .7], brass=[0xe0ac42, .6], glass_c=[0xcfe4ea, .6], chai=[0xb8743c, .3], samosa=[0xd9973f, .05], rubber=[0x24272c, .1], red=[0xd23a2c, .2], trunk=[0x2f6b58, .25],
-    lamp=[0xffe9c2, 0, 2.6], bulb=[0xffd98a, 0, 3.2], kandil_o=[0xff8a2a, 0, .9], kandil_p=[0xf0508c, 0, .8], kandil_y=[0xffc53a, 0, 1.0], green=[0x37e07c, 0, 2.2], warli=[0xfff3dc, 0], rug_r=[0xb8452c, 0], rug_b=[0x24406e, 0], rug_y=[0xf7b733, 0], rug_c=[0xfbeed3, 0], rug_o=[0xee7f28, 0])
+    mural_ray=[0xffcf7a, 0], mural_far=[0x5b8fc4, 0], mural_night=[0x22406f, 0], mural_hill=[0x2f6f86, 0], lamp=[0xffe9c2, 0, 2.6], bulb=[0xffd98a, 0, 3.2], kandil_o=[0xff8a2a, 0, .9], kandil_p=[0xf0508c, 0, .8], kandil_y=[0xffc53a, 0, 1.0], green=[0x37e07c, 0, 2.2], warli=[0xfff3dc, 0], rug_r=[0xb8452c, 0], rug_b=[0x24406e, 0], rug_y=[0xf7b733, 0], rug_c=[0xfbeed3, 0], rug_o=[0xee7f28, 0])
 
 # ------------------------------------------------------------------ small builders
 MX = T4((0, 0, 0), np.diag([-1., 1, 1]))
@@ -70,7 +70,7 @@ def disc(p, c, r, mat, n=24, r0=0., R=None, rings=1):
     for q in rr: V += [(q*cos(a), 0, q*sin(a)) for a in A]
     for i in range(rings):
         for j in range(n): a, b = i*n + j, i*n + (j + 1) % n; T += [(a, b, b + n), (a, b + n, a + n)]
-    q = Part(); q.raw(V, [(0, 1, 0)]*len(V), [(a, c, b) for a, b, c in T], mat); p.merge(q, T4(c, R))
+    q = Part(); q.raw(V, [(0, 1, 0)]*len(V), T, mat); p.merge(q, T4(c, R))
 def flat(p, pts, mat):
     """Convex polygon in the horizontal plane, looking up. pts: (x, y, z)."""
     P = np.asarray(pts, float); n = np.cross(P[1] - P[0], P[2] - P[0]); P = P if n[1] > 0 else P[::-1]; p.raw(P, [(0, 1, 0)]*len(P), [(0, i, i + 1) for i in range(1, len(P) - 1)], mat)
@@ -166,6 +166,33 @@ def room(p, g):
             if (j + o) % 6 == 0 or j == 0: m = ('plank_a', 'plank_b', 'plank_c')[int(rng.integers(0, 3))]
             a = j*(nx + 1) + i; by.setdefault(m, []).append([a + nx + 1, a + nx + 2, a + 1, a])
     for m, f in by.items(): p.poly(V, f, m, 10, flip=True)
+def mural(q, day):
+    """Front: the sun comes up behind the cab door, over the Ghats. Rear: a night with a moon. Flat shapes on the wall, u = x, seen along +z."""
+    b = F + .65; xs = np.linspace(-HW, HW, 41); top = lambda x: vault(min(abs(x), HW*.9999))
+    def shape(pts, m, k): P = np.array([(x, y, -.003*k) for x, y in pts]); n = np.cross(P[1] - P[0], P[2] - P[0])[2]; P = P if n < 0 else P[::-1]; q.raw(P, [(0, 0, -1)]*len(P), [(0, i, i + 1) for i in range(1, len(P) - 1)], m)
+    def hills(h, m, k):
+        for x0, x1 in zip(xs[:-1], xs[1:]): shape([(x0, b), (x1, b), (x1, max(b + .01, min(top(x1), h(x1)))), (x0, max(b + .01, min(top(x0), h(x0))))], m, k)
+    if day:
+        c = np.array([0, b + .10]); n = 13
+        for i in range(n):                                                 # rays up to the vault
+            a0, a1 = PI*(i + .22)/n, PI*(i + .78)/n; P = []
+            for a, r in ((a0, 1.18), (a1, 1.18), (a1, 9), (a0, 9)):
+                d = np.array([cos(a), sin(a)]); t = r
+                if r > 2: t = next(t for t in np.arange(1.2, 4, .01) if abs(d[0]*t) > HW - .02 or c[1] + d[1]*t > top(d[0]*t) - .02)
+                P.append(c + d*t)
+            shape(P, 'mural_ray', 1)
+        shape([c + 1.08*np.array([cos(a), sin(a)]) for a in np.linspace(0, PI, 25)], 'yellow', 1)
+        hills(lambda x: b + .34 + .20*sin(x*2.1 + 1) + .10*sin(x*5.3), 'mural_far', 2); hills(lambda x: b + .16 + .12*sin(x*3.1 + 3) + .05*sin(x*7.1), 'teal', 3)
+    else:
+        for x0, x1 in zip(xs[:-1], xs[1:]): shape([(x0, b), (x1, b), (x1, top(x1)), (x0, top(x0))], 'mural_night', 1)
+        a = np.linspace(-1.9, 1.9, 13); m = np.array([-1.30, F + 1.95]); O = [m + .24*np.array([cos(t), sin(t)]) for t in a]; I = [m + np.array([.02 + .20*cos(t)*.35, .235*sin(t)*.99]) for t in a]
+        for i in range(12): shape([O[i], O[i + 1], I[i + 1], I[i]], 'rug_y', 2)
+        rng = np.random.default_rng(8)
+        for i in range(34):
+            x, y = rng.uniform(-2.15, 2.15), rng.uniform(F + 1.25, CEIL - .1); s = rng.uniform(.02, .045)
+            if y > top(x) - .08 or abs(x) < .75 and y < F + 2.35 or .7 < x < 2.0 and y < F + 1.85 or math.hypot(x + 1.3, y - F - 1.95) < .34: continue
+            shape([(x - s, y), (x, y - s*.35), (x + s, y), (x, y + s*.35)], 'cream', 2); shape([(x, y - s), (x + s*.35, y), (x, y + s), (x - s*.35, y)], 'cream', 2)
+        hills(lambda x: b + .30 + .18*sin(x*1.9 + 2) + .08*sin(x*5.9), 'mural_hill', 3)
 def ends(p):
     """The two end walls, each with a door in the middle and a display above it."""
     for e, nm in ((1, 'f'), (-1, 'r')):
@@ -174,10 +201,11 @@ def ends(p):
         for i in range(nx):
             x0, x1 = xs[i], xs[i + 1]; y0, y1 = vault(x0), vault(x1); L0, L1 = ys + [(ys[-1] + y0)/2, y0], ys + [(ys[-1] + y1)/2, y1]
             for j in range(len(L0) - 1): q.raw([(x0, L0[j], 0), (x1, L1[j], 0), (x1, L1[j + 1], 0), (x0, L0[j + 1], 0)], [(0, 0, -1)]*4, [(0, 2, 1), (0, 3, 2)], 'panel' if j < 2 else 'sill' if j == 2 else 'wall')
+        mural(q, e > 0)
         # door: a rounded leaf with a porthole, a thick frame
         def arch(w, h, z): r = .26; return [(w, 0, z), (w, h - r, z)] + [(w - r + r*cos(a), h - r + r*sin(a), z) for a in np.linspace(0, HP, 6)[1:]] + [(-(w - r + r*cos(a)), h - r + r*sin(a), z) for a in np.linspace(HP, 0, 6)] + [(-w, 0, z)]
         for w, h, z, m in ((dw + .09, dh + .09, -.05, 'sill'), (dw, dh, -.07, 'blue' if e > 0 else 'coral')):
-            A = [np.array(v) + [0, F, 0] for v in arch(w, h, z)]; B = [v*[1, 1, 0] for v in A]; n = len(A); q.poly(A, [list(range(n))], m, 10); q.poly(A + B, [[i, n + i, n + i + 1, i + 1] for i in range(n - 1)], m, 40)
+            A = [np.array(v) + [0, F, 0] for v in arch(w, h, z)]; B = [v*[1, 1, 0] for v in A]; n = len(A); q.poly(A, [list(range(n))], m, 10, flip=True); q.poly(A + B, [[i, n + i, n + i + 1, i + 1] for i in range(n - 1)], m, 40, flip=True)
         RF = Q.facing((0, 0, -1)); disc(q, (0, F + 1.22, -.074), .25, 'brass', 24, .19, rx(-90)); disc(q, (0, F + 1.22, -.072), .195, 'glass_c' if e < 0 else 'ink', 24, 0, rx(-90)); box(q, (-.33, F + .82, -.10), (.05, .24, .05), 'brass', .015); box(q, (0, F + .18, -.074), (.72, .20, .012), 'brass', .004)
         box(q, (0, F + 2.12, -.05), (1.02, .22, .09), 'ink', .025)
         for sx in (-1, 1): box(q, (sx*.60, F + 2.12, -.05), (.10, .22, .07), 'sill', .02)
@@ -195,14 +223,14 @@ def ends(p):
 
 # ------------------------------------------------------------------ on the floor: the runner with a track, the round rug
 def runner(p, z0, z1):
-    n = max(1, round((z0 - z1)/.5)); y = F + .008; quad(p, (-.56, y, z1), (0, 0, z0 - z1), (1.12, 0, 0), 'runner', n, 4)
-    for s in (1, -1): quad(p, (s*.56 - .035, y + .004, z1), (0, 0, z0 - z1), (.07, 0, 0), 'runner_e', n, 1)
+    n = max(1, round((z0 - z1)/.5)); y = F + .008; quad(p, (-.52, y, z1), (0, 0, z0 - z1), (1.04, 0, 0), 'runner', n, 4)
+    for s in (1, -1): quad(p, (s*.52 - .03, y + .004, z1), (0, 0, z0 - z1), (.06, 0, 0), 'runner_e', n, 1)
     m = int((z0 - z1)/.42); o = (z0 - z1 - m*.42)/2
     for i in range(m): zc = z1 + o + .21 + i*.42; quad(p, (-.40, y + .004, zc - .065), (0, 0, .13), (.80, 0, 0), 'sleeper', 1, 2)
     for s in (1, -1): quad(p, (s*.26 - .03, y + .008, z1), (0, 0, z0 - z1), (.06, 0, 0), 'rail', n, 1)
 def warli(p, c, a, s, y, k):
     """One dancer of the circle: two triangles, a round head, bent legs, arms that reach the neighbours. Feet towards the rim, drawn flat."""
-    c = np.array([c[0], 0, c[1]]); out = np.array([cos(a), 0, sin(a)]); tan = np.array([-sin(a), 0, cos(a)]); P = lambda u, v: tuple(c - out*v*s + tan*u*s + [0, y, 0])
+    out = np.array([cos(a), 0, sin(a)]); c = np.array([c[0], 0, c[1]]) + out*1.335; tan = np.array([-sin(a), 0, cos(a)]); P = lambda u, v: tuple(c - out*v*s + tan*u*s + [0, y, 0])
     def line(a_, b_, w=.05): a_, b_ = np.array(a_), np.array(b_); d = unit(b_ - a_); q = np.array([-d[1], d[0]])*w/2; flat(p, [P(*(a_ + q)), P(*(b_ + q)), P(*(b_ - q)), P(*(a_ - q))], 'warli')
     flat(p, [P(-.20, .86), P(.20, .86), P(0, .52)], 'warli'); flat(p, [P(-.15, .24), P(.15, .24), P(0, .58)], 'warli')
     h = [P(.09*cos(t) + .02*k, 1.04 + .10*sin(t)) for t in np.linspace(0, 2*PI, 8, endpoint=False)]; flat(p, h, 'warli')
@@ -238,6 +266,7 @@ def booths(p):
             for i in range(5): box(p, (1.62 + i*.035, t + .004 + i*.002, zc - .10 + .012*i*i*.4), (.075, .004, .11), 'paper' if i % 2 else 'cream', .001, ry(28 - i*14))
             plate(p, (2.05, t, zc + .15), 3)
         if b == 2: cush(p, (1.92, t + .02, zc + .12), (.20, .04, .27), 'coral', .008, .012, ry(12)); cush(p, (1.92, t + .055, zc + .12), (.19, .03, .25), 'teal', .008, .012, ry(-6))
+        lantern(p, (2.16, t, zc + .02), .9)
         # a hanging lamp
         c = np.array([1.62, 3.66, zc]); lathe(p, [(0, .20), (.05, .19), (.13, .11), (.17, .035), (.19, 0)], c, 'Y', 'brass', 16, 50); lathe(p, [(.012, 0), (.012, .185)], c, 'Y', 'lamp', 16, 50); lathe(p, [(.05, .19), (0, .20), (.012, .185)], c, 'Y', 'brass', 16, 50); cyl(p, (1.62, (c[1] + .19 + vault(1.62))/2, zc), .008, vault(1.62) - c[1] - .19, 'Y', 'ink', 6); lamp(c - [0, .02, 0], (0, -1, 0), 1.6)
     for i in range(4):                                                   # wooden walls between the booths, a round end towards the aisle
@@ -250,6 +279,7 @@ def window_side(p):
         c = at(-1.56, 0, z); lathe(p, [(0, 0), (0, .18), (.025, .18), (.05, .05), (.20, .038), (.21, .10)], c, 'Y', 'brass', 14, 45); lathe(p, [(.20, .0), (.20, .16), (.23, .19), (.27, .185), (.30, .13), (.30, 0)], c, 'Y', ('yellow', 'coral', 'yellow', 'coral')[i], 16, 60)
         seat(-1.56, z, -HP, .30, 'stool', (-.92, z)); block(-1.76, z - .2, -1.36, z + .2)
     t = F + .55; glass(p, (-2.05, t, 6.80)); glass(p, (-2.10, t, 5.65)); plate(p, (-2.06, t, 5.30)); glass(p, (-2.05, t, 3.82))
+    lantern(p, (-2.12, t, 7.30), .9); lantern(p, (-2.12, t, 3.35), .9)
     # a toy of the train itself, and field glasses
     for i, m in enumerate(('cream', 'cream', 'cream')): cush(p, (-2.10, t + .055, 4.62 - i*.185), (.075, .085, .175), m, .022, .025); bx(p, (-2.10, t + .045, 4.62 - i*.185), (.078, .016, .15), 'saffron'); bx(p, (-2.10, t + .07, 4.62 - i*.185), (.078, .018, .12), 'ink')
     ell(p, (-2.10, t + .048, 4.72), (.037, .040, .13), 'saffron', nu=10, nv=6); bx(p, (-2.10, t + .006, 4.43), (.03, .01, .62), 'steel')
@@ -262,6 +292,8 @@ def window_side(p):
     block(-HW, zc - 1.66, -1.53, zc + 1.66); c = at(-1.19, 0, zc); lathe(p, [(0, 0), (0, .13), (.02, .13), (.04, .035), (.25, .03), (.255, .12)], c, 'Y', 'brass', 12, 45); cyl(p, c + [0, .275, 0], .22, .035, 'Y', 'top', 20, .012); block(-1.41, zc - .22, -.97, zc + .22); table(-1.19, zc, F + .292, .22)
     glass(p, c + [-.06, .292, .08]); box(p, c + [.04, .297, -.07], (.17, .01, .22), 'paper', .002, ry(20)); box(p, c + [.04, .304, -.07], (.13, .004, .04), 'blue', .001, ry(20))
     plant(p, -2.02, 2.62, .8, 'yellow', 1)
+def lantern(p, c, s=1., m='kandil_y', pw=.35):
+    c = np.asarray(c, float); lathe(p, [(0, .058*s), (.02*s, .058*s), (.025*s, .04*s)], c, 'Y', 'brass', 8, 30); lathe(p, [(.025*s, .040*s), (.075*s, .056*s), (.125*s, .040*s)], c, 'Y', m, 8, 60); lathe(p, [(.125*s, .046*s), (.15*s, .03*s), (.165*s, .008*s), (.18*s, 0)], c, 'Y', 'brass', 8, 30); lamp(c + [0, .30*s, 0], (0, -1, 0), pw)
 def pouf(p, x, z, m, m2): c = at(x, 0, z); lathe(p, [(0, .20), (.03, .245), (.11, .262)], c, 'Y', m, 16, 60); lathe(p, [(.11, .262), (.14, .262)], c, 'Y', m2, 16, 60); lathe(p, [(.14, .262), (.21, .240), (.25, .17), (.26, .03), (.26, 0)], c, 'Y', m, 16, 60); lathe(p, [(.26, .03), (.27, .02), (.272, 0)], c, 'Y', m2, 8, 60)
 def adda(p):
     face = lambda x, z: math.atan2(ADDA[0] - x, ADDA[1] - z)
@@ -278,11 +310,12 @@ def adda(p):
     c = at(-1.92, .17, -4.00); lathe(p, [(-.25, 0), (-.25, .125), (-.22, .14), (0, .17), (.22, .14), (.25, .125), (.25, 0)], c, 'Z', 'wood', 14, 50)       # a dholak waits for its player
     for s in (1, -1): lathe(p, [(s*.255 - .02*0, .118), (s*.256, 0)], c, 'Z', 'cream', 14, 50); lathe(p, [(s*.21, .146), (s*.235, .143)] if s > 0 else [(-.235, .143), (-.21, .146)], c, 'Z', 'red', 14, 50)
     block(-2.1, -4.26, -1.74, -3.75)
+    for x, z, s in ((1.98, -2.12, 1.5), (-1.98, -1.98, 1.5), (-1.99, -7.32, 1.5)): lantern(p, at(x, 0, z), s*1.25, 'kandil_o', .7); block(x - .1, z - .1, x + .1, z + .1)
     # lights on strings between the arches, paper lanterns
     H = lambda s, z: np.array([s*2.02, vault(2.02) - .06, z]); A = RIBS[2:]                              # 1.65, -1.65, -4.95, -8.25
-    for a, b, sag in ((H(1, -1.65), H(-1, -4.95), .22), (H(-1, -1.65), H(1, -4.95), .22), (H(1, -4.95), H(-1, -8.25), .22), (H(-1, -4.95), H(1, -8.25), .22), (H(1, -1.65), H(1, -4.95), .10), (H(-1, -1.65), H(-1, -4.95), .10), (H(1, -4.95), H(1, -8.25), .10), (H(-1, -4.95), H(-1, -8.25), .10)):
-        n = 11 if sag > .15 else 8; f = lambda t: a + (b - a)*t + [0, (0 if sag < .15 else .34*sin(PI*t)) - sag*4*t*(1 - t)*.5, 0]; tube(p, [f(i/8) for i in range(9)], .006, 'ink', 3, caps=False)
-        for i in range(n): c = f((i + .5)/n) - [0, .035, 0]; bead(p, c, .034, 'bulb', 6, 3); (lamp(c - [0, .05, 0], (0, -1, 0), .55) if i % 3 == 1 else None)
+    for a, b, sag in ((H(1, -1.65), H(-1, -4.95), .22), (H(-1, -1.65), H(1, -4.95), .22), (H(1, -4.95), H(-1, -8.25), .22), (H(-1, -4.95), H(1, -8.25), .22), *[(np.array([s_*2.19, 3.60, a_]), np.array([s_*2.19, 3.60, a_ - 1.65]), .12) for s_ in (1, -1) for a_ in (-1.65, -3.30, -4.95, -6.60)]):
+        n = 11 if sag > .15 else 6; f = lambda t: a + (b - a)*t + [0, (0 if sag < .15 else .34*sin(PI*t)) - sag*4*t*(1 - t)*(.5 if sag > .15 else 1.2), 0]; tube(p, [f(i/8) for i in range(9)], .006, 'ink', 3, caps=False)
+        for i in range(n): c = f((i + .5)/n) - [0, .035, 0]; bead(p, c, .034, 'bulb', 6, 3); (lamp(c - [0, .05, 0], (0, -1, 0), .5) if i % 3 == 1 else None)
     for x, z, m, s, dy in ((0, -3.30, 'kandil_o', 1.0, 0), (.95, -4.95, 'kandil_p', .8, .03), (-.95, -4.95, 'kandil_y', .8, .03), (0, -6.60, 'kandil_o', 1.0, 0)):
         c = np.array([x, 3.90 + dy, z]); lathe(p, [(-.15*s, .07*s), (-.13*s, .10*s), (0, .175*s), (.13*s, .10*s), (.15*s, .07*s)], c, 'Y', m, 8, 20); lathe(p, [(-.155*s, 0), (-.15*s, .078*s), (-.13*s, .082*s)], c, 'Y', 'brass', 8, 20); lathe(p, [(.13*s, .082*s), (.15*s, .078*s), (.17*s, 0)], c, 'Y', 'brass', 8, 20)
         for i in range(8): a = 2*PI*(i + .5)/8; r = .078*s; bx(p, c + [r*cos(a), -.23*s, r*sin(a)], (.022, .15*s, .006), 'paper' if i % 2 else 'pink', ry(-math.degrees(a) + 90))
@@ -290,9 +323,9 @@ def adda(p):
 def signs(p):
     """Yellow station boards, black letters on both sides: where am I, and where is the chai?"""
     for s, z, w in (('ADDA', -1.65, 1.15), ('CHAI POINT', 8.25, 1.85)):
-        y = 3.86; box(p, (0, y, z), (w, .36, .05), 'yellow', .02)
+        y = 3.64; box(p, (0, y, z), (w, .34, .05), 'yellow', .02)
         for e in (1, -1): R = Q.facing((0, 0, e)); text(p, s, (0, y, z + e*.0265), R, .20, 'ink')
-        for x in (-w*.38, w*.38): cyl(p, (x, (y + .18 + vault(x))/2, z), .012, vault(x) - y - .18, 'Y', 'ink', 6)
+        for x in (-w*.38, w*.38): cyl(p, (x, (y + .17 + vault(x))/2, z), .012, vault(x) - y - .17, 'Y', 'ink', 6)
 def chai(p):
     x0, x1, z0, z1, h = 1.04, 1.46, 8.55, 10.95, .64; zc, L = (z0 + z1)/2, z1 - z0
     pbox(p, (x0, F + .06, z0), (x1, F + h, z1), 'blue', 'xXzZ', .3); pbox(p, (x0 + .04, F, z0 + .04), (x1, F + .06, z1 - .04), 'wood_d', 'xzZ', .5); cush(p, at((x0 + x1)/2 - .02, h + .025, zc), (x1 - x0 + .12, .07, L + .10), 'top', .03, .09, n=3); block(x0 - .05, z0 - .05, x1, z1 + .05)
@@ -312,7 +345,7 @@ def chai(p):
     for i in range(n):
         m = 'saffron' if i % 2 else 'cream'; a, b = za - i*w, za - (i + 1)*w; V = [(x, y, z) for x, y in A for z in (a, b)]; Fc = [[2*k, 2*k + 1, 2*k + 3, 2*k + 2] for k in range(3)]; p.poly(V, Fc, m, 40); p.poly([(x, y - .012, z) for x, y, z in V], Fc, m, 40, flip=True)
         c = (a + b)/2; r = w/2; hem = [(.92, 3.02, a), (.915, 2.95, a)] + [(.912, 2.95 - r*.75*sin(t), c + r*cos(t)) for t in np.linspace(0, PI, 7)[1:-1]] + [(.915, 2.95, b), (.92, 3.02, b)]; p.poly(hem, [list(range(len(hem)))], m, 80, flip=True); p.poly([(x + .008, y, z) for x, y, z in hem], [list(range(len(hem)))], m, 80)
-    c = np.array([1.50, 3.60, 8.46]); box(p, c, (1.16, .62, .05), 'board', .03)
+    c = np.array([1.52, 3.36, 8.36]); box(p, c, (1.16, .62, .05), 'board', .03)
     for e in (1, -1): box(p, c + [0, e*.30, 0], (1.20, .04, .07), 'rib', .012); box(p, c + [e*.585, 0, 0], (.04, .62, .07), 'rib', .012)
     place('pl_menu', c + [0, 0, -.0275], (0, 0, -1), 1.10, .54); lamp((1.35, 2.95, 9.1), (0, -1, 0), .9); lamp((1.35, 2.95, 10.4), (0, -1, 0), .9)
     for z in (9.1, 10.4): bead(p, (1.35, 3.0, z), .05, 'bulb', 8, 5)
