@@ -359,6 +359,8 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
   const quiet = () => /[?&](live|shot|calm)\b/.test(location.search);
   const api = {
     root, ready, get aboard() { return riding(); }, on(t, f) { (L.get(t) || L.set(t, new Set()).get(t)).add(f); return () => L.get(t).delete(f); },
+    note: text => note(text, true),
+    back() { if (!panel) return false; dismiss(); return true; }, // Back and Escape while riding, see hold() in ui.js
     open(code) { if (quiet()) return; const from = document.activeElement; opened = true; root.hidden = false; emit('open'); ready.then(() => { if (!opened) return; if (riding()) return paint(); const l = readLink(code, S.now()); party = l.code; planned = l.dep > S.tripOf() ? l.dep : 0; const friends = code === 'friends'; if (friends) party = newCode(); first = planned ? 'later' : friends ? 'start' : code && !/^dep=/.test(code) ? party ? 'link' : 'code' : 'home'; boarding(first); opener = from; if (code && !party && !/^dep=/.test(code)) { setText(codeHint, T.codeBad); codeHint.classList.add('bad'); } }); },
     close() { if (!opened) return; const was = riding(); if (st.status !== 'idle') S.leave(); hide(); opened = false; hud.hidden = true; stampEl.hidden = true; muted.clear(); view = 'seat'; setTimeout(() => { if (!opened) root.hidden = true; }, 170); if (was) host.view?.('outside'); emit('close'); },
     show(id, from) { const p = { chart, menu, say: sayP, log: logP, voice: voiceP }[id]; if (!riding()) return; if (id === 'you') person(st.you.seat, from); else if (p) sheet(p, from); }, person,

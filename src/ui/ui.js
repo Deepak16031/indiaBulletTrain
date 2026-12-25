@@ -82,10 +82,12 @@ export async function create(ctx) {
   const TODAY = d => Math.abs(d - today) < .01, now = api.today = makeToday(ctx, places, () => go('today'));
   // ---- the party train (src/party): loaded when somebody opens it, never by the camera tools or the livestream page
   let party = null; const noParty = ctx.query.has('live') || ctx.query.has('shot');
+  // Nobody falls off the train by one press of Back or Escape: the first closes what is open or says so, a second within three seconds leaves
+  let armAt = 0; function hold() { if (!aboard() || route.deep() || performance.now() < armAt) return; route.step(() => { const d = document.querySelector('dialog.sv'); if (d) d.dispatchEvent(new Event('cancel')); else if (!party?.back?.()) { armAt = performance.now() + 3000; party?.note('Once more to leave the train'); } }); }
   function openParty(code) { import('../party/index.js').then(m => m.openParty(ctx, api, { table: now.table, code })).then(p => { party = p; if (over !== 'party') p.close(); /* they went on while it was loading */ }).catch(e => { console.error('party', e); if (over !== 'party') return; toast('Ride together could not load. Check the connection and try again.', 6000); route.back(); }); }
   Object.assign(api, { toast: t => toast(t, 3600), sound: k => audio.play(k), duck: k => audio.duck(k), dance: on => audio.dance(on), record: k => audio.record(k),
     partying(on) { root.classList.toggle('partying', on); if (on) { route.unstep(); hero.stop(true); leavePlace(); hidePanel(); over = 'party'; view = null; }
-      else { if (riding()) { D.setMode('orbit'); ctx.train?.stop(); } if (party?.session.state.status !== 'idle') toView('line'); /* the coach went away and its card says why */ else if (over === 'party') setTimeout(route.back, 0); /* the way out of the coach leads to where they came from */ } paint(); } });
+      else { if (riding()) { D.setMode('orbit'); ctx.train?.stop(); } if (party?.session.state.status !== 'idle') { route.unstep(); toView('line'); } /* the coach went away and its card says why */ else if (over === 'party') setTimeout(route.out, 0); /* the way out of the coach leads to where they came from */ } paint(); } });
   // ---- the opening shot beside today's train, see hero.js
   const hero = makeHero(ctx, { table: now.table, places, fit: () => fit(), busy: () => !!open || view !== 'line' || riding() || targetT > 0 || !TODAY(ctx.clock.date) || !!wish, home: sec => { overview(sec); }, back: () => { if (view === 'line' && !D.trip && !riding()) overview(1.6); }, changed: () => paint() });
   ctx.hero = hero;
@@ -126,7 +128,7 @@ export async function create(ctx) {
   return { places, api, time, labels, sheet, go, finish, get where() { return { view, over }; }, update(dt) {
     live?.update(dt); party?.update(dt); time.update(dt); targetT -= dt;
     if (reveal !== null) { reveal += dt / 4.4; const k = clamp((reveal - .12) / .88, 0, 1), e = k * k * (3 - 2 * k); if (ctx.uniforms.uReveal) ctx.uniforms.uReveal.value = e * line.length; strip.setReveal(e); if (reveal > .3) page.classList.remove('opening'); if (reveal >= 1) finish(); }
-    hero.update(dt); const r = riding(), names = settled && !r && !root.classList.contains('bare'); now.place(names, labels); labels.update(names); acc += dt; if (acc < .066) return; acc = 0; route.stamp();
+    hero.update(dt); const r = riding(), names = settled && !r && !root.classList.contains('bare'); now.place(names, labels); labels.update(names); acc += dt; if (acc < .066) return; acc = 0; route.stamp(); hold();
     if (!home.hidden) { const q = now.table.at(Date.now() / 1000), p = hero.place; setText(headT, p ? `${p.name} station` : `Today’s train ${now.where(q)}`); setText(headS, p ? `Today’s simulated train ${now.where(q)}` : `One train for everybody, simulated${q.v > 1 && innerWidth > 379 ? `. ${Math.round(q.v * 3.6)} km/h` : ''}`); }
     const s = r ? ctx.train.s : api.pos(), span = D.cur.d * .8; if (!strip.root.hidden && (strip.root.parentNode === dock || open === 'progress')) strip.update(ctx.clock.date, s, span, r, ctx.train); if (open) panels[open].update(); if (r) trip.update(); audio.update(); refit(); if (!r && atHome() !== paint.far) paint();
     if (!here.hidden) { const p = places.at(s), on = D.off < 20000 && span < 90000; setText(here.firstChild, on ? p?.name || places.where(s) : 'Off the line'); setText(here.lastChild, on ? `Km ${(s / 1000).toFixed(1)}. ${places.describe(s, ctx.clock.date)}` : 'Tap Map to see the whole line'); }

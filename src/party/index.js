@@ -52,6 +52,6 @@ async function build(ctx, api, { table }) {
   session.on('fx', m => { if (m.kind === 'horn') { api.sound?.('horn'); if (ctx.train) ctx.train.flash = 1; } else if (m.kind === 'chime' || m.kind === 'chart') api.sound?.('chime'); else if (m.kind === 'flag') stage.act('wave', m.seat); });
   session.on('stamp', () => { api.sound?.('stamp'); if (seat) stage.act('stamp', seat); });
   let acc = 0, sign = 1;
-  return { session, talk, get aboard() { return !!seat; }, open: code => party.open(code), close() { party.close(); },
+  return { session, talk, get aboard() { return !!seat; }, open: code => party.open(code), back: () => party.back(), note: t => party.note(t), close() { party.close(); },
     update(dt) { party.update?.(dt); calls.update?.(dt); if (coach) coach.covered = !!(calls.busy || game.busy); coach?.update?.(dt); game.update(dt); if (!seat) return; acc += dt; sign += dt; if (sign > 1 && coach) { sign = 0; const T = ctx.train, n = T?.next?.(), e = n && T.live ? T.eta : null; coach.sign({ line: T?.dwell > 0 && n ? NAMES[n.id]?.en || 'Line 508' : n ? `Next: ${NAMES[n.id]?.en || n.id}` : 'Line 508', small: `${Math.round((T?.v || 0) * 3.6)} km/h`, at: T ? T.s / ctx.line.length : 0, e }); } if (acc > .1 && talk.listening) { acc = 0; for (const [s, p] of talk.peers) stage.speak(s, p.speaking ? Math.max(.25, p.level) : 0); stage.speak(seat, talk.speaking ? Math.max(.25, talk.level) : 0); } } };
 }
