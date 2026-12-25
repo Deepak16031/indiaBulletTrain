@@ -115,7 +115,7 @@ export const NEXT = {
     {"url":"src/party/calls.js","kb":13.2,"bytes":40640},
     {"url":"src/party/statue.js","kb":3.2,"bytes":8610},
     {"url":"src/party/trainplan.js","kb":2,"bytes":4928},
-    {"url":"src/party/ticketless.js","kb":16.2,"bytes":49365},
+    {"url":"src/party/ticketless.js","kb":16.4,"bytes":49787},
     {"url":"src/party/lounge.js","kb":18.4,"bytes":51266},
     {"url":"src/party/cars.js","kb":9.8,"bytes":25659},
   ],
