@@ -11,6 +11,7 @@ import * as C from '../src/party/content.js';
 import { makeTimetable, clockText } from '../src/core/timetable.js';
 import { ROUTE } from '../src/party/route.js';
 import * as G from '../src/party/ticketless-shared.js';
+import * as T from '../src/party/coaches.js';
 
 const TABLE = makeTimetable(ROUTE.stations), IST = 19800, DAY = 86400, HALF = 10800;
 const DAY0 = Math.floor(1798000000 / DAY) * DAY - IST;              // a midnight in India
@@ -986,6 +987,41 @@ check('Ticketless: who may start, join, and the numbers for 2 and 3 riders', () 
   k.tl('A', 'start'); for (const x of 'BC') k.tl(x, 'join', { on: true }); k.wait(8.01); eq([k.riders.length, k.tt.checks, k.riders.filter(y => !y.tk).length], [2, 1, 1], '2 riders'); eq(E.view(k.st, pidOf('H'), k.now).tl.you, null, 'a spectator'); k.tl('A', 'quit'); eq([k.L.ph, k.L.sum.why], ['sum', 'left'], 'no other TT'); k.wait(31); eq(k.L, null, 'nobody said again');
   k.tl('A', 'start'); for (const x of 'BCD') k.tl(x, 'join', { on: true }); k.wait(8.01); eq([k.riders.length, k.tt.checks, k.riders.filter(y => !y.tk).length], [3, 2, 1], '3 riders'); eq(k.err('B', 'call', { line: 'help' }), 'what', 'kept for later');
   return 'shared, late, few, spectators, 2 and 3 riders';
+});
+// The same with the estimate the hosts keep (coaches.js): people say where they go (`mv`), as the page does, and nothing else is known about them
+class Floor extends Game {
+  constructor({ quiet = '', ...o } = {}) { super({ ...o, play: false }); this.tr = new Map(); this.pl = t => Object.fromEntries([...this.tr].map(([x, r]) => [pidOf(x), T.placeAt(r, t)])); for (const x of this.names) if (!quiet.includes(x)) this.mv(x, 0, 0); this.tl(this.names[0], 'start'); for (const x of this.names.slice(1)) this.tl(x, 'join', { on: true }); }
+  mv(x, px, z, a = 'stand') { this.tr.set(x, T.track(this.tr.get(x) || null, { x: px, z, a }, this.now, this.L && this.L.ph === 'play' ? { lo: G.LO, hi: G.HI } : null)); return this; }
+  z(x) { return T.spotAt(this.tr.get(x), this.now).z; }
+}
+check('Ticketless: a place is no further away than somebody can have run; a slow page, a bolt, a new round and a reload are never too far', () => {
+  const k = new Floor({ people: 'ABCDE' }); k.deal(2, 3); k.wait(9); k.mv('B', 0, 14).wait(1.1); k.mv('B', 0, 28).wait(3); eq(k.z('B'), 28, 'B is there after a while'); k.mv('A', 0, 28); eq(k.err('A', 'check', { seat: 2, d: 1 }), 'far', 'the TT says it is 28 m further on, all of a sudden'); ok(k.z('A') <= 15, `${k.z('A')} m`); k.wait(1.5); eq([k.z('A'), k.err('A', 'check', { seat: 2 })], [28, null], 'but it gets there: nobody is stuck');
+  const s = new Floor({ people: 'ABCDE' }); s.wait(5); let z = 0; const t = s.now; while (z < 35) { z += 2.4; s.mv('A', 0, z, 'walk'); s.wait(.07); } ok((s.z('A') - 15) / (s.now - t) < 9.7, `small steps: ${s.z('A')} m in ${s.now - t} s`);
+  // a tap at a far place, then a bolt all the way: the page stands at the machine long before the estimate, and says so
+  for (const v of [3.2, 4.4]) { const q = new Floor({ people: 'ABCDE' }), m = G.STAMPS[3], far = v > 4 ? -8 : 5; q.wait(4); q.mv('B', 0, far); q.wait(4); q.mv('B', m.x, m.z, 'run'); q.tl('B', 'bolt'); const d = Math.hypot(m.x, m.z - far), run = Math.min(d / (v * 2), G.BOLT); q.wait(run + (d - run * v * 2) / v); q.mv('B', m.x, m.z); eq(q.err('B', 'stamp', { coach: 3 }), null, `a stamp after ${d.toFixed(0)} m at ${v} m/s with a bolt`); }
+  // the round begins while you are at the other end of the train: the page puts you at the door of the Adda, once
+  const r = new Floor({ people: 'ABCDE', quiet: 'B' }); r.tr.set('B', T.track(null, { x: 0, z: 104, a: 'stand' }, r.now)); r.wait(.4); r.mv('B', 0, 9); eq(r.z('B'), 9, 'put into the Adda at once'); r.mv('B', -1.9, 8.15, 'walk'); r.wait(2); eq(r.err('B', 'stamp', { coach: 4 }), null, 'and the machine there takes them');
+  // a page that is loaded again puts you back into the Adda
+  const g = new Floor({ people: 'ABCDE' }); g.wait(3); g.mv('A', 0, 14); g.wait(3); g.mv('A', 0, 35); g.wait(6); g.gone('A'); g.wait(3); g.join('A'); g.tr.set('A', T.again(g.tr.get('A'), g.now)); g.mv('A', 0, 1); eq([g.z('A'), g.err('A', 'check', { seat: 2, d: 1 })], [1, null], 'after a reload'); return `the TT's 28 m take ${(13 / 9.6).toFixed(1)} s`;
+});
+check('Ticketless: nobody does anything from a place that nobody knows, but others can still find them', () => {
+  const k = new Floor({ people: 'ABCDE', quiet: 'AB' }); k.deal(2, 3); k.wait(10.1); eq([k.err('A', 'check', { seat: 3 }), k.err('B', 'stamp', { coach: 4 })], ['far', 'far'], 'check, stamp'); k.deal(3, 4); eq(k.err('B', 'pass', { seat: 3, d: 1 }), 'far', 'pass'); k.deal(2, 3); k.mv('A', 0, 0); eq([k.err('A', 'check', { seat: 2 }), k.err('B', 'off')], [null, 'far'], 'B can be checked, and does not run by saying so'); k.wait(1.5); ok(k.y('B').caught, 'caught');
+  k.mv('B', 0, 1); const m = G.STAMPS[4]; k.mv('B', m.x, m.z); eq(k.err('B', 'stamp', { coach: 4 }), null, 'one word is enough'); return 'far, until the page has said a word';
+});
+check('Ticketless: no check through a door that is shut for the TT; who may be on either side gets the benefit of the doubt', () => {
+  const z = G.gateZ(3), go = how => { const k = new Floor({ people: 'ABCDE' }); k.deal(2, 3); k.wait(10.1); k.mv('A', 0, z - 1.2).mv('B', 0, z + 1.2).mv('C', 0, z + 1.2); if (how === 'whistle') k.tl('A', 'whistle', { coach: 4 }); else if (how === 'block') { k.y('C').caught = true; eq(k.err('C', 'block', { gate: 3 }), null, 'C holds the door'); } return k; };
+  eq(go('open').err('A', 'check', { seat: 2, d: 2.4 }), null, 'an open door'); for (const how of ['whistle', 'block']) { const k = go(how); eq(k.err('A', 'check', { seat: 2, d: 2.4 }), 'shut', how); k.wait(how === 'block' ? 3.1 : 6.1); eq(k.err('A', 'check', { seat: 2, d: 2.4 }), null, 'open again'); }
+  const s = go('whistle'); s.mv('B', 0, z - .4); eq(s.err('A', 'check', { seat: 2 }), null, 'this side'); const b = go('whistle'); b.mv('B', 0, z + .4); eq(b.err('A', 'check', { seat: 2 }), null, 'in the doorway'); return 'whistle and block';
+});
+check('Ticketless: the TT cannot take a check back while standing beside the rider; whoever is really apart can', () => {
+  const k = new Floor({ people: 'ABCDE' }); k.deal(2, 3); k.wait(10.1); k.tl('A', 'check', { seat: 2 }); eq(k.err('A', 'off'), 'far', 'beside them'); ok(k.L.ring, 'the ring goes on'); k.mv('B', 0, 4); k.tl('A', 'off'); eq([k.L.ring, k.tt.checks], [null, 2], 'ran'); return 'far';
+});
+check('Ticketless: a page loaded again during the summary finds it there, with the answer and the job; 10 s', () => {
+  const go = (people, inn) => { const k = new Game({ people, play: false }); k.do('A', { t: 'hand', role: 'driver' }); k.tl('A', 'start'); for (const x of people.slice(1)) k.tl(x, 'join', { on: inn.includes(x) }); for (let i = 0; i < 300 && k.L.ph === 'play'; i++) k.wait(.5); eq(k.L.ph, 'sum', 'the summary'); return k; };
+  const k = go('AB', ''); k.gone('A'); k.wait(1.5); k.join('A'); eq([k.L && k.L.ph, !!(k.last('A', 'welcome').tl || {}).sum], ['sum', true], 'still there with a spectator aboard'); k.tl('A', 'again', { on: false }); eq([k.L, k.role('driver')], [null, 'A'], 'and the job comes back');
+  const g = go('AB', ''); g.gone('A'); g.wait(9.9); ok(g.L, 'waits'); g.wait(.2); eq(g.L, null, 'and no longer');
+  const t = go('ABC', 'BC'); t.tl('B', 'again', { on: true }); t.gone('B'); for (const x of 'AC') t.tl(x, 'again', { on: true }); eq(t.L.ph, 'sum', 'they wait for B'); t.wait(1); t.join('B'); eq([t.L.ph, !!t.y('B')], ['play', true], 'B had said yes');
+  const e = new Game({ people: 'AB', play: false }); e.tl('A', 'start'); e.tl('B', 'join', { on: false }); while (e.L.ph === 'play' && e.L.until - e.now > 1) e.wait(.5); if (e.L.ph === 'play') { e.gone('A'); e.wait(2); e.join('A'); eq(e.L && e.L.ph, 'sum', 'also when the round ends in the meantime'); } return `${G.AWAY} s`;
 });
 check('Ticketless: people come and go: 10 s away, the TT leaves, a newcomer and a simulated player\'s seat', () => {
   const k = new Game({ people: 'AB' }); eq([k.tt.pid, k.riders.length], [pidOf('A'), 4], 'A hunts B and three simulated'); k.gone('B'); k.wait(9); ok(k.y('B'), 'waits'); k.join('B'); const w = k.last('B', 'welcome').tl; eq([w.ph, w.you.role, w.you.ticket], ['play', 'rider', k.y('B').tk], 'back in the round'); k.wait(3); ok(k.y('B'), 'still in');
