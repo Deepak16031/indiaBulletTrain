@@ -22,7 +22,7 @@ const LOOK = {
  diffuseColor.rgb *= 1.0 + rushTone( vRush.z, vRush.x * 0.9 ) * 0.34 * go;`,
   wall: `float s = max( uSmear + fwidth( vRush.z ), 0.004 ), out1 = vRush.w; if ( vRush.y > 1.99 ) diffuseColor.rgb *= 0.45;
  else { diffuseColor.rgb *= ( 1.0 - 0.62 * rushBar( vRush.z + 0.03, 1.0, 0.06, s ) ) * ( 1.0 - 0.55 * rushBar( vRush.z + 0.14, 10.0, 0.28, s ) ); float pl = rushBar( vRush.z + 0.75, 1.0, 0.5, s ) * out1 * step( abs( vRush.y - 0.42 ), 0.08 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.19, 0.21, 0.23 ), pl ); }
- diffuseColor.rgb *= 1.0 + rushTone( vRush.z, vRush.y * 0.55 ) * ( 0.10 + 0.62 * go );`,
+ diffuseColor.rgb *= 1.0 + rushTone( vRush.z, vRush.y * 0.55 ) * ( 0.10 + ( 0.58 - 0.26 * out1 ) * go );`,
   girder: `float s = max( uSmear + fwidth( vRush.z ), 0.004 ); if ( vRush.y > - 0.6 && abs( vRush.x ) > 4.0 ) { float lid = step( abs( abs( vRush.x ) - 4.53 ), 0.31 ); diffuseColor.rgb *= 1.0 - 0.5 * lid * rushBar( vRush.z, 1.0, 0.03, s ); diffuseColor.rgb *= 1.0 + rushTone( vRush.z, vRush.x * 0.8 + vRush.y * 0.6 ) * 0.34 * go; }`,
 };
 // the same material, bent to the curve of the line (track and girder) and drawn as the shutter sees it. aBend: curvature, slope, where the piece begins along the line, its sense

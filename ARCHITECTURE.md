@@ -80,6 +80,7 @@ Nothing here needs a server: every device works it out from the clock.
 ## Cab and ride cameras
 
 - `director.VIEWS`: chase, cab, window, nose, track, drone. `src/world/cockpit_cams.js` has the last three. Every view also works as a link (`#cab`, `#drone`).
+- Speed: `src/world/rush.js`. At speed the near track, deck and wall take their plain shape and the shader draws joints and sleepers averaged over an open shutter (`uSmear`, metres in 1/100 s, 0 at rest and for a camera that stands still), masts turn see-through, and `ctx.train.passing` brings a second simulated train the other way (`train` → `pass` on the bus when its nose is beside the eye; on today's train every 150 s by the clock, away from stations). `node tools/speed-check.mjs <address>` measures what the eye gets.
 - `src/world/cockpit.js` builds the cab from `cockpit.glb` (`assets/src/cockpit.py`), loaded on first use or when the browser is idle; until then a plain cab stands in. `cockpit_art.js` draws the screens, `cockpit_mat.js` the materials.
 - Surprises: `cockpit_list.js` holds the texts, `cockpit_eggs.js` what they do. `ctx.eggs = { list, found, total }`, `ctx.pickEgg(x, y)`; `egg` and `eggs-all` are sent on the bus. Figures come from `ctx.data` when the page runs. Rules for the texts: laugh with, not at; no real people, parties or brands, nothing against a nation or a faith.
 - Stations bring 207.8 m of deck either way. `structures.js` cuts the bay beside a station to length (`besideStation`).
