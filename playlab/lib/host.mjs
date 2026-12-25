@@ -8,7 +8,7 @@ import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { botNames, createGame } from './engine.mjs';
 import { readDiary, readMove, readSurvey } from './diary.mjs';
-import { botOf, checkPlayerCount, variantOf } from './rules.mjs';
+import { botOf, checkPlayerCount, paramsOf, variantOf } from './rules.mjs';
 import { clock, UserError } from './util.mjs';
 import { sendJson, sendPage, watchState } from './watch.mjs';
 
@@ -23,7 +23,15 @@ const webPage = (name) => readFileSync(join(import.meta.dirname, '..', 'web', na
 
 /** This computer's address on the local network. */
 function lanAddress() {
-  const found = Object.values(networkInterfaces()).flat().find((a) => a.family === 'IPv4' && !a.internal);
+  // Wi-Fi and cable before VPN tunnels and virtual machines, which phones cannot reach.
+  const isPhysical = (name) => /^(en|eth|wl)/.test(name);
+  const isHome = ({ address }) => /^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\./.test(address);
+  const rank = ([name, a]) => (isPhysical(name) ? 2 : 0) + (isHome(a) ? 1 : 0);
+  const [found] = Object.entries(networkInterfaces())
+    .flatMap(([name, list]) => list.map((a) => [name, a]))
+    .filter(([, a]) => a.family === 'IPv4' && !a.internal)
+    .sort((a, b) => rank(b) - rank(a))
+    .map(([, a]) => a);
   if (!found) throw new UserError('--lan: this computer has no network address');
   return found.address;
 }
@@ -61,7 +69,12 @@ export async function startHost({
   let game = null;
   let submitted = new Map();
   let stepTimer = null;
+  let stepEndsAt = 0;
   let endTimer = null;
+
+  // Asked after every game of two rounds, so that the question does not give away that the rules differed.
+  const { rounds } = paramsOf(rules, variant);
+  const hasTwoRounds = (Array.isArray(rounds) ? rounds.length : rounds) === 2;
 
   const isHuman = (person) => person.source === 'human';
   const present = () => [...people.values()].filter((p) => !game.isGone(p.id));
@@ -98,7 +111,9 @@ export async function startHost({
       [...people.values()].forEach(endAway);
       endTimer = setTimeout(close, surveyMs ?? withPeople(300_000, 120_000));
     } else {
-      stepTimer = setTimeout(resolveStep, waitMs ?? withPeople(180_000, 90_000));
+      const wait = waitMs ?? withPeople(180_000, 90_000);
+      stepTimer = setTimeout(resolveStep, wait);
+      stepEndsAt = Date.now() + wait;
     }
     wakeAll();
   }
@@ -146,7 +161,8 @@ export async function startHost({
   function presence(person, { state }) {
     if (!isHuman(person)) return { error: 'Only the page reports this.' };
     if (state === 'closed') person.closedAt = Date.now();
-    else touch(person);
+    // A closing page reports "closed" and then "hidden": that must not reopen it.
+    else if (state === 'visible' || !person.closedAt) touch(person);
     if (state === 'visible') endAway(person);
     else startAway(person);
     return { step: game?.step ?? null, over: Boolean(game?.over) };
@@ -201,6 +217,7 @@ export async function startHost({
       step: game.step, time: clock(game.step * rules.tick), news: person.news,
       screen: view.screen, actions: view.actions.map(({ id, label, args }) => ({ id, label, args })),
       over: game.over, surveyed: person.surveyed,
+      ...(game.over ? { compareRounds: hasTwoRounds } : { leftMs: Math.max(0, stepEndsAt - Date.now()) }),
     };
   }
 
@@ -252,6 +269,8 @@ export async function startHost({
     if (error) return { error };
     const about = { player: person.id, source: person.source, action: body.action, ...diary };
     if (isHuman(person) && body.thinkMs >= 0 && body.thinkMs < DAY_MS) about.thinkMs = Math.round(body.thinkMs);
+    // The page sends "neutral" when a person chose no mood. The log keeps the two apart.
+    if (isHuman(person) && body.moodSkipped === true) about.moodSkipped = true;
     if (game.over || body.step !== game.step) {
       // The step went by without this move. The feeling still counts.
       if (!Number.isInteger(body.step) || body.step < 0 || body.step > game.step) return { error: 'Look at your screen first: play.mjs look' };

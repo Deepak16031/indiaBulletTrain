@@ -2,175 +2,399 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
 <title>playlab</title>
 <style>
+  /* Plain CSS on purpose: it must work on phones from 2020. No :has, no light-dark(). */
   :root {
     color-scheme: light dark;
-    --page: light-dark(#f6f5f2, #161719); --card: light-dark(#fff, #222427);
-    --ink: light-dark(#1b1c1e, #f0efec); --soft: light-dark(#5d6066, #a9adb5);
-    --line: light-dark(#cfcdc7, #44474d); --accent: light-dark(#1d5fa8, #8dc1ff); --on-accent: light-dark(#fff, #10233a);
-    --bad: light-dark(#a8291c, #ff9d90);
+    --page: #f6f5f2; --card: #fff; --ink: #1b1c1e; --soft: #5d6066; --line: #8b8d92;
+    --accent: #1d5fa8; --on-accent: #fff; --bad: #a8291c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #161719; --card: #222427; --ink: #f0efec; --soft: #a9adb5; --line: #777b83;
+      --accent: #8dc1ff; --on-accent: #10233a; --bad: #ff9d90;
+    }
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  body { margin: 0; background: var(--page); color: var(--ink); font: 1.125rem/1.5 system-ui, sans-serif; }
-  main { max-width: 34rem; margin: 0 auto; padding: 1rem 1rem 3rem; }
-  h1 { font-size: 1.5rem; }
-  legend { font-size: 1rem; font-weight: 600; margin: 0 0 .5rem; padding: 0; }
-  fieldset { margin: 1.5rem 0 0; padding: 0; border: 0; min-width: 0; }
-  #screen { background: var(--card); border-radius: 1rem; padding: 1rem 1.25rem; white-space: pre-line; font-size: 1.25rem; margin-top: 1rem; }
-  #news { margin: 1rem 0 0; padding: 0 0 0 1.25rem; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 1.0625rem/1.45 system-ui, -apple-system, Roboto, sans-serif; }
+  main, .inner { max-width: 34rem; margin: 0 auto; padding: 0 1rem; padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right)); }
+  main { padding-bottom: 1.5rem; }
+  h1 { font-size: 1.5rem; line-height: 1.2; margin: 1.25rem 0 .5rem; }
+  h2 { font-size: 1.0625rem; margin: 1.25rem 0 .5rem; }
+  p { margin: .5rem 0; }
   .soft { color: var(--soft); }
-  .choices { display: flex; flex-wrap: wrap; gap: .5rem; }
-  .choices.tall { flex-direction: column; }
-  label.pick { position: relative; display: flex; align-items: center; justify-content: center; min-height: 3rem; min-width: 3rem;
-    padding: .5rem 1rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--card); }
-  .tall label.pick { justify-content: flex-start; min-height: 3.5rem; }
-  label.pick input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
-  label.pick:has(:checked) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-  label.pick:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
-  #fun .pick, #overall .pick { flex: 1; }
-  label.field { display: block; margin-top: 1rem; }
-  input[type=text] { display: block; width: 100%; min-height: 3rem; margin-top: .25rem; padding: .5rem .75rem; font: inherit;
-    color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: .75rem; }
-  button { width: 100%; min-height: 3.5rem; margin-top: 1.5rem; border: 0; border-radius: .75rem; background: var(--accent); color: var(--on-accent);
-    font: inherit; font-weight: 600; cursor: pointer; }
+
+  button, summary { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  button { min-height: 3rem; min-width: 2.75rem; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: .75rem;
+    background: var(--card); color: var(--ink); font: inherit; cursor: pointer; }
+  button:active { transform: scale(.97); }
+  button[aria-pressed=true], button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  button.main { display: block; width: 100%; min-height: 3.5rem; margin-top: 1.25rem; font-weight: 600; }
   button:disabled { opacity: .45; cursor: default; }
-  #problem { color: var(--bad); font-weight: 600; min-height: 1.5rem; margin: .75rem 0 0; }
+  button:focus-visible, summary:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  input { display: block; width: 100%; min-height: 3rem; margin-top: .25rem; padding: .5rem .75rem; font: inherit; color: inherit;
+    background: var(--card); border: 1px solid var(--line); border-radius: .75rem; }
+  label { display: block; margin-top: 1rem; }
+  summary { min-height: 2.75rem; padding: .6rem 0; cursor: pointer; }
+
+  #top { position: -webkit-sticky; position: sticky; top: 0; z-index: 2; background: var(--page); border-bottom: 1px solid var(--line); padding: .5rem 0; padding-top: max(.5rem, env(safe-area-inset-top)); }
+  #top .inner { display: flex; justify-content: space-between; }
+  #left { font-weight: 600; font-variant-numeric: tabular-nums; }
+  #top.hurry #left { color: var(--bad); }
+
+  #notice { color: var(--bad); font-weight: 600; }
+  #news { margin: .75rem 0 0; padding: 0; list-style: none; }
+  #news li { margin: .25rem 0; }
+  #news .said { padding: .5rem .75rem; border-left: 4px solid var(--accent); background: var(--card); overflow-wrap: anywhere; }
+  #screen { margin-top: .75rem; padding: .75rem 1rem; background: var(--card); border-radius: .75rem; overflow-wrap: break-word; }
+  #screen p { margin: .3rem 0; }
+  #screen .old { color: var(--soft); }
+
+  .row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; grid-gap: .5rem; }
+  .wrap { display: flex; flex-wrap: wrap; margin: -.25rem; }
+  .wrap > button { margin: .25rem; }
+  #actions > * { display: block; width: 100%; margin-top: .5rem; text-align: left; }
+  #actions .group { padding: .5rem .75rem .75rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--card); }
+  #actions .group p { margin: 0 0 .5rem; }
+  #actions .apart { margin-top: 1.25rem; }
+  .sent #actions, .sent #words { opacity: .45; pointer-events: none; }
+
+  /* The bar under the thumb. Its height stays the same, so nothing jumps. */
+  #bar { position: -webkit-sticky; position: sticky; bottom: 0; z-index: 2; background: var(--page); border-top: 1px solid var(--line);
+    padding: .5rem 0; padding-bottom: max(.5rem, env(safe-area-inset-bottom)); }
+  #bar .line { display: flex; align-items: center; height: 3.6rem; }
+  #chosen { flex: 1; min-width: 0; margin-right: .5rem; text-align: left; line-height: 1.25; }
+  #chosenText { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #moodButton { flex: none; }
+  #moods { padding-bottom: .5rem; }
+  #funLabel { margin: .1rem 0 .3rem; font-size: 1rem; line-height: 1.3; }
+  #fun button { font-weight: 600; }
+  #waiting { min-height: 8.3rem; margin: 0; display: flex; align-items: center; justify-content: center; text-align: center; font-weight: 600; }
+  @media (max-height: 480px) {
+    #ask { display: flex; flex-wrap: wrap; align-items: center; }
+    #moods { width: 100%; }
+    #bar .line { flex: 1; margin: 0 .5rem 0 0; }
+    #funLabel { width: 5.5rem; margin: 0 .5rem 0 0; }
+    #funPrompt { display: none; }
+    #fun { width: 16rem; }
+    #waiting { min-height: 3.6rem; }
+    main, .inner { max-width: 46rem; }
+  }
+  #problem { color: var(--bad); font-weight: 600; margin: .5rem 0; }
+  #problem:empty { display: none; }
 </style>
 </head>
 <body>
+<header id="top" hidden><div class="inner"><span id="step" class="soft"></span><span id="left"></span></div></header>
 <main>
   <form id="join" hidden>
     <h1>Join the game</h1>
-    <label class="field">Your name, in one word
-      <input type="text" name="name" required maxlength="20" autocomplete="off">
+    <p>Everybody chooses, then the game moves one step. Its clock stands still while you think.</p>
+    <label>Your first name, in one word
+      <input type="text" name="name" required maxlength="20" autocomplete="off" autocapitalize="words" enterkeyhint="go">
     </label>
-    <button>Join</button>
+    <button class="main">Join</button>
   </form>
 
   <div id="view" hidden>
-    <div id="time" class="soft"></div>
+    <p id="notice" role="alert" hidden></p>
+    <p id="did" class="soft" hidden></p>
     <ul id="news"></ul>
-    <div id="screen" aria-live="polite"></div>
+    <button type="button" class="main" id="toSurvey" hidden>The game is over. Three quick questions ↓</button>
+    <div id="screen"></div>
+    <details id="talk" hidden><summary>What the others said so far</summary><ul id="said"></ul></details>
   </div>
 
-  <form id="move" hidden>
-    <fieldset><legend>What do you do?</legend><div id="actions" class="choices tall"></div></fieldset>
-    <div id="args"></div>
-    <label class="field">Say something to everybody (optional)<input type="text" name="say" maxlength="200" autocomplete="off"></label>
-    <fieldset><legend>How much fun is it right now? 1 is none, 5 is great</legend><div id="fun" class="choices"></div></fieldset>
-    <fieldset><legend>Your mood</legend><div id="moods" class="choices"></div></fieldset>
-    <label class="field">What I feel (optional)<input type="text" name="feel" maxlength="500" autocomplete="off"></label>
-    <button>Send</button>
-  </form>
+  <div id="move" hidden>
+    <h2 id="choices">What do you do?</h2>
+    <div id="actions"></div>
+    <div id="words">
+      <label>Say something to everybody (optional)<input type="text" id="say" maxlength="200" autocomplete="off" enterkeyhint="done"></label>
+      <label>What I feel, for the diary (optional)<input type="text" id="feel" maxlength="500" autocomplete="off" enterkeyhint="done"></label>
+    </div>
+  </div>
 
-  <p id="waiting" role="status" hidden></p>
+  <p id="lobby" role="status" hidden></p>
 
   <form id="survey" hidden>
     <h1>Before you go</h1>
-    <fieldset><legend>Would you start another game right now?</legend><div id="again" class="choices"></div></fieldset>
-    <fieldset><legend>Would you tell a friend about it?</legend><div id="tellFriend" class="choices"></div></fieldset>
-    <fieldset><legend>All in all, 1 to 5</legend><div id="overall" class="choices"></div></fieldset>
-    <label class="field">The best thing<input type="text" name="best" maxlength="500" autocomplete="off"></label>
-    <label class="field">The worst thing<input type="text" name="worst" maxlength="500" autocomplete="off"></label>
-    <label class="field">What was confusing<input type="text" name="confusing" maxlength="500" autocomplete="off"></label>
-    <label class="field">If you nearly left: when and why<input type="text" name="nearlyQuit" maxlength="500" autocomplete="off"></label>
-    <button>Send</button>
+    <h2>Would you start another game right now?</h2><div id="again" class="row"></div>
+    <h2>Would you tell a friend about it?</h2><div id="tellFriend" class="row"></div>
+    <h2>All in all? 1 is bad, 5 is great</h2><div id="overall" class="row"></div>
+    <div id="compare" hidden>
+      <h2>Which round was better? (optional)</h2><div id="prefer" class="row"></div>
+      <label id="whyLabel" hidden>Why?<input type="text" name="preferWhy" maxlength="500" autocomplete="off"></label>
+    </div>
+    <label>The best thing (optional)<input type="text" name="best" maxlength="500" autocomplete="off"></label>
+    <label>The worst thing (optional)<input type="text" name="worst" maxlength="500" autocomplete="off"></label>
+    <details><summary>Two more questions (optional)</summary>
+      <label>What was confusing?<input type="text" name="confusing" maxlength="500" autocomplete="off"></label>
+      <label>Did you nearly leave? When, and why?<input type="text" name="nearlyQuit" maxlength="500" autocomplete="off"></label>
+    </details>
+    <button class="main">Send</button>
   </form>
 
   <p id="problem" role="alert"></p>
 </main>
+<footer id="bar" hidden><div class="inner">
+  <div id="ask">
+    <div id="moods" class="wrap" hidden></div>
+    <div class="line">
+      <button type="button" id="chosen"><span id="chosenText"></span></button>
+      <button type="button" id="moodButton" aria-expanded="false"></button>
+    </div>
+    <p id="funLabel"><span id="funPrompt"></span>1 none, 5 great</p>
+    <div id="fun" class="row" role="group" aria-labelledby="funLabel"></div>
+  </div>
+  <p id="waiting" role="status" hidden></p>
+</div></footer>
 <script type="module">
   const MOODS = ['curious', 'tense', 'excited', 'amused', 'proud', 'relieved', 'bored', 'confused', 'annoyed', 'left-out', 'anxious', 'neutral'];
-  const PING_MS = 10_000;
+  const PING_MS = 10000;
+  const HURRY_MS = 20000;
+  const SETTLE_MS = 350; // a tap meant for the old screen must not choose on the new one
+  const FEW = 8; // so many values of an argument are shown at once
+  const SAID_KEPT = 12;
   const $ = (id) => document.getElementById(id);
   const make = (tag, properties) => Object.assign(document.createElement(tag), properties);
   const pause = (ms) => new Promise((done) => { setTimeout(done, ms); });
+  const fill = (box, nodes) => { box.textContent = ''; nodes.forEach((n) => box.appendChild(n)); };
 
-  // The seat survives a refresh: {token, step, shownAt}
-  let seat = JSON.parse(localStorage.getItem('playlab') ?? 'null');
+  // The seat survives a refresh: {token, step, shownAt, said, old, did}
+  let seat = null;
+  try { seat = JSON.parse(localStorage.getItem('playlab')); } catch { /* private mode: no refresh then */ }
   let turn = null; // the turn on the screen, null while waiting
+  let choice = null; // {action, label, args}
+  let mood = null; // null: not chosen, sent as neutral
+  let deadline = null;
+  let settledAt = 0;
+  let sending = false;
+  let following = 0; // only the newest follow() may draw
+  const answers = {}; // the tapped answers of the survey
+
   function saveSeat(changes) {
     seat = { ...seat, ...changes };
-    localStorage.setItem('playlab', JSON.stringify(seat));
+    try { localStorage.setItem('playlab', JSON.stringify(seat)); } catch { /* as above */ }
   }
 
   async function post(path, body) {
-    const response = await fetch(path, { method: 'POST', body: JSON.stringify({ token: seat?.token, ...body }) });
+    const response = await fetch(path, { method: 'POST', body: JSON.stringify({ token: seat ? seat.token : undefined, ...body }) });
     const answer = await response.json();
     if (answer.error) throw Object.assign(new Error(answer.error), { status: response.status });
     return answer;
   }
 
   function show(...ids) {
-    for (const id of ['join', 'view', 'move', 'waiting', 'survey']) $(id).hidden = !ids.includes(id);
+    for (const id of ['join', 'view', 'move', 'lobby', 'survey', 'top', 'bar']) $(id).hidden = !ids.includes(id);
   }
 
   /** Buttons of which one can be chosen. options: [[value, text], ...] */
-  function fillChoices(box, name, options) {
-    box.replaceChildren(...options.map(([value, text]) => {
-      const label = make('label', { className: 'pick' });
-      label.append(make('input', { type: 'radio', name, value, required: true }), text);
-      return label;
+  function fillChoices(box, options, onPick) {
+    fill(box, options.map(([value, text]) => {
+      const button = make('button', { type: 'button', textContent: text });
+      button.setAttribute('aria-pressed', 'false');
+      button.dataset.value = value;
+      button.addEventListener('click', () => { press(box, button); onPick(value); });
+      return button;
     }));
   }
 
-  const oneToFive = [1, 2, 3, 4, 5].map((n) => [n, String(n)]);
-  fillChoices($('fun'), 'fun', oneToFive);
-  fillChoices($('overall'), 'overall', oneToFive);
-  fillChoices($('moods'), 'mood', MOODS.map((m) => [m, m]));
-  for (const id of ['again', 'tellFriend']) fillChoices($(id), id, [['yes', 'Yes'], ['no', 'No']]);
-
-  /** The choices or the text field for each argument of the chosen action. */
-  function showArgs(action) {
-    $('args').replaceChildren(...Object.entries(action?.args ?? {}).map(([key, allowed]) => {
-      if (Array.isArray(allowed)) {
-        const set = make('fieldset');
-        const box = make('div', { className: 'choices' });
-        fillChoices(box, `arg:${key}`, allowed.map((v) => [v, String(v)]));
-        set.append(make('legend', { textContent: key }), box);
-        return set;
-      }
-      const label = make('label', { className: 'field', textContent: `${key} (${allowed})` });
-      label.append(make('input', { type: 'text', name: `arg:${key}`, required: true, maxLength: 200, autocomplete: 'off' }));
-      return label;
-    }));
+  function press(box, chosen) {
+    box.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === chosen)));
   }
 
-  function showTurn(next) {
+  // --- The move ---
+
+  const settled = () => turn && !sending && Date.now() > settledAt;
+
+  function choose(button, action, args, text) {
+    if (!settled()) return;
+    choice = { action: action.id, args, text };
+    press($('actions'), button);
+    drawBar();
+  }
+
+  function actionButton(action, text, args, chosenText = text) {
+    const button = make('button', { type: 'button', textContent: text });
+    button.setAttribute('aria-pressed', 'false');
+    button.dataset.action = action.id;
+    button.addEventListener('click', () => choose(button, action, args, chosenText));
+    return button;
+  }
+
+  /** One tap where possible: "check one rider: [Mika] [Rio]". */
+  function actionNode(action) {
+    const wanted = Object.entries(action.args || {});
+    if (!wanted.length) return actionButton(action, action.label, {});
+    const group = make('div', { className: 'group' });
+    group.appendChild(make('p', { textContent: action.label }));
+    const [key, allowed] = wanted[0];
+    if (wanted.length === 1 && Array.isArray(allowed) && allowed.length <= FEW) {
+      const box = make('div', { className: 'wrap' });
+      allowed.forEach((value) => box.appendChild(actionButton(action, String(value), { [key]: String(value) }, `${value}: ${action.label}`)));
+      group.appendChild(box);
+      return group;
+    }
+    // Rare: long lists, free text or several arguments. Native controls, then one button.
+    const fields = wanted.map(([name, values]) => {
+      const field = Array.isArray(values) ? make('select') : make('input', { type: 'text', maxLength: 200, autocomplete: 'off' });
+      if (Array.isArray(values)) values.forEach((v) => field.appendChild(make('option', { textContent: String(v), value: String(v) })));
+      field.style.cssText = 'display:block;width:100%;min-height:3rem;font:inherit';
+      const label = make('label', { textContent: Array.isArray(values) ? name : `${name} (${values})` });
+      label.appendChild(field);
+      group.appendChild(label);
+      return [name, field];
+    });
+    const args = {};
+    const button = actionButton(action, 'Choose this', args, action.label);
+    const read = () => fields.forEach(([name, field]) => { args[name] = field.value; });
+    fields.forEach(([, field]) => field.addEventListener('input', read));
+    read();
+    button.style.marginTop = '.5rem';
+    group.appendChild(button);
+    return group;
+  }
+
+  function drawBar() {
+    $('chosenText').textContent = choice ? choice.text : 'Pick what you do ↓';
+    $('moodButton').textContent = `Mood: ${mood || 'neutral'}`;
+    $('funPrompt').textContent = choice ? 'Tap your fun to send: ' : 'Then your fun: ';
+    $('fun').querySelectorAll('button').forEach((b) => { b.disabled = !choice || sending; });
+  }
+
+  function drawMoods(open) {
+    $('moods').hidden = !open;
+    $('moodButton').setAttribute('aria-expanded', String(open));
+  }
+
+  /** The bar says that the move is on its way; the screen stays where it is. */
+  function drawWaiting(text) {
+    $('ask').hidden = Boolean(text);
+    $('waiting').hidden = !text;
+    $('waiting').textContent = text || '';
+    document.body.className = text ? 'sent' : '';
+  }
+
+  const short = (text) => (text.length > 50 ? `${text.slice(0, 48).trim()}…` : text);
+
+  async function send(fun) {
+    if (!choice || !settled()) return;
+    sending = true;
+    $('problem').textContent = '';
+    $('notice').hidden = true;
+    const { action, args, text } = choice;
+    drawWaiting(`Sent: ${short(text)}. Waiting for the others…`);
+    try {
+      const answer = await post('/act', {
+        step: turn.step, action, args, say: $('say').value, feel: $('feel').value, fun,
+        mood: mood || 'neutral', moodSkipped: !mood, thinkMs: Date.now() - seat.shownAt,
+      });
+      $('say').value = '';
+      $('feel').value = '';
+      saveSeat({ did: answer.late ? null : `You: ${short(text)}. Fun ${fun}.` });
+      follow(answer.late ? 'Too late: the game went on before your move.' : '');
+    } catch (error) {
+      if (error.status && /already moved/.test(error.message)) return follow(); // the answer got lost, the move did not
+      if (error.status === 403) return forget();
+      drawWaiting('');
+      $('notice').textContent = error.status ? error.message : 'No connection to the game. Tap your fun number again.';
+      $('notice').hidden = false;
+      $('notice').scrollIntoView({ block: 'center' });
+    } finally {
+      sending = false;
+      drawBar();
+    }
+  }
+
+  // --- The screen ---
+
+  const isSpeech = (line) => / says: "/.test(line);
+
+  function drawScreen(next, isNew) {
+    const lines = next.screen.split('\n');
+    const before = seat.old || [];
+    // What was there a step ago is softer, so that the news stands out.
+    fill($('screen'), lines.map((text) => make('p', { textContent: text, className: before.includes(text) ? 'old' : '' })));
+    const news = next.news.filter((text) => !next.screen.includes(text));
+    fill($('news'), news.map((text) => make('li', { textContent: text, className: isSpeech(text) ? 'said' : '' })));
+    const earlier = seat.said || [];
+    fill($('said'), earlier.map((text) => make('li', { textContent: text })));
+    $('talk').hidden = !earlier.length;
+    $('did').textContent = seat.did || '';
+    $('did').hidden = !seat.did;
+    if (isNew) saveSeat({ said: [...news.filter(isSpeech).reverse(), ...earlier].slice(0, SAID_KEPT), next: lines });
+  }
+
+  function showTurn(next, notice) {
+    const isNew = seat.step !== next.step;
+    if (isNew) saveSeat({ step: next.step, shownAt: Date.now(), old: seat.next });
     turn = next;
-    $('time').textContent = next.time;
-    $('news').replaceChildren(...next.news.map((text) => make('li', { textContent: text })));
-    $('screen').textContent = next.screen;
-    if (next.over) return showEnd(next.surveyed, true);
-    if (seat.step !== next.step) saveSeat({ step: next.step, shownAt: Date.now() });
-    $('move').reset();
-    fillChoices($('actions'), 'action', [...next.actions.map((a) => [a.id, a.label]), ['quit', 'Leave the game for good']]);
-    showArgs(null);
-    show('view', 'move');
+    choice = null;
+    mood = null;
+    settledAt = Date.now() + SETTLE_MS;
+    drawScreen(next, isNew);
+    $('notice').textContent = notice || '';
+    $('notice').hidden = !notice;
+    $('toSurvey').hidden = true;
+    if (next.over) return showEnd(next, true);
+    deadline = next.leftMs === undefined ? null : Date.now() + next.leftMs;
+    $('step').textContent = `Step ${next.step + 1}`;
+    drawTime();
+    const lab = [
+      actionButton({ id: 'look-away' }, 'Look away for this step', {}),
+      actionButton({ id: 'quit' }, 'Leave the game for good', {}),
+    ];
+    lab[0].className = 'apart';
+    fill($('actions'), [...next.actions.map(actionNode), ...lab]);
+    press($('moods'), null);
+    drawMoods(false);
+    drawWaiting('');
+    drawBar();
+    show('top', 'view', 'move', 'bar');
     scrollTo(0, 0);
   }
 
-  function showEnd(surveyed, withView) {
-    $('waiting').textContent = 'Thank you. You can close this page.';
-    show(...(withView ? ['view'] : []), surveyed ? 'waiting' : 'survey');
+  function showEnd({ surveyed, compareRounds }, withView) {
+    $('compare').hidden = !compareRounds;
+    $('toSurvey').hidden = false;
+    $('lobby').textContent = 'Thank you. You can close this page.';
+    show(...(withView && !surveyed ? ['view'] : []), surveyed ? 'lobby' : 'survey');
+    scrollTo(0, 0);
+  }
+
+  function drawTime() {
+    if (!deadline) return;
+    const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    $('left').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} to choose`;
+    $('top').className = seconds * 1000 <= HURRY_MS ? 'hurry' : '';
   }
 
   /** Waits until there is something to show. */
-  async function follow() {
+  async function follow(notice) {
+    const mine = following += 1;
     turn = null;
     while (seat) {
       try {
         const next = await post('/turn', { hold: 2000 });
+        if (mine !== following) return;
         $('problem').textContent = '';
-        if (next.left) return showEnd(next.surveyed, false);
-        if (!next.waiting) return showTurn(next);
+        if (next.left) return showEnd(next, false);
+        if (!next.waiting) return showTurn(next, notice);
         const n = next.waitingFor;
-        $('waiting').textContent = `Waiting for ${n} player${n === 1 ? '' : 's'}${next.started ? '' : ' to join'}…`;
-        show('waiting');
+        const text = `Waiting for ${n} player${n === 1 ? '' : 's'}${next.started ? '' : ' to join'}…`;
+        if (next.started && !$('view').hidden && !$('move').hidden) {
+          drawWaiting(`${(seat.did || '').replace('You:', 'Sent:')} ${text}`);
+        } else {
+          $('lobby').textContent = next.started ? text : `You are in. ${text}`;
+          show('lobby');
+        }
       } catch (error) {
+        if (mine !== following) return;
         if (error.status === 403) return forget();
         $('problem').textContent = 'The game does not answer. It may be over. Trying again…';
         await pause(3000);
@@ -180,8 +404,9 @@
 
   /** The seat belongs to an earlier game. */
   function forget() {
-    localStorage.removeItem('playlab');
+    try { localStorage.removeItem('playlab'); } catch { /* nothing kept */ }
     seat = null;
+    turn = null;
     $('problem').textContent = '';
     show('join');
   }
@@ -190,13 +415,14 @@
   function onSubmit(form, handler) {
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
-      const button = form.querySelector('button');
+      const button = form.querySelector('button.main');
       button.disabled = true;
       $('problem').textContent = '';
       try {
         await handler(Object.fromEntries(new FormData(form)));
       } catch (error) {
         $('problem').textContent = error.status ? error.message : 'The game does not answer. Try again.';
+        $('problem').scrollIntoView({ block: 'center' });
       } finally {
         button.disabled = false;
       }
@@ -205,48 +431,71 @@
 
   onSubmit($('join'), async ({ name }) => {
     const { token } = await post('/join', { name: name.trim(), source: 'human' });
+    if (document.activeElement) document.activeElement.blur(); // puts the keyboard away
     saveSeat({ token });
     follow();
   });
 
-  onSubmit($('move'), async (fields) => {
-    const args = Object.fromEntries(Object.entries(fields).filter(([k]) => k.startsWith('arg:')).map(([k, v]) => [k.slice(4), v]));
-    const { action, say, fun, mood, feel } = fields;
-    const answer = await post('/act', { step: turn.step, action, args, say, fun, mood, feel, thinkMs: Date.now() - seat.shownAt });
-    await follow();
-    if (answer.late) $('problem').textContent = 'Too late: the game went on before your move.';
-  });
-
   onSubmit($('survey'), async (fields) => {
-    await post('/survey', fields);
-    showEnd(true, false);
+    const missing = ['again', 'tellFriend', 'overall'].find((id) => !answers[id]);
+    if (missing) throw Object.assign(new Error('Please tap an answer to the first three questions.'), { status: 400 });
+    await post('/survey', { ...fields, ...answers });
+    showEnd({ surveyed: true }, false);
   });
 
-  $('actions').addEventListener('change', (event) => {
-    showArgs(turn?.actions.find((a) => a.id === event.target.value));
+  const oneToFive = [1, 2, 3, 4, 5].map((n) => [n, String(n)]);
+  const yesNo = [['yes', 'Yes'], ['no', 'No']];
+  fillChoices($('again'), yesNo, (v) => { answers.again = v; });
+  fillChoices($('tellFriend'), yesNo, (v) => { answers.tellFriend = v; });
+  fillChoices($('overall'), oneToFive, (v) => { answers.overall = v; });
+  fillChoices($('prefer'), [['first', 'First'], ['second', 'Second'], ['same', 'Same']], (v) => { answers.prefer = v; $('whyLabel').hidden = false; });
+  fillChoices($('moods'), MOODS.map((m) => [m, m]), (v) => { mood = v; drawMoods(false); drawBar(); });
+  fill($('fun'), oneToFive.map(([n, text]) => {
+    const button = make('button', { type: 'button', textContent: text });
+    button.addEventListener('click', () => send(n));
+    return button;
+  }));
+  $('moodButton').addEventListener('click', () => drawMoods($('moods').hidden));
+  $('chosen').addEventListener('click', () => {
+    const target = $('actions').querySelector('[aria-pressed=true]') || $('choices');
+    scrollTo(0, target.getBoundingClientRect().top + pageYOffset - $('top').offsetHeight - 8);
   });
+  $('toSurvey').addEventListener('click', () => $('survey').scrollIntoView());
+  for (const id of ['say', 'feel']) $(id).addEventListener('keydown', (event) => { if (event.key === 'Enter') event.target.blur(); });
 
   // Real look-aways and real leaving. A beacon also gets out of a closing page.
   function reportPresence(state = document.visibilityState) {
     if (seat) navigator.sendBeacon('/presence', JSON.stringify({ token: seat.token, state }));
   }
-  document.addEventListener('visibilitychange', () => reportPresence());
-  addEventListener('pagehide', () => reportPresence('closed'));
-  addEventListener('pageshow', () => reportPresence());
 
-  setInterval(async () => {
-    if (!seat || !turn || turn.over) return;
+  /** Did the step run out while this person was thinking, or while the phone slept? */
+  async function checkStep() {
+    if (!seat || !turn || turn.over || sending) return;
     try {
       const now = await post('/presence', { state: document.visibilityState });
-      // The step ran out while this person was thinking.
-      if (turn && (now.over || now.step !== turn.step)) follow();
+      if (turn && !sending && (now.over || now.step !== turn.step)) follow('Your time ran out: the game went on.');
     } catch {
-      // The next ping, or Send, will tell.
+      // The next ping, or the next tap, will tell.
     }
-  }, PING_MS);
+  }
+  document.addEventListener('visibilitychange', () => {
+    reportPresence();
+    if (document.visibilityState === 'visible') checkStep();
+  });
+  addEventListener('pagehide', () => reportPresence('closed'));
+  addEventListener('pageshow', () => reportPresence());
+  setInterval(checkStep, PING_MS);
+  setInterval(() => {
+    if (!turn || !deadline) return;
+    drawTime();
+    if (Date.now() > deadline + 300) { deadline = null; checkStep(); }
+  }, 500);
 
-  if (seat) follow();
-  else show('join');
+  if (seat) {
+    $('lobby').textContent = 'Finding your seat…';
+    show('lobby');
+    follow();
+  } else show('join');
 </script>
 </body>
 </html>
