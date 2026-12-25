@@ -144,7 +144,7 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
   }
 
   // ================================================================ the figures: caps, who is in the game, where the simulated ones go, which doors are shut
-  let dressed = false, limited = null, hushed = false; const legs = new Map();
+  let dressed = false, limited = null, hushed = false; const legs = new Map(), mended = new Map();
   const reason = g => { const t = T(), n = now(); if (!GATES.includes(g)) return 'staff'; if (t?.shut?.until > n && (g === t.shut.coach || g + 1 === t.shut.coach)) return 'shut'; return isTT() && t?.block[g]?.until > n ? 'blocked' : ''; };
   let refusedAt = 0; const limit = { lo: LO, hi: HI, shut: g => !!reason(g), refuse(g) { const n = performance.now(), k = reason(g) || 'staff'; if (n - refusedAt < 2500) return; refusedAt = n; note(fill(W.events[k], { who: called(T()?.block[g]?.seat) })); } };
   function figures() {
@@ -154,7 +154,7 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
     if (!live) { if (dressed) { dressed = false; legs.clear(); for (const p of c.people) { if (!p?.tl) continue; p.tl = false; p.hat?.(p.role || null); if (p.sim) p.slot = -1; } } return; }
     dressed = true; for (const p of c.people) { if (!p?.on) continue; const r = riderOf(p.seat), inn = p.seat === t.tt || !!r && !r.out; if (!inn) { if (p.tl) { p.tl = false; p.hat?.(p.role || null); if (p.sim) p.slot = -1; } continue; } if (!p.tl) { p.tl = true; p.hired = p.frozen = false; if (p.gest === 'dance') p.gt = 0; } p.hat?.(p.seat === t.tt ? 'tt' : r.caught ? 'pantry' : null); }
     if (t.ph !== 'play') return; const n = now();
-    for (const k in t.legs) { const q = +k, l = t.legs[k], p = person(q), had = legs.get(q); if (!p) continue; if (had !== l) { legs.set(q, l); const a = legAt(l, n); if (!had && l.at < n - 1 && apart(p, a) > 6) p.put?.(a.x, a.z, p.r || 0); if (n < l.to || apart(p, l) > .5) c.send?.(q, l.x, l.z, l.v, l.x0 === l.x && l.z0 === l.z ? undefined : max(.1, l.to - n)); /* at the start of a round nobody knows where they come from */ } else if (n > l.to && apart(p, l) > 6) p.put?.(l.x, l.z, p.r || 0); }
+    for (const k in t.legs) { const q = +k, l = t.legs[k], p = person(q), had = legs.get(q); if (!p) continue; if (had !== l) { legs.set(q, l); const a = legAt(l, n); if (!had && l.at < n - 1 && apart(p, a) > 6) p.put?.(a.x, a.z, p.r || 0); if (n < l.to || apart(p, l) > .5) c.send?.(q, l.x, l.z, l.v, l.x0 === l.x && l.z0 === l.z ? undefined : max(.1, l.to - n)); /* at the start of a round nobody knows where they come from */ } else if (n > l.to && apart(p, l) > 6) p.put?.(l.x, l.z, p.r || 0); else if (n > l.to + 1 && !p.path?.length && apart(p, l) > 1) { if (mended.get(q) === l) p.put?.(l.x, l.z, p.r || 0); else { mended.set(q, l); c.send?.(q, l.x, l.z, l.v); } } /* they stopped somewhere else (after a reload the coach was not there yet): the TT could stand beside them and be told to walk up */ }
   }
 
   // ================================================================ standing on a machine, walking out of a ring
