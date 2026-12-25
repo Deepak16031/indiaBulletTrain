@@ -12,13 +12,13 @@
 //   again    on: bool        players, in 'sum'. The same as `join`; no answer until the end of 'sum' = leaves
 //   quit                     players: out of the round and the match
 //   hic                      ticket holder, uncaught: the one fake hiccup
-//   stamp    coach: 3..5     rider, the caught too: has stood STAMP_SEC on that coach's machine. Once a coach and round, else `spent`
+//   stamp    coach: 3..5     rider, the caught too: has stood STAMP_SEC on that coach's machine. Once a coach and round, else `spent`. `far` only when they cannot have walked there since their page last said where they are
 //   tip      seat            uncaught rider, once: point the TT at that rider
 //   bolt                     uncaught rider, once
 //   check    seat, d         TT: that rider is within CHECK_D on the TT's screen; d = the metres there. They count; without them the engine's estimate does. `early` while that rider bolts
 //   off                      TT or the rider in the ring: they are more than BREAK_D apart. `far` while the engine is sure that they are not: the page asks again
 //   whistle  coach: 3..5     TT, WHISTLES times: the coach the TT stands in
-//   block    gate: 3 | 4     a rider who is caught or has a ticket (the safe ones too), every BLOCK_GAP s: a door of the coach they stand in
+//   block    gate: 3 | 4     a rider who is caught (every BLOCK_GAP s) or has a ticket, the safe ones too (every BLOCK_GAP_TICKET s: their job): `you.blockAt` says when. A door of the coach they stand in
 //   excuse   pick: id        caught rider: one of you.excuses.ids, before you.excuses.until (else the first one is taken)
 //   pass     seat, d         uncaught ticket holder (not one who earned it with stamps), once: that rider without a ticket, within PASS_D, gets the ticket; d as in `check`. `busy` while the TT checks that rider: too late
 //   Kept for later, answered `what` now: call { line } (the one-tap lines)
@@ -43,6 +43,7 @@
 // shut, block and bolts may be over: compare `until` with the clock.
 //   summary = { why: 'caught' | 'safe' | 'none' | 'checks' | 'time' | 'left',      nobody is left to hunt: all caught | all safe with three stamps | some caught, the others safe. Or: the TT has no wrong check left | time is up | too few are left
 //     by: null | { seat, how: 'caught' | 'stamps' | 'pass' | 'left' },      for 'caught', 'safe', 'none' (and 'left'): the last one, and how: caught | the third stamp | gave the ticket away with three stamps, and was safe at once | went
+//     check: null | { seat, result: 'caught' | 'valid' | 'off', ago },      the last check of the round, and how many seconds before its end it was decided. Its own event (caught and excuse, valid, off) always comes before `sum`
 //     fates: [{ seat, fate: 'caught' | 'safe' | 'free' | 'left' | 'given', stamps: n, bolt: bool }],     whoever was without a ticket. safe: 3 stamps. free: never caught. given: got one from a friend
 //     passes: [{ from, to }],                tickets that changed hands
 //     tips: [{ from, to, kind: 'informer' | 'decoy' | 'none', end, secs }],    informer: `to` was caught after it, however long that took. decoy: `to` had a ticket then, and was not caught. none: `to` had no ticket then, and was not caught
@@ -52,7 +53,7 @@
 //     totals: [{ seat, total }],             people only: the match so far, best first
 //     next: seat | null,                     who should wear the cap next; null: a simulated TT, or nobody (last)
 //     last: bool,                            the match is over; `again` starts another
-//     stats: { secs, riders, sims, wt, catches, wrong, checks, off, far, hics, fakes, stamps, safe, bolts, whistles, blocks, tips, passes, left } }   numbers, for the browser's own history
+//     stats: { secs, riders, sims, wt, catches, wrong, checks, off, far, hics, fakes, stamps, safe, bolts, whistles, blocks, held (doors of people that held the TT up), tips, passes, left } }   numbers, for the browser's own history
 //
 // ===================================================================================================== engine -> browsers      { t: 'tl', ev, ... }
 // ---- to everybody
@@ -83,6 +84,9 @@
 //            tip, bolt, pass: still to be used. blockAt: riders who are caught or have a ticket, the next block is possible from then on; null: may not block
 //     tt:    { role: 'tt', checks: n (only a check that finds a ticket is spent), whistles: n, tips: [{ coach: 3..5 | null, seat }] }      what is left; tips never say from whom
 //   paid     { seat, n }                           to who tipped: that rider has been caught. n chillar, paid at 'sum'
+//   tipped   { seat, heard: true }             to who tipped, at once: the TT has it
+//   tipend   { seat, end }                     to who tipped somebody without a ticket: that rider got away in the meantime. end: 'safe' (three stamps) | 'given' (a friend's ticket) | 'left'. A catch is `paid`; whoever is neither by the end is in sum.tips[]
+//   blocked  { gate, held: 0 | 1, tt: bool }   to who held that door, when it opens again (or right before `sum`): the TT was held up there, or nobody came. held: how many were, only the TT can be
 //   flash    { coach }                             to the TT: somebody stamped in that coach. Flash it for FLASH s
 // ---- other messages
 //   wallet   why 'ticketless': once a round, at 'sum'. The +2 of a stamp is a promise until then
@@ -114,10 +118,10 @@ import { HOME, PITCH, zOf, coachOf } from './coaches.js';
 export const PASS = true, FOREHEAD = false, TEAM_BONUS = true;
 // ----------------------------------------------------------------------------------------------------- numbers to tune: seconds
 export const JOIN = 8, ROUND = 100, SUM = 30, HOLD = 10;            // the card; a round at most; the summary; no check so long at the start
-export const HIC_MIN = 6, HIC_MEAN = 14, HIC_MAX = 34;              // between two hiccups of a W.T.
+export const HIC_MIN = 6, HIC_MEAN = 14, HIC_MAX = 34, HIC_FIRST = 10, HIC_HUSH = [14, 20]; // between two hiccups of a W.T.; none before that in a round; none so long after a catch
 export const RING = 1.2, RING_LAG = .25;                            // a check closes; what the engine waits longer for an `off` on its way
 export const STAMP_SEC = 3, STAMP_GAP = 4, FLASH = 3;               // to stand on the machine; between two stamps of one rider; on the TT's plan
-export const BOLT = 3, SHUT = 6, BLOCK = 3, BLOCK_GAP = 10, EXCUSE = 4, AWAY = 10, CALL_GAP = 3;
+export const BOLT = 3, SHUT = 6, BLOCK = 3, BLOCK_GAP = 10, BLOCK_GAP_TICKET = 5 /* the caught; who is safe or has a ticket */, EXCUSE = 4, AWAY = 10, CALL_GAP = 3;
 export const GIVER_HIC = [6, 14];                                   // who has given the ticket away starts to hiccup
 export const LATE = 130;                                            // no start so shortly before the arrival
 // ----------------------------------------------------------------------------------------------------- metres
