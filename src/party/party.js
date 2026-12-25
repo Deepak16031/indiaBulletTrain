@@ -9,6 +9,7 @@
 //
 // Work per frame is transforms only. Everything else is written on the session's `change`, at most once per animation frame, and on the 4 Hz tick.
 import { h, icon, setText } from '../ui/dom.js';
+import * as route from '../ui/route.js';
 import { clockText, makeTimetable } from '../core/timetable.js';
 import { ROUTE } from './route.js';
 import { textOf, scheduleOf } from './engine.js';
@@ -41,8 +42,8 @@ const VOICE = { title: 'Talk with your party', lines: [
   held: 'Your mic is paused by the phone. It will come back by itself.', blocked: 'The browser is holding back the sound.', hear: 'Tap to hear the coach',
   failed1: 'Can’t connect to 1 person. Retrying…', failed: 'Can’t connect to {n} people. Retrying…', failedAll: 'Voice can’t connect on this network. Try Wi-Fi.', publicNone: 'Talking is for private parties for now. One-tap lines work in every coach.' };
 const T = {
-  board: 'Board a coach', start: 'Start a private party', have: 'I have a code', boardParty: 'Board your party', joinParty: 'Join the party', back: 'Back',
-  ride: 'Ride together', party: 'Private party', codeTitle: 'Enter a party code', codeLabel: 'Party code or link', codeBad: 'A code has 8 letters and numbers, like K7QP-2MXD.', codeHint: 'Paste the code or the whole link.',
+  board: 'Get on the train', start: 'Bring friends', have: 'I have a code', look: 'Or just look at it:', outside: 'From outside', cab: 'From the cab', boardParty: 'Get on with them', joinParty: 'Join the party', back: 'Back',
+  ride: 'Ride together', party: 'Bring friends', codeTitle: 'Enter a party code', codeLabel: 'Party code or link', codeBad: 'A code has 8 letters and numbers, like K7QP-2MXD.', codeHint: 'Paste the code or the whole link.',
   plan: 'Plan a ride for later', planTitle: 'Plan a ride', planWho: 'Who is coming', friends: 'My friends', all: 'Everyone', allNote: 'Everyone’s train: the 9 pm from Sabarmati, every night. More people, fuller coaches.', friendsNote: 'Your friends get a link with a party code. Only people with the link can join.', allPick: 'Everyone’s train', planDoors: 'India time. Board from {time}.', planYours: '{time} for you', planShare: 'Share the invite', planCal: 'Add to calendar', planCalDone: 'Calendar file saved', trains: 'Trains', laterTitle: 'You’re invited', laterAll: 'Everyone’s train', laterIn: 'Leaves in {time}', laterDoors: '{day}, India time. Board from {time}.', laterNow: 'Ride the train running now', dh: '{d} d {h} h', hm: '{h} h {m} min',
   as: 'Travelling as', another: 'Another title', list: 'Choose from the list', listTitle: 'Pick a title', letters: 'Your letters', own: 'Your name in the party, up to 16 letters',
   share: 'Share', copy: 'Copy', copied: 'Copied', copyNo: 'Could not copy. Press and hold the code.', send: 'Send the link', shareTitle: 'Line 508', shareText: 'Ride this train with me. It is simulated, the company is real.',
@@ -100,13 +101,14 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
   function speak(text, rank = 1) { if (!text) return; if (saying) { if (rank > saying.rank) { saying.text = text; saying.rank = rank; } return; } saying = { text, rank }; setTimeout(() => { live.textContent = saying.text; saying = null; }, 140); }
 
   // ================================================================ the sheet
-  const sTitle = h('h2', { tabindex: -1, id: 'pt-title' }), sX = h('button', { type: 'button', class: 'pt-x', 'aria-label': T.close, onclick: () => dismiss() }, icon('close')), sBody = h('div', { class: 'pt-body' });
+  const sTitle = h('h2', { tabindex: -1, id: 'pt-title' }), sX = h('button', { type: 'button', class: 'pt-x', onclick: () => dismiss() }, icon('close')), sBody = h('div', { class: 'pt-body' });
   const sheetEl = h('div', { class: 'pt-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pt-title', hidden: true }, h('header', {}, sTitle, sX), sBody), scrim = h('div', { class: 'pt-scrim', hidden: true, onclick: () => { if (panel && !panel.stay) dismiss(); } });
   let panel = null, opener = null, hiding = 0;
   function sheet(p, from) {
     if (!panel) opener = from || document.activeElement;
-    clearTimeout(hiding); panel = p; sheetEl.className = `pt-sheet pt-is-${p.id}${p.paper ? ' pt-paper' : ''}${p.mid ? ' pt-mid' : ''}${sheetEl.classList.contains('in') ? ' in' : ''}`; setText(sTitle, p.title); sBody.replaceChildren(p.el); sBody.scrollTop = 0; p.paint?.();
-    if (sheetEl.hidden) { sheetEl.hidden = scrim.hidden = false; sheetEl.offsetWidth; /* start of the entrance */ sheetEl.classList.add('in'); scrim.classList.add('in'); }
+    clearTimeout(hiding); panel = p; sheetEl.className = `pt-sheet pt-is-${p.id}${p.paper ? ' pt-paper' : ''}${p.mid ? ' pt-mid' : ''}${sheetEl.classList.contains('in') ? ' in' : ''}`; setText(sTitle, p.title); sX.replaceChildren(icon(p.back ? 'prev' : 'close')); sX.setAttribute('aria-label', p.back ? T.back : T.close); sBody.replaceChildren(p.el); sBody.scrollTop = 0; p.paint?.();
+    if (!sheetEl.classList.contains('in')) { /* hidden, or still on its way out */ sheetEl.hidden = scrim.hidden = false; sheetEl.offsetWidth; /* start of the entrance */ sheetEl.classList.add('in'); scrim.classList.add('in'); }
+    const entry = p.mid && !riding(); sheetEl.setAttribute('aria-modal', String(!entry)); /* the site's bar stays in reach beside the boarding card */ if (entry) p.back ? route.step(() => panel?.back?.()) : route.unstep();
     hud.inert = true; (p.focus?.() || sTitle).focus({ preventScroll: true });
   }
   function hide(back = true) {
@@ -114,11 +116,11 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
     if (back) { const o = opener; if (o?.isConnected && o !== document.body && !o.closest('[hidden]')) o.focus({ preventScroll: true }); } opener = null;
   }
   // the cross, the scrim and Escape: a sheet goes away; the boarding card goes back a step or closes the party
-  function dismiss() { if (!panel) return; if (panel.back) panel.back(); else if (panel.mid) api.close(); else hide(); }
+  function dismiss() { if (!panel) return; if (panel.mid && !riding() && route.on()) route.back(); else if (panel.back) panel.back(); else if (panel.mid) api.close(); else hide(); }
   const keys = e => {
     if (!opened) return;
     if (e.key === 'Escape' && panel) { e.preventDefault(); e.stopImmediatePropagation(); return dismiss(); }
-    if (e.key === 'Tab' && panel) { const f = [...sheetEl.querySelectorAll('button,input,a[href],[tabindex="0"]')].filter(x => !x.disabled && !x.closest('[hidden]')); if (!f.length) return; const a = document.activeElement, i = f.indexOf(a); if (e.shiftKey ? i <= 0 : i < 0 && !sheetEl.contains(a) || i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } }
+    if (e.key === 'Tab' && panel && !(route.on() && panel.mid && !riding())) { const f = [...sheetEl.querySelectorAll('button,input,a[href],[tabindex="0"]')].filter(x => !x.disabled && !x.closest('[hidden]')); if (!f.length) return; const a = document.activeElement, i = f.indexOf(a); if (e.shiftKey ? i <= 0 : i < 0 && !sheetEl.contains(a) || i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } }
   };
   addEventListener('keydown', keys, true);
 
@@ -152,7 +154,8 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
   const share = c => host.share({ title: T.shareTitle, text: T.shareText, url: linkOf(c) });
   async function copy(b, text) { let ok = true; try { await navigator.clipboard.writeText(text); } catch { ok = false; } if (!ok) return setText(codeHint, T.copyNo), speak(T.copyNo, 2), host.toast?.(T.copyNo); label(b, T.copied); speak(T.copied, 2); setTimeout(() => label(b, T.copy), 1600); }
   const shareRow = c => { const cp = btn(T.copy, () => copy(cp, linkOf(c)), 'pt-line2'); return h('div', { class: 'pt-two' }, btn(T.share, () => share(c), 'pt-line2', icon('out')), cp); };
-  let at = 'home', want = null, party = null, planned = 0, planAll = false; // planned: the departure (seconds) somebody has been invited to, or is choosing
+  const away = () => route.on() ? route.back() : api.close(), look = (id, t) => h('a', { href: `#${id}`, class: 'pt-look', onclick: e => { if (route.on()) { e.preventDefault(); route.jump(id); } } }, t);
+  let at = 'home', first = 'home' /* the page it opened with: from there the cross closes the card */, want = null, party = null, planned = 0, planAll = false; // planned: the departure (seconds) somebody has been invited to, or is choosing
   const far = s => s >= 86400 ? fill(T.dh, { d: Math.floor(s / 86400), h: Math.floor(s % 86400 / 3600) }) : s >= 3600 ? fill(T.hm, { h: Math.floor(s / 3600), m: Math.floor(s % 3600 / 60) }) : soon(s);
   // ---- a ride for later: a small departure board, who comes, and an invitation
   const planList = h('div', { class: 'pt-trains', role: 'radiogroup', 'aria-label': T.trains }), planNote = h('p', { class: 'pt-hint' });
@@ -167,20 +170,20 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
   const sendPlan = () => { const r = planned_(), c = planCode(); host.share({ title: T.shareTitle, text: invite(r, c), url: planLink(c, r.dep) }); }, toCalendar = c => { try { saveCalendar(planned_(), c, S.now()); speak(T.planCalDone, 2); host.toast?.(T.planCalDone); } catch (e) { console.error('calendar', e); } };
   const boardPanel = { id: 'board', mid: true, stay: true, title: T.ride, el: boardEl, paint: paintTicket };
   function boarding(pane = 'home') {
-    at = pane; const pvt = pane === 'start' || pane === 'link' || pane === 'wait' && want?.kind === 'pvt' || pane === 'code' || pane === 'later' && !!party; boardPanel.back = { start: () => boarding(), plan: () => boarding(), later: null, link: () => boarding(), code: () => boarding(), notice: () => boarding(want?.kind === 'pvt' ? want.from : 'home'), rules: () => boarding('notice'), wait: () => cancel() }[pane] || null;
+    at = pane; const pvt = pane === 'start' || pane === 'link' || pane === 'wait' && want?.kind === 'pvt' || pane === 'code' || pane === 'later' && !!party; boardPanel.back = { start: () => boarding(), plan: () => boarding('start'), later: null, link: () => boarding(), code: () => boarding('start'), notice: () => boarding(want?.kind === 'pvt' ? want.from : 'home'), rules: () => boarding('notice'), wait: () => cancel() }[pane] || null; if (pane === first) boardPanel.back = null;
     show(ticket, !/^(notice|rules|code|plan|moved|version|off)$/.test(pane)); show(tk.code, (pane === 'start' || pane === 'link' || pane === 'later' || pane === 'wait') && pvt); show(name.el, pane !== 'later'); ticket.classList.toggle('pt-punched', pane === 'wait'); ticket.inert = pane === 'wait'; words.replaceChildren(); let title = T.ride, a = [], focus = null;
     name.paint(pvt);
     const main = (t, f, ...k) => btn(t, f, 'main', ...k);
-    if (pane === 'home') { a = [main(T.board, () => go({ kind: 'pub', from: 'home' })), h('div', { class: 'pt-two' }, btn(T.start, () => { party = newCode(); boarding('start'); }), btn(T.have, () => boarding('code'))), h('button', { type: 'button', class: 'pt-link', onclick: () => { party ||= newCode(); planned = 0; planAll = false; boarding('plan'); } }, T.plan)]; }
+    if (pane === 'home') { a = [main(T.board, () => go({ kind: 'pub', from: 'home' })), btn(T.start, () => { party = newCode(); boarding('start'); }), h('p', { class: 'pt-looks' }, h('span', { text: T.look }), look('today', T.outside), look('cab', T.cab))]; }
     else if (pane === 'plan') { title = T.planTitle; paintPlan(); words.append(planWho, planNote, planList); a = [h('div', { class: 'pt-two' }, main(T.planShare, sendPlan), btn(T.planCal, () => toCalendar(planCode())))]; focus = planWho.firstChild; }
     else if (pane === 'later') { title = party ? T.laterTitle : T.laterAll; a = [main(T.planCal, () => toCalendar(party)), btn(T.laterNow, () => { planned = 0; boarding(party ? 'link' : 'home'); })]; }
-    else if (pane === 'start') { title = T.party; words.append(h('p', { class: 'pt-hint', text: WELCOME.platform.codeNote })); a = [shareRow(party), main(T.boardParty, () => go({ kind: 'pvt', code: party, from: 'start' }))]; }
+    else if (pane === 'start') { title = T.party; words.append(h('p', { class: 'pt-hint', text: WELCOME.platform.codeNote })); a = [shareRow(party), main(T.boardParty, () => go({ kind: 'pvt', code: party, from: 'start' })), h('div', { class: 'pt-links' }, h('button', { type: 'button', class: 'pt-link', onclick: () => boarding('code') }, T.have), h('button', { type: 'button', class: 'pt-link', onclick: () => { planned = 0; planAll = false; boarding('plan'); } }, T.plan))]; }
     else if (pane === 'link') { title = T.party; a = [main(T.joinParty, () => go({ kind: 'pvt', code: party, from: 'link' }))]; }
     else if (pane === 'code') { title = T.codeTitle; setText(codeHint, T.codeHint); codeHint.classList.remove('bad'); codeIn.value = ''; words.append(codeIn, codeHint); focus = codeIn; const ok = () => { const c = codeOf(codeIn.value); if (!c) { setText(codeHint, T.codeBad); codeHint.classList.add('bad'); speak(T.codeBad, 3); codeIn.focus(); return; } party = c; boarding('link'); }; codeIn.onkeydown = e => { if (e.key === 'Enter') ok(); }; a = [main(T.joinParty, ok)]; }
     else if (pane === 'notice') { title = NOTICE.title; words.append(lines(NOTICE.lines), h('button', { type: 'button', class: 'pt-link', onclick: () => boarding('rules') }, HOUSE.title)); a = [main(NOTICE.yes, () => { rider.agreed = 1; join(); }), btn(NOTICE.no, () => boarding(want?.from || 'home'))]; }
     else if (pane === 'rules') { title = HOUSE.title; words.append(lines(HOUSE.lines)); a = [btn(T.back, () => boarding('notice'))]; }
     else if (pane === 'wait') { a = [h('p', { class: 'pt-wait' }, h('i', { 'aria-hidden': true }), h('span', { text: T.waiting })), btn(T.cancel, () => cancel())]; speak(T.waiting, 2); }
-    else { const [t, text, act, f] = { moved: [T.movedTitle, WELCOME.errors.otherTab, T.here, () => again()], version: [T.versionTitle, WELCOME.errors.version, T.reload, () => location.reload()], off: [T.offTitle, T.offText, T.retry, () => again()] }[pane]; title = t; words.append(h('p', { class: 'pt-say', text })); a = [main(act, f), btn(T.leave, () => api.close())]; speak(text, 3); }
+    else { const [t, text, act, f] = { moved: [T.movedTitle, WELCOME.errors.otherTab, T.here, () => again()], version: [T.versionTitle, WELCOME.errors.version, T.reload, () => location.reload()], off: [T.offTitle, T.offText, T.retry, () => again()] }[pane]; title = t; words.append(h('p', { class: 'pt-say', text })); a = [main(act, f), btn(T.leave, away)]; speak(text, 3); }
     boardPanel.title = title; boardPanel.focus = () => focus || (pane === 'wait' ? acts.lastChild : null); acts.replaceChildren(...a); sheet(boardPanel);
   }
   function paintTicket() {
@@ -353,7 +356,7 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
   const quiet = () => /[?&](live|shot|calm)\b/.test(location.search);
   const api = {
     root, ready, get aboard() { return riding(); }, on(t, f) { (L.get(t) || L.set(t, new Set()).get(t)).add(f); return () => L.get(t).delete(f); },
-    open(code) { if (quiet()) return; const from = document.activeElement; opened = true; root.hidden = false; emit('open'); ready.then(() => { if (!opened) return; if (riding()) return paint(); const l = readLink(code, S.now()); party = l.code; planned = l.dep > S.tripOf() ? l.dep : 0; boarding(planned ? 'later' : code && !/^dep=/.test(code) ? party ? 'link' : 'code' : 'home'); opener = from; if (code && !party && !/^dep=/.test(code)) { setText(codeHint, T.codeBad); codeHint.classList.add('bad'); } }); },
+    open(code) { if (quiet()) return; const from = document.activeElement; opened = true; root.hidden = false; emit('open'); ready.then(() => { if (!opened) return; if (riding()) return paint(); const l = readLink(code, S.now()); party = l.code; planned = l.dep > S.tripOf() ? l.dep : 0; const friends = code === 'friends'; if (friends) party = newCode(); first = planned ? 'later' : friends ? 'start' : code && !/^dep=/.test(code) ? party ? 'link' : 'code' : 'home'; boarding(first); opener = from; if (code && !party && !/^dep=/.test(code)) { setText(codeHint, T.codeBad); codeHint.classList.add('bad'); } }); },
     close() { if (!opened) return; const was = riding(); if (st.status !== 'idle') S.leave(); hide(); opened = false; hud.hidden = true; stampEl.hidden = true; muted.clear(); view = 'seat'; setTimeout(() => { if (!opened) root.hidden = true; }, 170); if (was) host.view?.('outside'); emit('close'); },
     show(id, from) { const p = { chart, menu, say: sayP, log: logP, voice: voiceP }[id]; if (!riding()) return; if (id === 'you') person(st.you.seat, from); else if (p) sheet(p, from); }, person,
     update() {
