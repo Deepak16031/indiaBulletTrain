@@ -3,7 +3,7 @@
 // The player gets what a phone shows: a picture, the words and the buttons on it. The game's state is read once, to know that the coach is ready, and never told.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { chromium } from 'playwright';
 const av = process.argv.slice(2), val = (k, d) => { const i = av.indexOf(`--${k}`); return i < 0 ? d : av[i + 1]; }, AT = val('at', ''), FROM = val('from', 'train'), /* --from start: the site's first screen instead of a seat in the train: a first-time visitor */ /* --at 2026-12-26T09:55:00Z: the page's clock starts there, e.g. early in a trip, so that the train does not arrive during the match */ url = val('url', 'http://localhost:5086').replace(/\/$/, ''), port = +val('port', 8960), name = val('name', 'Player'), speed = +val('speed', 1) || 1, dir = path.resolve(val('log', `tl-seat-${port}`));
-const W = 390, H = 844, STEP = 32, MOST = 6000, AFTER = { tap: 1500, tapAt: 2500, drag: 500 }, MOODS = ['happy', 'excited', 'tense', 'curious', 'neutral', 'confused', 'bored', 'annoyed', 'left-out'], KINDS = ['tap', 'tapAt', 'stick', 'drag', 'wait'];
+const W = 390, H = 844, STEP = 32, MOST = 6000, AFTER = { tap: 1500, hold: 500, tapAt: 2500, drag: 500 }, MOODS = ['happy', 'excited', 'tense', 'curious', 'neutral', 'confused', 'bored', 'annoyed', 'left-out'], KINDS = ['tap', 'hold', 'tapAt', 'stick', 'drag', 'wait'];
 fs.mkdirSync(`${dir}/shots`, { recursive: true }); const LOG = `${dir}/log.jsonl`; if (fs.existsSync(LOG)) { console.error(`${LOG} is there already: give each player a new folder`); process.exit(1); }
 const real0 = Date.now(), nap = ms => new Promise(r => setTimeout(r, ms)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), num = v => typeof v === 'number' && Number.isFinite(v), pair = v => Array.isArray(v) && v.length === 2 && v.every(num);
 const refuse = (text, more) => { throw Object.assign(new Error(text), { refused: true, more }); };
@@ -19,7 +19,7 @@ async function run(ms) { const t0 = Date.now(); let gone = 0; while (gone < Math
 
 async function board() {
   await p.clock.install(AT ? { time: new Date(AT) } : undefined); await p.goto(FROM === 'start' ? url : `${url}/#party`); await p.waitForFunction(() => window.LINE?.ready, null, { timeout: 90000 }); if (FROM === 'start') { await nap(2500); await p.clock.pauseAt(await p.evaluate(() => Date.now()) + 50); await animate(0); page0 = await p.evaluate(() => Date.now()); await run(200); return; }
-  const pt = p.locator('section.pt'); await nap(500); await pt.getByRole('button', { name: /^(Get on|Join)/ }).first().click({ timeout: 20000 }); await nap(400); const n = pt.getByRole('button', { name: /^Join the train/ }); if (await n.isVisible().catch(() => false)) await n.click();
+  const pt = p.locator('section.pt'); await nap(500); await pt.getByRole('button', { name: /^(Get on|Join)/ }).first().click({ timeout: 20000 }); await nap(400); const n = pt.getByRole('button', { name: /^Join the train/ }); if (await n.isVisible().catch(() => false)) await n.click(); /* older versions of the site ask once more */
   await p.waitForFunction(() => window.COACH?.session?.state.you && COACH.people[COACH.session.state.you.seat]?.on && COACH.cars.list[3].plan && COACH.cars.list[5].plan, null, { timeout: 60000 }); await nap(2500);
   await p.clock.pauseAt(await p.evaluate(() => Date.now()) + 50); await animate(0); page0 = await p.evaluate(() => Date.now()); await run(200);
 }
@@ -48,12 +48,13 @@ const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touch
 function check(o) {
   if (!o || typeof o !== 'object' || Array.isArray(o)) refuse('send a JSON object'); const k = KINDS.filter(q => o[q] !== undefined); if (k.length !== 1) refuse(`exactly one of: ${KINDS.join(', ')}`);
   if (typeof o.feel !== 'string' || !o.feel.trim()) refuse('feel is missing: a sentence in your own words'); if (!Number.isInteger(o.fun) || o.fun < 1 || o.fun > 5) refuse('fun is a whole number, 1 to 5'); if (!MOODS.includes(o.mood)) refuse(`mood is one of: ${MOODS.join(', ')}`); if (o.say !== undefined && typeof o.say !== 'string') refuse('say is a text');
-  const v = o[k[0]]; if (k[0] === 'tap' && (typeof v !== 'string' || !v.trim())) refuse('tap is the text of a button'); if (k[0] === 'tapAt' && !(pair(v) && v[0] >= 0 && v[0] < W && v[1] >= 0 && v[1] < H)) refuse(`tapAt is [x, y] on the screen, ${W} by ${H}`);
+  const v = o[k[0]]; if ((k[0] === 'tap' || k[0] === 'hold') && (typeof v !== 'string' || !v.trim())) refuse(`${k[0]} is the text of a button`); if (k[0] === 'hold' && !(num(o.ms) && o.ms > 0)) refuse('hold needs ms: how long the finger stays down'); if (k[0] === 'tapAt' && !(pair(v) && v[0] >= 0 && v[0] < W && v[1] >= 0 && v[1] < H)) refuse(`tapAt is [x, y] on the screen, ${W} by ${H}`);
   if (k[0] === 'stick' && !(pair(v) && v.every(q => Math.abs(q) <= 1) && num(o.ms) && o.ms > 0)) refuse('stick is [dx, dy], each -1 to 1, with ms'); if (k[0] === 'drag' && !(pair(v) && (o.at === undefined || pair(o.at)))) refuse('drag is [dx, dy] in points of the screen'); if (k[0] === 'wait' && !(num(v) && v > 0)) refuse('wait is a time in ms'); return k[0];
 }
 async function act(o) {
   const k = check(o), v = o[k];
-  if (k === 'tap') { const l = (await read()).buttons.filter(q => q.text !== '(icon)'), w = same(v), b = l.find(q => same(q.text) === w) || l.find(q => same(q.text).startsWith(w)); if (!b) refuse(`no button "${v}" on the screen`, { buttons: l.map(q => q.text) }); await p.touchscreen.tap(b.x, b.y); await run(AFTER.tap); return AFTER.tap; }
+  if (k === 'tap' || k === 'hold') { const l = (await read()).buttons.filter(q => q.text !== '(icon)'), w = same(v), b = l.find(q => same(q.text) === w) || l.find(q => same(q.text).startsWith(w)); if (!b) refuse(`no button "${v}" on the screen`, { buttons: l.map(q => q.text) });
+    if (k === 'hold') { const ms = clamp(o.ms, 1, MOST); await touch('touchStart', b.x, b.y); try { await run(ms); } finally { await touch('touchEnd'); } await run(AFTER.hold); return Math.round(ms) + AFTER.hold; } await p.touchscreen.tap(b.x, b.y); await run(AFTER.tap); return AFTER.tap; }
   if (k === 'tapAt') { await p.touchscreen.tap(v[0], v[1]); await run(AFTER.tapAt); return AFTER.tapAt; }
   if (k === 'wait') { const ms = clamp(v, 1, MOST); await run(ms); return Math.round(ms); }
   if (k === 'stick') {
@@ -67,7 +68,7 @@ async function act(o) {
 // ================================================================ HTTP: one request after the other
 const base = `http://127.0.0.1:${port}`, BRIEF = `You are ${name}. ${FROM === 'start' ? 'You hold a phone with a web page open on it, and you use it as yourself.' : 'You hold a phone with a game on it, and you play it as yourself.'}
 
-Time in the game stands still while you think. It only runs during your own action: a tap 1.5 s, a tap on the scene 2.5 s, a drag 0.5 s, the joystick and waiting as long as you say (6000 ms at most).
+Time in the game stands still while you think. It only runs during your own action: a tap 1.5 s, a tap on the scene 2.5 s, a drag 0.5 s, the joystick, holding a button and waiting as long as you say (6000 ms at most).
 
 LOOK (costs no time):
   curl -s ${base}/look
@@ -75,6 +76,7 @@ The answer has "shot", the path of a picture of the screen (${W} wide, ${H} high
 
 ACT (the answer is a new look). One thing at a time:
   curl -s -X POST ${base}/act -d '{"tap":"<text of a button>","feel":"...","fun":3,"mood":"curious"}'
+  curl -s -X POST ${base}/act -d '{"hold":"<text of a button>","ms":2500,"feel":"...","fun":3,"mood":"curious"}'   keep the button pressed that long, then let go
   curl -s -X POST ${base}/act -d '{"tapAt":[195,400],"feel":"...","fun":3,"mood":"curious"}'            touch the scene (or anything) at x,y
   curl -s -X POST ${base}/act -d '{"stick":[0,1],"ms":1500,"feel":"...","fun":3,"mood":"curious"}'      hold the joystick: [0,1] up, [0,-1] down, [1,0] right, [-1,0] left
   curl -s -X POST ${base}/act -d '{"drag":[120,0],"feel":"...","fun":3,"mood":"curious"}'               move a finger over the screen, in points: right and down are positive; "at":[x,y] says where it starts

@@ -7,7 +7,7 @@ It opens the party train in a muted, phone-sized Chrome, gets aboard, and lets a
     curl -s http://127.0.0.1:8960/brief      # give this text to the player
 
 - `GET /look`: picture, texts, buttons, clock
-- `POST /act`: one of `tap` (a button's text or how it begins), `tapAt`, `stick` + `ms`, `drag` (+ `at`), `wait`; always `feel`, `fun`, `mood`; `say` if wanted
+- `POST /act`: one of `tap` (a button's text or how it begins), `hold` + `ms` (the same, pressed and kept pressed, then 0.5 s), `tapAt`, `stick` + `ms`, `drag` (+ `at`), `wait`; always `feel`, `fun`, `mood`; `say` if wanted
 - `POST /survey` or `POST /quit`: ends it, the process exits
 
 The log is `<folder>/log.jsonl`, the pictures `<folder>/shots/NNN.png`. `pageTime` and `realTime` are ms.
