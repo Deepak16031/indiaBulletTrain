@@ -1,6 +1,23 @@
 # Chain pulling: spec
 
-## v3 (after the second pilot): the whole game
+## v4 (after the third pilot): what differs from v3
+
+**To learn:** "Eat with people. One friend stops the train. Shout until you know who. Then you are told."
+
+1. **Anybody can be the puller, every round.** A human, drawn afresh among all humans; the lot is halved for whoever has pulled. As many rounds as humans, at most 5 (alone: 3, you pull in the second). Before the ride the puller may pass the lot on, once a game, secretly.
+2. **The truth after every round**, caught or away, with all points.
+3. **No screen narrows it down.** Never a name in a sentence about the puller, and nothing about who had a turn. (Tested on every passenger's screen.)
+4. **A plate always works.** Offer one to anybody in your coach: both eat, both have oily hands until the stop, and the other one is told who it was. +2 for the giver, +1 with the same friend again or with a sim. Several plates at once are fine. Plates come before walking and before the pull, so hands always agree with the screens.
+5. **At the stop** the screen says what you were doing at that moment. Who was busy with somebody else, or with the chain, was handed a plate without seeing by whom.
+6. **Three coaches**, no halves. All start in the first two, no friend without another one. In the coach of the pull all are told it was there, the others that it was not theirs.
+7. **The first screen** is three plain sentences. Plates, hands and the chain are explained when they matter.
+
+Two humans: the other one is always the puller, so the sims judge. The rest is as in v3: at most 4 ride steps, pull from step 2, 3 steps to talk, one look each, caught only with more fingers than anybody else (-5 and the round's points), away +15.
+
+**Mutants.** `v4-m-idle` (boring): only waiting on the ride. `v4-m-oil` (unfair): eating leaves no oil.
+**Pairs.** `p-v4-v3`, `p-v4-idle`, `p-v4-oil` and the reverse orders. Next to a round of v3 the turns are v3's: two different pullers.
+
+## v3 (after the second pilot)
 
 **To learn:** "Share plates with people. One of your friends pulls the chain. Shout until you know who."
 

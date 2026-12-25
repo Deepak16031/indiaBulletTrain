@@ -4,6 +4,7 @@
 //   content.mjs  words          state.mjs    questions about the state
 //   round.mjs    the rules      screens.mjs  what each player sees
 //   ride3.mjs, screens3.mjs, bots3.mjs: the same for v3
+//   ride4.mjs, screens4.mjs: the same for v4, with the bots of v3
 //   bots.mjs     policies       measure.mjs  tags, metrics, intents
 //   variants.mjs numbers and switches
 import { humansOf } from './state.mjs';
