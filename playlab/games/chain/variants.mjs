@@ -20,7 +20,7 @@ const base = {
   watch: true, // true: a watcher sees the hand in the same coach and step; 'guard': blocks the chain in the next step; 'all': sees every hand in the train
   errands: true, // 'person': the plate is for somebody, who eats and gets oily hands
   errandMin: 2, // a plate goes at least this many coaches away
-  snackP: 0.33, // only without errands: hands are oily as often as in the baseline
+  snackP: 0.33, // only without errands: hands are oily as often as with them
   vagueGuard: true, // told is only the front or rear half of the train
   fog: false,
   clear: false, // the screens of v2: countdown, who is where, a memory of the ride
@@ -31,6 +31,7 @@ const base = {
 const v2 = {
   watch: 'guard',
   errands: 'person',
+  oilSteps: 1, // only who ate in the last step
   clear: true,
   passLot: true,
   // caught: the puller loses the chillar of the round and pays this. oneChai: at most one for the wrongly blamed.
@@ -52,7 +53,7 @@ const all = {
   'm-free-finger': mutant('pointing means less; nobody hesitates', { points: { ...base.points, wrong: 0 } }),
 
   v2: candidate('the ride is a chase after people, and every stop is argued to the end', v2),
-  'v2-m-idle': mutant('everybody is bored on the ride: there is nothing to choose', { ...v2, errands: false, watch: false }),
+  'v2-m-idle': mutant('everybody is bored on the ride: there is nothing to choose', { ...v2, errands: false, watch: false, snackP: 0.53 }),
   'v2-m-eye': mutant('the puller feels doomed: one watcher anywhere sees everything', { ...v2, watch: 'all' }),
 
   'p-v2-base': pair(['v2', 'baseline'], false, 'round 1 is better: fairer to the puller, a livelier ride'),

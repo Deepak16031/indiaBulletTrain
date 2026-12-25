@@ -5,8 +5,10 @@ import { createGame, playBotGame } from '../../lib/engine.mjs';
 import { makeRng } from '../../lib/rng.mjs';
 import * as rules from './rules.mjs';
 import { anything, bots } from './bots.mjs';
+import { playShared } from './sharing.mjs';
 
 const VARIANTS = Object.keys(rules.variants);
+const FIRST = VARIANTS.filter((v) => !v.startsWith('v2') && !v.startsWith('p-'));
 const NAMES = Array.from({ length: 8 }, (_, i) => `Guest${i + 1}`);
 const seatsOf = (n) => NAMES.slice(0, n).map((name, i) => ({ id: `p${i + 1}`, name }));
 
@@ -236,8 +238,8 @@ test('the roles rotate: a lone human takes turns, friends all get their share, a
 
 test('variants differ from the baseline only in what the spec says, and get the same deal', () => {
   const base = paramsOf(rules, 'baseline');
-  const changes = (v) => Object.fromEntries(Object.entries(paramsOf(rules, v)).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(base[key])));
-  assert.deepEqual(Object.fromEntries(VARIANTS.map((v) => [v, changes(v)])), {
+  const changes = (v) => Object.fromEntries(Object.entries(paramsOf(rules, v)).filter(([key, value]) => key !== 'rules' && JSON.stringify(value) !== JSON.stringify(base[key])));
+  assert.deepEqual(Object.fromEntries(FIRST.map((v) => [v, changes(v)])), {
     baseline: {},
     'no-watch': { watch: false },
     'exact-guard': { vagueGuard: false },
@@ -246,11 +248,16 @@ test('variants differ from the baseline only in what the spec says, and get the 
     'm-fog': { fog: true },
     'm-free-finger': { points: { ...base.points, wrong: 0 } },
   });
+  const v2 = paramsOf(rules, 'v2');
+  const fromV2 = (v) => Object.fromEntries(Object.entries(paramsOf(rules, v)).filter(([key, value]) => key !== 'rules' && JSON.stringify(value) !== JSON.stringify(v2[key])));
+  assert.deepEqual(fromV2('v2-m-idle'), { errands: false, watch: false, snackP: 0.53 });
+  assert.deepEqual(fromV2('v2-m-eye'), { watch: 'all' });
   const deal = (v) => {
     const { puller, coaches, people } = rules.setup({ players: seatsOf(4), seed: 3, params: paramsOf(rules, v) });
     return [puller, coaches, Object.values(people).map((p) => [p.name, p.coach, p.errand])];
   };
-  for (const v of VARIANTS) assert.deepEqual(deal(v), deal('baseline'));
+  for (const v of FIRST) assert.deepEqual(deal(v), deal('baseline'));
+  for (const v of VARIANTS) assert.equal(deal(v)[0], deal('baseline')[0], 'the same puller everywhere');
 });
 
 test('the mutants are broken in the way they should be', () => {
@@ -282,4 +289,109 @@ test('the spectator sees everybody in a coach that exists', () => {
     for (const p of people) assert.ok(places.some((c) => c.id === p.place));
     assert.equal(people.filter((p) => p.badges.includes('CHAIN PULLER')).length, 1);
   } });
+});
+
+// ---------- v2 ----------
+
+const scene2 = (more = {}) => {
+  // Plates for somebody far away who does not move, so that nobody is fed by accident.
+  const setup = (s) => {
+    for (const p of Object.values(s.people)) p.errand = p.coach < 2 ? 'p8' : 'p1';
+    more.setup?.(s);
+  };
+  return scene({ variant: 'v2', ...more, setup });
+};
+
+test('v2: a guard is seen by all in the coach and blocks the chain for exactly the next step', () => {
+  let state = act(scene2(), { p2: 'watch' }).state;
+  assert.ok(!ids(state, 'p1').includes('pull'));
+  assert.match(rules.view(state, 'p1').screen, /Guest2 stands at the chain here: you cannot pull in this step/);
+  assert.match(rules.view(state, 'p3').screen, /Guest2 stands at the chain here/);
+  assert.doesNotMatch(rules.view(state, 'p5').screen, /stands at the chain/);
+  state = act(state).state;
+  assert.ok(ids(state, 'p1').includes('pull'));
+  assert.match(rules.view(state, 'p1').screen, /You can PULL here now/);
+});
+
+test('v2: watching in the very step of the pull shows nobody the hand; in v2-m-eye it does, from any coach', () => {
+  const pulled = act(scene2(), { p1: 'pull', p2: 'watch' }).state;
+  assert.deepEqual(pulled.stop.seenBy, []);
+  assert.doesNotMatch(rules.view(pulled, 'p2').screen, /SAW/);
+  const eye = act(scene({ variant: 'v2-m-eye' }), { p1: 'pull', p8: 'watch' }).state;
+  assert.match(rules.view(eye, 'p8').screen, /You SAW Guest1 pull it/);
+});
+
+test('v2: a plate is handed over in the same coach or in the door; only who eats is oily, for one step', () => {
+  const start = scene2({ setup: (s) => { s.people.p4.errand = 'p5'; s.people.p5.errand = 'p1'; } });
+  for (const wanted of [{ p4: 'right' }, { p5: 'left' }, { p4: 'right', p5: 'left' }]) {
+    const { state } = act(start, wanted);
+    assert.equal(state.people.p4.chillar, 1);
+    assert.deepEqual([state.people.p4.oily, state.people.p5.oily], [false, true]);
+    assert.deepEqual(state.people.p4.sawDeliver, ['Guest5']);
+    assert.notEqual(state.people.p4.errand, null);
+  }
+  const later = run(start, { p4: 'right' }, { p4: 'left' });
+  assert.ok(!later.people.p5.oily || later.stats.delivered > 1);
+});
+
+test('v2: the lot can be passed on once a game, only before the ride, and nobody else can tell', () => {
+  const start = scene2({ step: 0 });
+  assert.ok(ids(start, 'p1').includes('pass'));
+  assert.ok(!ids(start, 'p2').includes('pass'));
+  const passed = act(start, { p1: 'pass' }).state;
+  const kept = act(start).state;
+  assert.notEqual(passed.puller, 'p1');
+  for (const id of passed.humans) {
+    if (id === 'p1' || id === passed.puller) continue;
+    assert.deepEqual(rules.view(passed, id), rules.view(kept, id));
+  }
+  assert.match(rules.view(passed, 'p1').screen, /You are a PASSENGER/);
+  assert.doesNotMatch(rules.view(passed, 'p1').screen, new RegExp(`${passed.people[passed.puller].name}.*puller now`));
+  if (passed.humans.includes(passed.puller)) assert.match(rules.view(passed, passed.puller).screen, /passed on to you/);
+  assert.ok(!ids(passed, passed.puller).includes('pass'), 'not in the next step');
+  assert.ok(!ids(scene2({ step: 0, setup: (s) => { s.people.p1.passed = true; } }), 'p1').includes('pass'), 'once a game');
+});
+
+test('v2: who is caught loses the round and pays; nobody can earn as much as who gets away', () => {
+  const ready = (more) => run(scene2(more), { p1: 'pull' }, {}, {});
+  const { points } = paramsOf(rules, 'v2');
+  const caught = act(ready({ setup: (s) => { s.people.p1.chillar = 4; } }), { p2: 'point:Guest1' }).state;
+  assert.equal(caught.people.p1.chillar, points.caught);
+  const away = act(ready(), { p2: 'point:Guest3', p4: 'point:Guest3', p5: 'point:Guest1' }).state;
+  assert.equal(away.people.p1.chillar, points.away);
+  assert.equal(away.people.p3.chillar, 2, 'one chai, however many fingers');
+  // At most five plates before the last step, a right finger and a chai.
+  assert.ok(points.away + points.wrong > 5 * points.deliver + points.right + 2);
+});
+
+test('v2: the screens say from which step, who is where, that sims can pull, and what oil means', () => {
+  const first = rules.view(scene2({ step: 0 }), 'p2').screen;
+  assert.match(first, /work from step 3: in 2 steps/);
+  assert.match(first, /one of the other 7: a friend, or a simulated passenger/);
+  assert.match(first, /FRONT HALF \[[^\]]*: YOU, Guest1, Guest3\]/);
+  const stopped = run(scene2(), { p1: 'pull' }, { p2: 'look:Guest1', p3: 'look:Guest4' });
+  const { screen } = rules.view(stopped, 'p2');
+  assert.match(screen, /CLEAN, so innocent: Guest4\. OILY, from the chain or from pakoras, proves nothing alone: Guest1/);
+  assert.match(screen, /Your ride: with /);
+  assert.match(screen, /You saw no hand at a chain/);
+});
+
+test('a pair plays each round under its own rules and says so only in the tags', () => {
+  const pairs = VARIANTS.filter((v) => v.startsWith('p-'));
+  assert.equal(pairs.length, 6);
+  for (const v of pairs) {
+    const seen = [];
+    const { rounds } = rules.variants[v].params;
+    assert.ok(VARIANTS.includes(`p-${v.split('-')[2]}-${v.split('-')[1]}`), 'both orders');
+    fuzz({ variant: v, players: 4, seed: 3, onState: (s) => {
+      seen[s.round - 1] = rules.tags(s).rules;
+      if (s.phase === 'ride') assert.match(rules.view(s, 'p1').screen, new RegExp(`Round ${s.round} of 2`));
+    } });
+    assert.deepEqual(seen, rounds);
+  }
+});
+
+test('full sharing uses the screens of passengers only, and is played to the end', () => {
+  const { stops, away } = playShared({ rules, variant: 'v2', players: 4, games: 30 });
+  assert.ok(stops > 80 && away > 10 && away < 70, `${away} of ${stops}`);
 });

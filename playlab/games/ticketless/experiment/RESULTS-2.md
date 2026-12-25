@@ -1,6 +1,6 @@
 # Ticketless feel test, second experiment: what happened
 
-26 December 2026. 28 games, 112 players, all games finished, all 112 gave a preference. The plan is `PREREGISTRATION-2.md`, committed before the first game. Tables and every reason given: `RESULTS-2-tables.md` (`analyse2.mjs`); logs in `runs2/`. `roles2.mjs` is an extra look that was not in the plan.
+25 December 2026. 28 games, 112 players, all games finished, all 112 gave a preference. The plan is `PREREGISTRATION-2.md`, committed before the first game. Tables and every reason given: `RESULTS-2-tables.md` (`analyse2.mjs`); logs in `runs2/`. `roles2.mjs` is an extra look that was not in the plan.
 
 ## Verdict
 **By the rule written down beforehand, the panel failed the trust check again: 2 of 4 broken variants met their prediction; 3 were needed.** We do not re-score it. But the two misses are of different kinds, and the experiment says much more than the first one did.
@@ -17,7 +17,7 @@
 | Q8 | The two models agree on direction where a prediction was met | **Held.** Waits: Opus 6 to 2, Sonnet 7 to 1. Sit-out: 1 to 0 and 4 to 0. |
 
 ## The two misses
-**Cryptic screens: a fault in our plan, not blindness in the panel.** Every one of the 16 players quit during the cryptic round, and nobody quit in any other round of the whole experiment. Mean fun was 1.61 against 3.41, and 91% of moves were negative. But in the 8 games' halves where the cryptic round came first, the players had left before the normal round began, had nothing to compare, and correctly answered "same". The 8 who saw both rounds all preferred the normal one. Our measure could not register the strongest reaction there is. A plan must say what a quit counts as; ours did not.
+**Cryptic screens: a fault in our plan, not blindness in the panel.** Every one of the 16 players quit during the cryptic round, and nobody quit in any other round of the whole experiment. Mean fun was 1.61 against 3.41, and 91% of moves were negative. But in the 8 games' halves where the cryptic round came first, the players had left before the normal round began and had nothing to compare: 7 answered "same" and 1 named the only round she had played. The 8 who saw both rounds all preferred the normal one. Our measure could not register the strongest reaction there is. A plan must say what a quit counts as; ours did not.
 
 **X-ray TT: our guess about what is worse was wrong again.** A rider cannot see that the TT sees everything. What riders felt was the round itself: shorter (55 s against 73), 0 wrong checks. Their choices followed something else (next section). Three of the four TTs, who did see the difference, preferred the normal round: "the names were on my screen, so it was only a chase" (Dev). The panel did notice the fault, in the one seat from which it is visible, and we had declined to predict that seat.
 
@@ -44,12 +44,13 @@ By our own rule this is no evidence. As designers we take it as a lead: **passin
 ## What this says about the method
 - **Comparison beats rating.** The first experiment's per-move ratings could not separate a round of waiting from a normal one. Here 13 of 16 chose correctly, with the reason in their own words ("round 2 kept going dark and I just sat there").
 - **Two models of similar strength behave alike** (fun 3.37 and 3.50; 8 quits each, all in cryptic rounds), unlike the pair in the first experiment.
-- **A broken variant is a claim about people.** In two experiments, four of the seven variants we called worse were not felt as worse from the seat we asked. Each time the reason was the same: the fault did not reach that player. A variant should name the seat that meets the fault, and only that seat should count.
+- **A broken variant is a claim about people.** Of the seven tests of gross faults in the two experiments, four did not register as worse from the seat and by the measure we had chosen: blind TT, big train, cryptic and x-ray. The reasons differ: the x-ray fault cannot be seen from a rider's seat; the blind TT met the fault and enjoyed reading people instead; the cryptic fault was felt by everybody and lost by our scoring; for the big train we have no clear reason. A variant should name the seat that meets the fault, and only that seat should count.
 - **Things that vary between rounds for other reasons must be held still or dealt in balance**: here the ticket. The next plan deals each rider the same ticket state in both rounds.
 - **A quit is an answer.** It must be scored in the plan.
 
 ## Departures from the plan
 - The role analysis (`roles2.mjs`), the per-order split and the count of quits per round are additions made after seeing the data.
+- The plan's first line gives 26 December as its date. That was a slip: it was committed on 25 December at 23:36 IST (`db24d4c`), before the first game.
 - No game was dropped or re-run.
 
 ## What this cannot show

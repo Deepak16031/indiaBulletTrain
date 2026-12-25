@@ -6,7 +6,7 @@
 **By the rule written down beforehand, the panel failed the trust check.** It rated one of the three grossly broken variants worse than the normal game (caught players who must sit out), and did not rate the other two worse (a TT with no clues; a train of eight coaches). So its ratings cannot be used to choose between the candidate designs, and we do not use them for that.
 
 Three things were learned that are worth more than a pass would have been:
-1. **Which AI model plays matters far more than which game is played.** The smaller model's players quit 29 times in 64 games; the larger model's players quit twice. The spread between models (fun 2.55 against 3.54) is five times the largest spread between conditions.
+1. **Which AI model plays matters far more than which game is played.** The smaller model's players quit 29 times in 64 games; the larger model's players quit twice. The spread between models (fun 2.55 against 3.54, a gap of 0.99) is about three and a half times the spread between the highest and lowest condition (3.19 and 2.91, a gap of 0.28).
 2. **Feelings did not move, but behaviour did.** In the two variants the panel "did not notice", the TT's checks were wrong much more often (42% and 50%, against 27% and 31% in the two normal runs). What the players did carried the signal that what they said they felt did not.
 3. **The two unnoticed variants may not be worse to play.** The diaries show why: a TT without hiccups read the people instead ("Meera ran the second I sat there", "Kabir talks way too much, so I'm using my last check on him") and enjoyed it. Nobody has shown that people would find these variants worse. Only the sit-out variant rests on a fault that is known from games played by people.
 
@@ -33,6 +33,8 @@ The same persona behaves like two different people. "Arjun" (reads nothing, clos
 - The larger model sits near the ceiling on "would play again" (88% in most conditions), but its fun and moods do move: sit-out 3.21 and 26% negative, against 3.40 and 3.64 fun, 14% and 7% negative in the normal runs. "Again" fell to 63% in both unnoticed variants (5 of 8 against 7 of 8): too few to count.
 
 ## What the players did, per condition (both rounds of four games)
+Shares here are pooled over all checks of a condition; `RESULTS-tables.md` averages the four games' shares, which gives slightly different numbers (for example 38% where this table has 31%).
+
 | condition | catches | wrong checks | share wrong | seconds a round | moves with talk |
 |---|---|---|---|---|---|
 | normal (first run) | 8 | 3 | 27% | 79 | 80% |

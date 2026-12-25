@@ -1,5 +1,7 @@
 # playlab
 
+What we found when we tested the lab on itself, twice, with the plans written down first: [PAPER.md](PAPER.md). Short version: the panel of AI players failed its trust check both times, and the failures taught more than a pass would have.
+
 Feel tests for multiplayer game rules, before any graphics exist.
 
 - A game's rules are one pure module: no pictures, no network, only what each player sees as text.
