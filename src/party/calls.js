@@ -330,7 +330,7 @@ export function makeCalls({ session: S, host = {}, stage = null }) {
     if (m.pay > 0) sound('coin'); outcome = { o, at: performance.now(), k: cur?.c.kind === 'react' && cur.state === 'done' ? cur : null }; tellOutcome();
   }
   function tellOutcome() { const { o, k } = outcome; say(`${o.word}. ${o.line}`); if (k && k === cur) { const v = resultView(o); k.view.replaceWith(v); k.view = v; stay(k, HOLD_LONG); } else note(o); }
-  const chip = h('button', { type: 'button', class: 'pc-chip', hidden: true, 'aria-expanded': 'false', 'aria-label': T.yours, onclick: () => panel(sheet.hidden) }, pict('ticket'), h('i', { class: 'pc-new', hidden: true }));
+  const chip = h('button', { type: 'button', class: 'pc-chip', hidden: true, 'aria-expanded': 'false', 'aria-label': T.yours, onclick: () => panel(sheet.hidden) }, pict('ticket'), h('span', { text: T.yours }), h('i', { class: 'pc-new', hidden: true }));
   const sheet = h('div', { class: 'pc-sheet', hidden: true, role: 'dialog', 'aria-label': T.yours, tabindex: '-1' }), side = h('div', { class: 'pc-side' }, chip);
   function panel(on) {
     const y = st.you?.ticket; if (!y?.tk) on = false; if (sheet.hidden === !on) return;
