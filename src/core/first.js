@@ -55,7 +55,7 @@ export const CODE = {
   "src/world/site_ambient.js": 3.5,
   "src/world/post.js": 8,
   "src/world/site_facts.js": 1.2,
-  "src/ui/ui.js": 8.4,
+  "src/ui/ui.js": 8.5,
   "src/ui/dom.js": 2.1,
   "src/ui/route.js": 1.2,
   "src/ui/places.js": 3.2,
