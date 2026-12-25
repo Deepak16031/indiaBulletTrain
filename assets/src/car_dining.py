@@ -132,7 +132,7 @@ def kitchen(p, d):
     for z, r, m_ in ((-9.15, .15, 'copper'), (-9.68, .18, 'ink')):
         q = Part(); lathe(q, [(0, 0), (0, r*.8), (.05, r), (.052, r*.96), (.012, r*.75), (.010, 0)], (0, 0, 0), 'Y', m_, 14, 40); p.merge(q, T4((1.15, y - .14 - r, z), rz(90))); rod(p, (1.15, y - .02, z), (1.15, y - .16, z), .010, 'wood_d', 5)
     signboard(p, 'KITCHEN', -2.75, 1.45)
-    for z in (-4.95, -7.6, -10.0): pendant(p, .10, 3.86, z, .19, ('chilli', 'turmeric', 'chilli')[0 if z > -6 else 1 if z > -9 else 2], 1.2)
+    for z in (-4.95, -7.0, -9.0): pendant(p, .10, 3.86, z, .19, ('chilli', 'turmeric', 'chilli')[0 if z > -6 else 1 if z > -8 else 2], 1.2)
 
 def window_table(p):
     zc = -4.45; table(-1.68, zc, TT, .36); cush(p, at(-1.68, .385, zc), (1.10, .07, .66), 'top', .03, .16, n=3); lathe(p, [(0, .24), (.03, .24), (.06, .10), (.30, .08), (.35, .16)], at(-1.70, 0, zc), 'Y', 'bench', 12, 45); block(-2.26, zc - .33, -1.13, zc + .33)

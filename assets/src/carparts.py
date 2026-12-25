@@ -30,7 +30,7 @@ def bunting(p, a, b, sag, n, cols, h=.15, w=None):
 def bulbs(p, a, b, sag, n, r=.030, every=3, pw=.5, mats=('bulb',)):
     """A string of lights. Every third one lights the room."""
     a, b = V3(*a), V3(*b); f = lambda t: a + (b - a)*t - [0, sag*4*t*(1 - t), 0]; tube(p, [f(i/8) for i in range(9)], .006, 'ink', 3, caps=False)
-    for i in range(n): c = f((i + .5)/n) - [0, .03, 0]; bead(p, c, r, mats[i % len(mats)], 6, 3); (lamp(c - [0, .05, 0], (0, -1, 0), pw) if i % every == every//2 else None)
+    for i in range(n): c = f((i + .5)/n) - [0, .03, 0]; bead(p, c, r, mats[i % len(mats)], 8, 5); (lamp(c - [0, .05, 0], (0, -1, 0), pw) if i % every == every//2 else None)
 def signboard(p, s, z, w, x=0., y=3.88):
     """The yellow station board of the Adda, black letters on both sides."""
     box(p, (x, y, z), (w, .30, .05), 'yellow', .02)
@@ -125,7 +125,7 @@ def doubles():
         v, nn, t, m = n['arr']; k = np.concatenate([np.round(v/1e-4), np.round(nn*400)], 1).astype(np.int64); _, u = np.unique(k, axis=0, return_inverse=True); u = np.asarray(u).ravel()[t]; s = np.sort(u, 1); flat_ = (s[:, 0] == s[:, 1]) | (s[:, 1] == s[:, 2]); _, first, cnt = np.unique(s, axis=0, return_index=True, return_counts=True); two = first[cnt > 1]
         for w, what in ((np.nonzero(flat_)[0], 'empty'), (two, 'double')):
             if len(w): print(f'  {n["name"]}: {len(w)} {what} triangles:', ', '.join(f'{n["part"].names[m[i]]} {np.round(v[t[i][0]], 2).tolist()}' for i in w[:4]))
-        k = np.ones(len(t), bool); k[flat_] = False; n['arr'] = (v, nn, t[k], m[k])
+        k = np.ones(len(t), bool); k[flat_] = False; k[np.setdiff1d(np.nonzero(~flat_)[0], first)] = False; n['arr'] = (v, nn, t[k], m[k])
 def bake():
     r = _bake(); check(r[1]); doubles(); return r
 L.bake = bake
