@@ -806,7 +806,7 @@ export const TICKETLESS = freeze({
     again: 'Again', more: 'Play another match', leave: 'Leave', in: 'You are in. Next round in {sec}.', wait: 'Next round in {sec}', waitLast: 'This closes in {sec}',
     parts: { stamp: 'Stamps', team: 'A ticketless rider got away', samosa: 'Samosa for a tip', catch: 'Catches', all: 'All ticketless riders caught', wrong: 'Wrong checks' }, nothing: 'Nothing this time',
   },
-  errors: { playing: 'Not during a round of Ticketless.', few: 'Ticketless needs at least two riders.', late: 'The train arrives soon. Play on the next trip.', far: 'Too far away. Walk closer.', early: 'Not yet. Give it a moment.', spent: 'You have used that up for this round.', phase: 'That does not work right now.', shared: 'Ticketless is for friends. Leave, tap Bring friends, send them the link.' },
+  errors: { playing: 'Not during a round of Ticketless.', few: 'Ticketless needs at least two riders.', late: 'The train arrives soon. Play on the next trip.', far: 'Too far away. Walk closer.', early: 'Not yet. Give it a moment.', spent: 'You have used that up for this round.', phase: 'That does not work right now.', shared: 'Ticketless is for friends. Leave, tap Bring friends, send them the link.', shut: 'This door is shut. Wait until it opens.' },
 });
 
 // ---------------------------------------------------------------------------------------------------- helpers
