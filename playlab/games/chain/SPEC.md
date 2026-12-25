@@ -165,3 +165,13 @@ From step 3 the puller can pull the chain where they stand. The train stops for 
 
 **Alternatives.** `no-watch`: no watching. `exact-guard`: the exact coach is told.
 **Mutants.** `m-no-errand` (boring): all sit until the stop, pakoras are passed round. `m-red-hands` (unfair): pakoras leave no oil. `m-fog` (confusing): the named half and the looks are random, and nobody is told. `m-free-finger` (subtle): a wrong finger costs nothing.
+
+## Pilots of v6 (26 December 2026) and what to change when it is built
+Four games with eight AI personas (two of `v6`, one `p-v6-v4`, one `p-v4-v6`; logs in `pilot-runs/`, the four newest). 16 of 16 would play again, 15 of 16 would tell a friend, fun 3.7 to 4.0, pullers away in 5 of 14 rounds. Back to back, 7 of 8 preferred whichever round came second, so these games do not tell v6 from v4. This is what AI players said; no person has played.
+
+What every version kept failing at, and what to do about it in the 3D train:
+- **The passenger's ride.** "I just press share on whoever is new, there's nothing to decide." Sixteen of twenty pilot games name it. In 3D, walking and seeing who is where is itself the activity: keep the ride to 20 to 30 seconds and drop plate points if nobody misses them.
+- **Points nobody follows.** "Who gets chai and minus and plus, I did not follow." Build it with three numbers only: a right finger +5, a wrong finger -2, a puller who gets away +15.
+- **The puller's seat is the game.** In every back-to-back game people preferred the round in which they pulled; "I never got to be the puller" is the commonest complaint after the ride. Play as many rounds as there are people plus one, and show nobody's turn count.
+- **The penalty should be seen.** "Only an announcement, I wanted costumes or something stupid." Give a caught puller a silly hat for the next round.
+- **Passing the lot** was used by the one persona who hates lying and puzzled two others. Keep it, as one plain button on the puller's first screen: "Not me, please".
