@@ -57,7 +57,7 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
   let cur = { main: null, side: [] }, target = 0, stand = null, sentStamp = 0, stampAt = -1e4, off = -1e4; const lock = {}; // lock: just pressed, the answer is on its way
   const free = k => !(lock[k] > performance.now()), take = (k, o) => { lock[k] = performance.now() + 900; say(o); paint(); };
   let friendAt = 0, friend = 0, gaveTo = ''; // the nearest rider who could have my ticket
-  function bareNear(d0 = PASS_D) { const y = you(), me = person(seat()); let best = 0; if (y?.pass && me) for (const n of y.wt) { const d = active(n) && n !== seat() ? apart(me, person(n)) : Infinity; if (d <= d0) { d0 = d; best = n; } } return best; }
+  function bareNear(d0 = PASS_D) { const y = you(), me = person(seat()); let best = 0; if (y?.pass && me) for (const n of y.wt) { const d = active(n) && n !== seat() && T().ring?.seat !== n ? apart(me, person(n)) : Infinity; if (d <= d0) { d0 = d; best = n; } } return best; }
   const measure = n => { const a = person(seat()), b = person(n); return a && b ? { d: Math.round(apart(a, b) * 10) / 10 } : {}; };
   function handOver(q) { if (!q || !free('pass')) return; gaveTo = called(q); take('pass', { do: 'pass', seat: q, ...measure(q) }); }
   let held = -1e4, blockAsk = -1e4; // my last door by the engine's clock, and when I asked for one
@@ -101,7 +101,7 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
     if (y.caught) { if (stand) { out.main = go; out.side = [block]; } else { out.main = block; out.side = [c && go]; } out.side = out.side.filter(Boolean); return out; }
     if (has) { // the job is to help: the door, or your ticket when somebody without one stands beside you. Stamps are small change
       const f = y.pass ? friend : 0, ready = performance.now() - friendAt > 700; /* it has just taken the place of the door: not for a tap that was meant for that */ out.main = stand ? go : f ? { id: 'pass', b: B.give, sub: fill(B.giveTo, { who: called(f) }), on: ready && free('pass'), run: () => handOver(f) } : block;
-      out.side = [f && !stand && block, y.fakes > 0 && fake, !stand && c && { ...go, b: B.stampSmall, sub: shutFor ? go.sub : fill(B.stampIn, { coach: coachName(c), pay: PAY.stamp }) }, y.bolt && bolt, y.tip && tip].filter(o => o && o.id !== out.main.id); return out;
+      out.side = [f && !stand && block, !f && y.fakes > 0 && fake, !f && !stand && c && { ...go, b: B.stampSmall, sub: shutFor ? go.sub : fill(B.stampIn, { coach: coachName(c), pay: PAY.stamp }) }, y.bolt && bolt, y.tip && tip].filter(o => o && o.id !== out.main.id); return out;
     }
     if (mine) out.main = y.bolt ? { ...bolt, b: B.run, hot: true } : { id: 'off', b: B.off, sub: B.offWhy, on: true, hot: true, run: () => runOff(9, 3) }; else out.main = go;
     out.side = [c && go, y.bolt && bolt, y.tip && tip].filter(o => o && o.id !== out.main.id); return out;
