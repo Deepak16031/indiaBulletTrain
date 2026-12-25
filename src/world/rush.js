@@ -40,7 +40,7 @@ export function postMaterial(m) { const c = m.clone(); c.name = m.name; c.vertex
 // vPost: how thick the part is along the line, and where across the smear we are, -1 to 1
 // and how long the smear is from here: straight ahead a mast grows but does not cross the picture, and stays solid
 export const POST = `{ vec4 at = modelMatrix * instanceMatrix * vec4( 5.42, 0.0, 0.0, 1.0 ); vec2 to = normalize( at.xz - cameraPosition.xz ), go = normalize( ( modelMatrix * instanceMatrix )[ 2 ].xz ); float w = position.x > 5.1 && position.x < 5.75 ? 0.30 : 0.09, l = uSmear * abs( to.x * go.y - to.y * go.x ); transformed.z += sign( position.z ) * 0.5 * l; vPost = vec3( w, sign( position.z ), l ); }`,
-  FADE = 'float post = vPost.x / ( vPost.x + vPost.z ); post = mix( post, post * 1.5 * ( 1.0 - vPost.y * vPost.y * 0.9 ), smoothstep( 0.0, 0.3, vPost.z ) );';
+  FADE = 'vec3 pq = clamp( vPost, vec3( 0.09, - 1.0, 0.0 ), vec3( 0.3, 1.0, 2.0 ) ); /* at the rim of an arm thinner than a pixel the value runs far past its ends */ float post = pq.x / ( pq.x + pq.z ); post = mix( post, post * 1.5 * ( 1.0 - pq.y * pq.y * 0.9 ), smoothstep( 0.0, 0.3, pq.z ) );';
 
 // ---- the other train: whole cars in two draws. Its colours are averaged along its length by the same rule
 export function createPassing(ctx, kit, T, TRACK) {
