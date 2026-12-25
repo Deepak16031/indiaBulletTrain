@@ -10,17 +10,17 @@
 // The map has no name in the address; "#line" is the same place.
 let go = null, n = 0 /* steps behind this one that belong to the page */, at = 'line', undo = null, quiet = false;
 const read = () => { try { return decodeURIComponent(location.hash.slice(1)) || 'line'; } catch { return 'line'; } }, url = id => id === 'line' ? location.pathname + location.search : `#${id}`;
-const write = (how, to) => { try { history[`${how}State`]({ n }, '', to); return true; } catch { return false; } }; // some frames refuse a history: then every cross leads to the map
+const write = (how, to, inner = !!undo) => { try { history[`${how}State`](inner ? { n, inner } : { n }, '', to); return true; } catch { return false; } }; // some frames refuse a history: then every cross leads to the map
 export const on = () => !!go, id = () => read(), deep = () => !!undo;
 // the party writes its code into the address by itself (src/party/index.js) and knows nothing of the count: it is put back here
 export function stamp() { if (go && history.state?.n !== n) { at = read(); write('replace', location.href); } }
-export function start(f) { go = f; at = read(); n = history.state?.n || 0; stamp(); addEventListener('popstate', moved); addEventListener('hashchange', moved); }
+export function start(f) { go = f; at = read(); n = history.state?.n || 0; stamp(); addEventListener('popstate', moved); addEventListener('hashchange', moved); if (history.state?.inner && n > 0) { quiet = true; history.back(); } /* loaded again on a step inside the card or the coach: what it would undo is gone */ }
 function moved() { // popstate and hashchange both come for one move: the second finds nothing new
   const was = at, m = n, k = history.state?.n; if (k === undefined) { n++; write('replace', location.href); /* a link that was tapped or typed */ } else n = k; at = read();
   if (quiet) { const q = quiet; quiet = false; if (typeof q === 'function') q(); return; } const f = undo; undo = null; if (at !== was) go(at); else if (f) f(); else if (n < m && n > 0) history.back(); // two entries for one place: the second is no step
 }
 export function set(to, how = 'push') { to ||= 'line'; if (!go || to === read()) return; if (undo) { undo = null; how = 'replace'; } if (how === 'push') { n++; if (!write('push', url(to))) n--; } else write('replace', url(to)); at = to; }
-export function step(f) { if (!go) return; if (!undo) { n++; if (!write('push', location.href)) { n--; return; } } undo = f; }
+export function step(f) { if (!go) return; if (!undo) { n++; if (!write('push', location.href, true)) { n--; return; } } undo = f; }
 export function unstep() { if (!undo) return; undo = null; quiet = true; history.back(); }
 export function out() { if (!undo) return back(); undo = null; if (n > 1) return history.go(-2); quiet = () => { set('line', 'replace'); go('line'); }; history.back(); }
 export function jump(to) { set(to, 'replace'); go(to); }
