@@ -54,7 +54,7 @@ const T = {
   next: 'Next', arriving: 'Arriving', standing: 'Now at', chillar: '{n} chillar', play: 'play money', inTime: 'in {time}', kmh: '{n} km/h', arrived: 'Arrived',
   you: 'You', bay: 'Your bay', seat: 'Seat {n}', simPerson: 'Simulated passenger, played by the computer. A person who boards takes this seat.', noJob: 'No job right now', ridesAs: 'On duty as {role}',
   order: 'Order', chart: 'Chart', say: 'Say', voice: 'Voice', mic: { off: 'Mic off', asking: 'Asking', on: 'Mic on', held: 'Paused', denied: 'Blocked', none: 'No mic', error: 'Mic' }, job: 'Take a job', jobNext: '{role} in {time}', jobDrawn: '{role}, hand up', jobSoon: '{role}, soon',
-  views: { seat: 'Inside', outside: 'Outside', cab: 'Cab' }, react: 'React', invite: 'Invite', walk: 'Tap the floor to walk, tap a seat to sit.', walkKeys: 'Walk with W A S D, or click the floor. Click a seat to sit.', view: 'View: {now}. Change to {next}', viewGroup: 'View',
+  views: { seat: 'Inside', outside: 'Outside', cab: 'Cab' }, react: 'React', invite: 'Invite', walk: 'Tap the floor to walk, tap a seat to sit. The doors lead to the other coaches.', walkKeys: 'Walk with W A S D, or click the floor. Click a seat to sit. The doors lead to the other coaches.', view: 'View: {now}. Change to {next}', viewGroup: 'View',
   chartTitle: 'Reservation chart', crew: 'Crew', riders: 'Passengers', prepared: 'Chart prepared', drawn: 'The first crew is drawn in {time}', simStaff: 'Simulated staff', left: '{time} left', free: 'Free now', raise: 'Raise hand', lower: 'Lower hand', down: 'Step down', nextYou: 'You’re next, about {time}', soon: 'You’re next, any moment', handUp: 'Your hand is up', wait1: '1 waiting', waitN: '{n} waiting', lock: 'Back in {time}', awayNow: 'Away for a moment', log: 'Coach log', logEmpty: 'Nothing has happened yet.',
   menuTitle: 'Pantry menu', forBay: 'Chai for the bay', forBayN: '{n} glasses', yours: 'On the way', treat: '{item} for the bay', stock: '{n} left', sold: 'Sold out', purse: 'You have {n} chillar', served: '{item}: {line}', ordered: 'Order sent to the pantry',
   sayTitle: 'Say to the coach', horn: 'Horn please ({n})', hornOwn: 'Sound the horn', hornSent: 'The cab has been asked for the horn',
@@ -88,7 +88,7 @@ function keyed(box, items, key, make, paint) {
 let css = null; // resolves when the stylesheet is there: nothing is shown before, or the card would flash unstyled
 const styles = () => css ||= new Promise(done => { const l = h('link', { rel: 'stylesheet', href: new URL('./party.css', import.meta.url).href, onload: done, onerror: done }); document.head.append(l); });
 
-export function makeParty({ session: S, host, stage = null, talk = null, mount, calls = null, game }) {
+export function makeParty({ session: S, host, stage = null, talk = null, mount, calls = null, game, train = null }) {
   const ready = styles();
   const st = S.state, table = makeTimetable(ROUTE.stations), L = new Map(), still = matchMedia('(prefers-reduced-motion:reduce)');
   const emit = t => { for (const f of L.get(t) || []) f(); };
@@ -203,7 +203,7 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
   function leave() { talk?.leave(); api.close(); }
 
   // ================================================================ aboard: the top
-  const nx = { lead: h('span', { class: 'pt-lead' }), name: h('b'), sub: h('span', { class: 'pt-sub' }) }, plate = h('div', { class: 'pt-plate' }, h('p', {}, nx.lead, nx.name), nx.sub);
+  const nx = { lead: h('span', { class: 'pt-lead' }), name: h('b'), sub: h('span', { class: 'pt-sub' }) }, plate = h('button', { type: 'button', class: 'pt-plate', onclick: e => api.show('train', e.currentTarget) }, h('p', {}, nx.lead, nx.name), nx.sub, train?.strip);
   const cash = h('b'), delta = h('i', { class: 'pt-delta', 'aria-hidden': true }), purse = h('button', { type: 'button', class: 'pt-purse', onclick: e => api.show('menu', e.currentTarget) }, cash, h('span', { text: T.play }), delta), off = btn(T.leave, leave, 'pt-leave');
   const inv = h('button', { type: 'button', class: 'pt-inv', 'aria-label': WELCOME.solo.invite.split('. ')[0], onclick: () => share(st.kind === 'pvt' ? st.code : null) }, icon('out'), h('span', { text: T.invite })), tip = h('p'), tipB = btn('', () => tipDo?.(), 'pt-tipb'), tips = h('div', { class: 'pt-tip' }, tip, tipB); let tipDo = null, boardedAt = 0;
   const top = h('div', { class: 'pt-top' }, h('div', { class: 'pt-bar' }, plate, inv, purse, off), tips);
@@ -263,7 +263,7 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
   const oText = h('p'), oDoes = h('p', { class: 'pt-small' }), oBar = h('i'), offer = h('div', { class: 'pt-offer', role: 'group', 'aria-label': WELCOME.shift.up, hidden: true }, h('div', { class: 'pt-time', 'aria-hidden': true }, oBar), h('b', { text: WELCOME.shift.up }), oText, oDoes, h('div', { class: 'pt-two' }, btn(T.pass, () => S.send({ t: 'hand', role: null })), btn(T.up, () => S.send({ t: 'accept' }), 'main'))); let offerId = '';
   function paintOffer() { const o = st.status === 'aboard' && st.you?.offer, id = o && o.until > S.now() ? `${o.role}${o.until}` : ''; if (id === offerId) return; offerId = id; show(offer, id); if (!id) return; const role = roleOf(o.role); setText(oText, fill(WELCOME.shift.offer, { role })); setText(oDoes, find(ROLES, o.role).does); speak(`${WELCOME.shift.up}. ${fill(WELCOME.shift.offer, { role })}`, 5);
     const left = Math.max(.1, o.until - S.now()); oBar.getAnimations?.().forEach(a => a.cancel()); oBar.animate([{ transform: `scaleX(${Math.min(1, left / OFFER_TTL)})` }, { transform: 'scaleX(0)' }], { duration: left * 1000, fill: 'forwards', easing: still.matches ? 'steps(10)' : 'linear' }); floor(); }
-  const foot = h('div', { class: 'pt-foot' }, vBar, offer, calls?.root, game?.pad, moves, dock), hud = h('div', { class: 'pt-hud inside', hidden: true }, tags, top, line, game?.banner, stampEl, stick, foot);
+  const foot = h('div', { class: 'pt-foot' }, vBar, offer, calls?.root, game?.pad, moves, dock), hud = h('div', { class: 'pt-hud inside', hidden: true }, train?.over, tags, top, line, game?.banner, stampEl, stick, foot);
   // something with a clock on it has arrived: a sheet must not hide it, unless the rider is typing
   function floor() { if (panel && !panel.mid && !(document.activeElement?.tagName === 'INPUT' && sheetEl.contains(document.activeElement))) hide(false); }
 
@@ -354,7 +354,7 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
     tick();
   }
   function tick() { if (riding()) { paintBar(); paintDock(); paintVoice(); paintOffer(); const y = st.you, e = y.role && st.roles?.[y.role]?.ends, l = e - S.now(); if (e && l <= 30 && l > 25 && warned !== e) { warned = e; note(WELCOME.shift.left, true, 4); } } panel?.paint?.(); }
-  S.on('change', queue); talk?.on(queue);
+  S.on('change', queue); talk?.on(queue); if (train) train.panel.close = () => hide();
   const root = h('section', { class: 'pt', 'aria-label': T.ride, hidden: true }, hud, scrim, sheetEl, live); mount?.append(root);
   const quiet = () => /[?&](live|shot|calm)\b/.test(location.search);
   const api = {
@@ -363,7 +363,7 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
     back() { if (!panel) return false; dismiss(); return true; }, // Back and Escape while riding, see hold() in ui.js
     open(code) { if (quiet()) return; const from = document.activeElement; opened = true; root.hidden = false; emit('open'); ready.then(() => { if (!opened) return; if (riding()) return paint(); const l = readLink(code, S.now()); party = l.code; planned = l.dep > S.tripOf() ? l.dep : 0; const friends = code === 'friends'; if (friends) party = newCode(); first = planned ? 'later' : friends ? 'start' : code && !/^dep=/.test(code) ? party ? 'link' : 'code' : 'home'; boarding(first); opener = from; if (code && !party && !/^dep=/.test(code)) { setText(codeHint, T.codeBad); codeHint.classList.add('bad'); } }); },
     close() { if (!opened) return; const was = riding(); if (st.status !== 'idle') S.leave(); hide(); opened = false; hud.hidden = true; stampEl.hidden = true; muted.clear(); view = 'seat'; setTimeout(() => { if (!opened) root.hidden = true; }, 170); if (was) host.view?.('outside'); emit('close'); },
-    show(id, from) { const p = { chart, menu, say: sayP, log: logP, voice: voiceP }[id]; if (!riding()) return; if (id === 'you') person(st.you.seat, from); else if (p) sheet(p, from); }, person,
+    show(id, from) { const p = { chart, menu, say: sayP, log: logP, voice: voiceP, train: train?.panel }[id]; if (!riding()) return; if (id === 'you') person(st.you.seat, from); else if (p) sheet(p, from); }, person,
     update() {
       if (!opened) return; const t = performance.now(); if (t - last > 250) { last = t; tick(); }
       if (stage && !hud.hidden) for (const [seat, e] of tagEls) { stage.tag(seat, out); const v = !!out.visible; if (e._v !== v) { e._v = v; e.classList.toggle('on', v); } if (v) e.style.transform = `translate(${out.x.toFixed(1)}px,${out.y.toFixed(1)}px) translate(-50%,-100%)`; }
