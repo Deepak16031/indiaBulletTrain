@@ -16,6 +16,8 @@ export const HELLO = 15;                       // s a socket may stay without `h
 export const MSG_MAX = 16384, KILL_MAX = 65536; // bytes: a message that is refused, a message that closes the socket
 export const STRIKES = 5;                      // messages no honest client sends, before the socket is closed
 export const BUCKET = [150, 50], DROPS = [300, 5]; // per socket: [burst, per second] of messages let through; of messages dropped before it is closed
+export const MOVES = [8, 5], EMOTES = [3, 1];  // per socket: [burst, per second] of `mv` and `em` passed on; more are dropped
+export const FLOOR_X = 2.4, FLOOR_Z = 12.2;    // m either way from the middle of the coach: where a rider can be
 export const SAVE = 50;                        // s at least between two writes of a coach's state to storage
 export const SOCKETS_SPARE = 4;                // sockets a coach takes beyond its seats (a second tab on its way in, a socket yet to say hello)
 export const ADDR_UPGRADES = [120, 2];         // per address and Worker isolate: [burst, per second] of coach sockets and seat requests
@@ -90,6 +92,17 @@ export function take(b, now, [size, perSec]) {
 }
 export const shortMark = m => m ? String(m).slice(0, 4) : null; // enough to count with, too little to find anybody by
 export const bytes = s => { let n = s.length; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); if (c > 0x7f) n += c > 0x7ff ? 2 : 1; } return n; }; // UTF-8 size
+
+// --- riders on the floor ------------------------------------------------------------------------------------------
+// Passed from rider to rider by the host; the engine never hears of them. Only what is checked here goes on to the others.
+const WAYS = new Set(['walk', 'stand', 'sit', 'run']), GESTURES = new Set(['wave', 'yes', 'no', 'jump', 'dance', 'clap', 'cheers', 'sit']);
+const cm = v => Math.round(v * 100) / 100, within = (v, max) => cm(Math.max(-max, Math.min(max, v)));
+// The place in an `mv`, made safe, or null when the message is no use
+export function moveOf(m) {
+  if (![m?.x, m?.z, m?.r].every(Number.isFinite) || !WAYS.has(m.a) || !Number.isInteger(m.s) || m.s < -1 || m.s > 63) return null;
+  return { x: within(m.x, FLOOR_X), z: within(m.z, FLOOR_Z), r: cm(Math.atan2(Math.sin(m.r), Math.cos(m.r))), a: m.a, s: m.s };
+}
+export const gestureOf = m => GESTURES.has(m?.k) ? m.k : null;
 
 // --- switches -----------------------------------------------------------------------------------------------------
 // The owner's switches (plain vars in wrangler.jsonc) as the page hears them. Voice among strangers needs relays: no TURN keys, no public voice.

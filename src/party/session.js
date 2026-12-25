@@ -8,6 +8,8 @@
 //   S.on('change', fn)  S.on('status', fn)  S.on('<message type>', m => ...)  S.on('*', m => ...)   -> each returns an unsubscribe function
 //   await S.join({ kind: 'pub' | 'pvt' | 'solo', code, name })   // nothing connects before this is called
 //   S.send({ t: 'hand', role: 'tt' })             // any player event of the engine
+//   S.send({ t: 'mv', x, z, r, a, s })  S.send({ t: 'em', k })   // walking about and gestures (server/PROTOCOL.md); nothing in 'solo'
+//                                                 // heard as 'mv', 'em', 'at': no 'change', nothing kept in the state
 //   S.leave()   S.next()                          // next(): the same kind of coach on the next train
 //   S.now()                                       // seconds since 1970 by the server's clock (the device's may be wrong)
 //   S.skew                                        // seconds to add to Date.now() / 1000
@@ -22,6 +24,7 @@
 // arrays of the state across messages: `welcome` replaces them.
 import { rider, roomOf } from './id.js';
 const API = '/api', KA = '{"t":"ka"}', HALF = 10800, LOG_MAX = 30, RETRY = [1, 2, 4, 8, 15, 30];
+const FLOOR = new Set(['mv', 'em']), QUIET = new Set(['pong', 'rtc', 'mv', 'em', 'at']); // FLOOR: riders walking about, only the room server passes it on; QUIET: changes nothing in the state
 const nowLocal = () => Date.now() / 1000;
 export function makeSession({ table, api = API, wsBase } = {}) {
   const L = new Map(), st = { status: 'idle', mode: null, kind: null, code: null, why: null, flags: { party: true, voice: false, publicVoice: false }, you: null, seats: [], roles: null, menu: null, orders: [], log: [], phase: null, calls: new Map(), summary: null };
@@ -63,7 +66,7 @@ export function makeSession({ table, api = API, wsBase } = {}) {
   }
   // the server's clock: the sample with the shortest round trip wins
   let pinged = 0; function clock(serverNow, rtt) { if (st.mode !== 'coach' || !(serverNow > 0)) return; if (rtt <= best + .05) { best = Math.min(best, rtt); S.skew = serverNow + rtt / 2 - nowLocal(); } }
-  function hear(m) { if (!m || typeof m.t !== 'string') return; take(m); emit(m.t, m); emit('*', m); if (m.t !== 'pong' && m.t !== 'rtc') emit('change'); }
+  function hear(m) { if (!m || typeof m.t !== 'string') return; take(m); emit(m.t, m); emit('*', m); if (!QUIET.has(m.t)) emit('change'); }
   // ---- a shared coach
   const wsUrl = (dep, room) => `${/^http/.test(api) ? api.replace(/^http/, 'ws') : (wsBase || location.origin.replace(/^http/, 'ws')) + api}/coach/${dep}/${room}`;
   async function getJSON(path, ms = 6000) { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); try { const r = await fetch(api + path, { signal: c.signal, cache: 'no-store' }); if (!r.ok) return { error: r.status }; return await r.json(); } catch { return { error: 'net' }; } finally { clearTimeout(t); } }
@@ -109,7 +112,7 @@ export function makeSession({ table, api = API, wsBase } = {}) {
   }
   function leave() { ++gen; want = null; closeSocket(); st.mode = null; st.you = null; st.seats = []; st.calls = new Map(); st.summary = null; S.skew = 0; st.why = null; status('idle'); }
   function next() { const w = want || { kind: st.kind || 'pub', code: st.code, name: rider.name }; return join({ kind: st.mode === 'solo' && st.why === 'asked' ? 'solo' : w.kind === 'solo' ? 'pub' : w.kind, code: w.code, name: w.name }); }
-  function send(ev) { if (!ev || typeof ev.t !== 'string') return false; if (solo) { solo.send(ev); return true; } if (ws && ws.readyState === 1 && st.status !== 'connecting') { if (ev.t === 'ping') pinged = nowLocal(); ws.send(JSON.stringify(ev)); return true; } return false; }
+  function send(ev) { if (!ev || typeof ev.t !== 'string') return false; if (solo) { if (FLOOR.has(ev.t)) return false; /* nobody else there to see it */ solo.send(ev); return true; } if (ws && ws.readyState === 1 && st.status !== 'connecting') { if (ev.t === 'ping') pinged = nowLocal(); ws.send(JSON.stringify(ev)); return true; } return false; }
   // the page comes back from the background: phones cut sockets silently, so ask right away
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden && ws && ws.readyState === 1) { ws.kaSent ||= nowLocal() - 45; ws.send(KA); } else if (!document.hidden && want && !ws && !solo && st.status === 'reconnecting') { clearTimeout(timer); connect(false); } });
   return S;
