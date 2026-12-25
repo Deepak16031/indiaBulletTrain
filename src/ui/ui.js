@@ -82,7 +82,7 @@ export async function create(ctx) {
   // ---- the party train (src/party): loaded when somebody opens it, never by the camera tools or the livestream page
   let party = null; const noParty = ctx.query.has('live') || ctx.query.has('shot');
   function openParty(code) { import('../party/index.js').then(m => m.openParty(ctx, api, { table: now.table, code })).then(p => { party = p; if (over !== 'party') p.close(); /* they went on while it was loading */ }).catch(e => { console.error('party', e); if (over !== 'party') return; toast('Ride together could not load. Check the connection and try again.', 6000); route.back(); }); }
-  Object.assign(api, { toast: t => toast(t, 3600), sound: k => audio.play(k), duck: k => audio.duck(k), record: k => audio.record(k),
+  Object.assign(api, { toast: t => toast(t, 3600), sound: k => audio.play(k), duck: k => audio.duck(k), dance: on => audio.dance(on), record: k => audio.record(k),
     partying(on) { root.classList.toggle('partying', on); if (on) { route.unstep(); hero.stop(true); leavePlace(); hidePanel(); over = 'party'; view = null; }
       else { if (riding()) { D.setMode('orbit'); ctx.train?.stop(); } if (party?.session.state.status !== 'idle') toView('line'); /* the coach went away and its card says why */ else if (over === 'party') setTimeout(route.back, 0); /* the way out of the coach leads to where they came from */ } paint(); } });
   // ---- the opening shot beside today's train, see hero.js

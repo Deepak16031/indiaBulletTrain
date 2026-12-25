@@ -66,6 +66,7 @@ Then, with the world on screen: track kit, train, life, one after another. `?sho
 
 - The sky follows the clock in India (`ctx.skyLive`, `indiaHour()` in `src/core/world.js`) and is the same for everybody. `?shot` always starts at 15.6.
 - Sound is on by default. Browsers allow it only after the first tap, click or key; turning it off is remembered on that device.
+- The sound is music in raga Hamsadhwani on G (see the top of `src/ui/audio.js`); `node tools/sound-check.mjs` measures it without a loudspeaker, `node tools/sound-render.mjs demo.wav` writes a short trip to a file.
 
 ## Things that are the same for everybody
 
@@ -79,6 +80,7 @@ Nothing here needs a server: every device works it out from the clock.
 ## Cab and ride cameras
 
 - `director.VIEWS`: chase, cab, window, nose, track, drone. `src/world/cockpit_cams.js` has the last three. The interface offers two, outside (`#today`) and the cab (`#cab`), always on today's train; the others serve the party coach, the stream (`?live`) and the clips.
+- Speed: `src/world/rush.js`. At speed the near track, deck and wall take their plain shape and the shader draws joints and sleepers averaged over an open shutter (`uSmear`, metres in 1/100 s, 0 at rest and for a camera that stands still), masts turn see-through, and `ctx.train.passing` brings a second simulated train the other way (`train` → `pass` on the bus when its nose is beside the eye; on today's train every 150 s by the clock, away from stations). `node tools/speed-check.mjs <address>` measures what the eye gets.
 - `src/world/cockpit.js` builds the cab from `cockpit.glb` (`assets/src/cockpit.py`), loaded on first use or when the browser is idle; until then a plain cab stands in. `cockpit_art.js` draws the screens, `cockpit_mat.js` the materials.
 - Surprises: `cockpit_list.js` holds the texts, `cockpit_eggs.js` what they do. `ctx.eggs = { list, found, total }`, `ctx.pickEgg(x, y)`; `egg` and `eggs-all` are sent on the bus. Figures come from `ctx.data` when the page runs. Rules for the texts: laugh with, not at; no real people, parties or brands, nothing against a nation or a faith.
 - Stations bring 207.8 m of deck either way. `structures.js` cuts the bay beside a station to length (`besideStation`).
