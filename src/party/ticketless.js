@@ -1,6 +1,235 @@
-// Ticketless: what a player sees and presses. The rules and the messages are in ticketless-shared.js.
+// Ticketless: what a player sees and presses. The rules and the messages are in ticketless-shared.js, the words in content.js (TICKETLESS), the styles in party.css (tl-).
 //   const tl = makeTicketless({ session, coach: () => coach, host, stage, nameOf })
-//   tl.banner, tl.pad, tl.tags, tl.play, tl.panel: party.js puts them in place     tl.busy: a round is on and you are in it     tl.tap(seat): true when the tap was for the game     tl.update(dt)
-export function makeTicketless({ session, coach, host, stage, nameOf }) {
-  return { banner: null, pad: null, tags: null, play: null, panel: null, busy: false, tap() { return false; }, update() { } };
+//   tl.banner, tl.pad, tl.tags, tl.play: party.js puts them in place     tl.panel: its sheet (summary, tip, help)     tl.wire({ open, close, floor, inside, note }): what the shell lends
+//   tl.busy: you are in the game     tl.card: a card with a clock is open     tl.tap(seat): true when the tap was for the game     tl.nameTag(seat): the name over a head, or null     tl.error(code): words, or ''
+//   tl.update(dt): every frame. It only moves labels; words are written eight times a second at most
+//
+// Everything that lasts (caps, shut doors, where simulated players walk) is read from S.state.tl again and again, so a reload or a coach that comes late needs no special care.
+// Messages only make what happens once: a hiccup, a sound, a line. The TT's page never knows a ticket: it gets none, see `you` in the contract.
+import { h, s, setText } from '../ui/dom.js';
+import { coachOf, COACHES, HOME } from './coaches.js';
+import { TICKETLESS as W, fill, find } from './content.js';
+import { rider } from './id.js';
+import { LO, HI, GATES, HOLD, RING, STAMP_SEC, STAMP_GAP, STAMP_R, STAMPS, FLASH, BLOCK, CHECK_D, BREAK_D, STAMPS_SAFE, PAY, legAt, gateZ } from './ticketless-shared.js';
+
+const HISTORY = 'line508-ticketless', KEEP = 50, LONG = 10; // s that the whole role line stays
+const { hypot, abs, max, min, ceil, round } = Math, clock = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`, signed = n => n > 0 ? `+${n}` : n < 0 ? `\u2212${-n}` : '0';
+const PICT = { // 20 x 20, the weight of the dock's icons
+  play: '<path d="M3 6.200h14v2.600a1.500 1.500 0 000 2.900v2.600H3v-2.600a1.500 1.500 0 000-2.900zM12.500 6.600v1M12.500 9.700v1M12.500 12.800v1"/>',
+  check: '<path d="M3 5.500h10v2a1.300 1.300 0 000 2.500v2H3zM12.500 14.500l1.900 1.900L18 12.500"/>', fake: '<path d="M4 17c0-3.200 1.700-4.700 4-4.700s4 1.500 4 4.700M8 9.700a2.700 2.700 0 100-5.400 2.700 2.700 0 000 5.400zM14 5.500l3-1.700M14.300 8.500h3.200M14 11.300l2.700 1.500"/>',
+  stamp: '<path d="M8 3.500h4c1.500 2-.8 4-.3 6.500H15a1.500 1.500 0 011.500 1.500V14h-13v-2.500A1.500 1.500 0 015 10h3.300C8.800 7.500 6.500 5.500 8 3.500zM4 17h12"/>', block: '<path d="M5 17V3.500h10V17M3 17h14M7.500 7.500l5 5M12.500 7.500l-5 5"/>',
+  whistle: '<path d="M9 7.500h8.500v3h-4.200a4.600 4.600 0 11-4.300-3zM9 7.500V5.300M5 4.500L3.800 3M12.500 4.700l1-1.700"/><circle cx="8.700" cy="12" r="1.300"/>', bolt: '<path d="M11.500 2.800L5 11h4.300l-.8 6.200L15 9h-4.300z"/>', tip: '<path d="M3 9h7.500M3 9v5.500h6.300c1.500 0 2.200-.9 2.200-2.300V9M10.500 9h5.300a1.200 1.200 0 000-2.500H8.500L6 4.500 3 6.500"/>',
+};
+const pict = n => { const e = s('svg', { viewBox: '0 0 20 20', class: 'icon', 'aria-hidden': 'true' }); e.innerHTML = PICT[n] || ''; return e; };
+const show = (e, on) => { if (e.hidden === !!on) e.hidden = !on; }, btn = (text, on, cls = '') => h('button', { type: 'button', class: `btn ${cls}`, onclick: on }, h('span', { text }));
+
+export function makeTicketless({ session: S, coach, host = {}, stage = null, nameOf }) {
+  const st = S.state, still = matchMedia('(prefers-reduced-motion:reduce)'), now = () => S.now(), seat = () => st.you?.seat || 0;
+  let shell = {}; const note = (t, rank) => { if (t) (shell.note || host.toast)?.(t, rank); }, say = o => { asked = performance.now(); return S.send({ t: 'tl', ...o }); };
+  let asked = -1e4, declined = 0, gone = 0; // when we last asked for something; the round whose card was refused; the round we have left at its summary
+
+  // ================================================================ who and where
+  const T = () => st.tl || null, you = () => T()?.you || null, isTT = () => you()?.role === 'tt', riderOf = n => T()?.riders.find(r => r.seat === n) || null, active = n => { const r = riderOf(n); return !!r && !r.caught && !r.out; };
+  const joined = () => { const t = T(), me = seat(); return !!t && !!me && (t.ph === 'play' ? !!t.you : t.ph === 'join' ? t.in.includes(me) : gone !== t.id && (!!t.you || t.in.includes(me))); };
+  const playing = () => T()?.ph === 'play' && !!you(), person = n => { const p = coach()?.people?.[n]; return p?.on ? p : null; }, coachAt = n => { const p = person(n); return p ? coachOf(p.z) : null; }, coachName = i => W.coaches[COACHES[i]?.id] || COACHES[i]?.name || '';
+  const called = n => { const p = st.seats.find(q => q.seat === n); return p?.sim ? W.names[p.bot] || nameOf(n) : p?.name?.text || nameOf(n); }, who = n => n === seat() ? W.you : called(n), apart = (a, b) => a && b ? hypot(a.x - b.x, a.z - b.z) : Infinity;
+  const near = (a, b) => a !== null && b !== null && abs(a - b) < 2, loud = n => { const a = coachAt(n), b = coachAt(seat()); return a === null || b === null || a === b ? 1 : abs(a - b) === 1 ? .25 : 0; }, sound = (k, n) => { const v = n ? loud(n) : 1; if (v) host.sound?.(k, v); };
+
+  // ================================================================ the parts
+  // ---- the banner: the clock on the colour of your role, who you are, and what to do
+  const bClock = h('b', { class: 'tl-clock' }), bTitle = h('b'), bLine = h('span'), banner = h('button', { type: 'button', class: 'tl-banner', hidden: true, onclick: e => openPanel(T()?.ph === 'sum' && T().sum ? 'sum' : 'help', e.currentTarget) }, bClock, h('span', { class: 'tl-role' }, bTitle, bLine));
+  // ---- the dock's tool
+  const play = h('button', { type: 'button', class: 'pt-tool tl-play', 'aria-label': W.tool.long, hidden: true, onclick: () => { if (st.tl) return; say({ do: 'start' }); } }, pict('play'), h('span', { class: 'pt-tl', text: W.tool.play }));
+  // ---- cards with a clock: join, and the excuse
+  const bar = () => { const i = h('i'); return { i, el: h('div', { class: 'pt-time', 'aria-hidden': true }, i) }; }, run = (b, until, all) => { const left = max(.1, until - now()); b.i.getAnimations?.().forEach(a => a.cancel()); b.i.animate?.([{ transform: `scaleX(${min(1, left / all)})` }, { transform: 'scaleX(0)' }], { duration: left * 1000, fill: 'forwards', easing: still.matches ? 'steps(8)' : 'linear' }); };
+  const jBar = bar(), jText = h('p'), join = h('div', { class: 'pt-offer tl-join', role: 'group', 'aria-label': W.join.title, hidden: true }, jBar.el, h('b', { text: W.join.title }), jText, h('div', { class: 'pt-two' }, btn(W.join.no, () => { declined = T()?.id || 0; say({ do: 'join', on: false }); paint(); }), btn(W.join.yes, () => { say({ do: 'join', on: true }); }, 'main')));
+  const xBar = bar(), xList = h('div', { class: 'tl-picks' }), excuse = h('div', { class: 'pt-offer tl-excuse', role: 'group', 'aria-label': W.excuseCard.title, hidden: true }, xBar.el, h('b', { text: W.excuseCard.title }), h('p', { class: 'pt-small', text: W.excuseCard.note }), xList);
+  // ---- one big button, small ones above it, and a hint above those
+  const arc = s('circle', { cx: 20, cy: 20, r: 16, pathLength: 100, class: 'tl-arc' }), mIcon = h('span', { class: 'tl-ico' }), mTitle = h('b'), mSub = h('small'), dial = s('svg', { viewBox: '0 0 40 40', class: 'tl-dial', 'aria-hidden': 'true' }, s('circle', { cx: 20, cy: 20, r: 16 }), arc);
+  const main = h('button', { type: 'button', class: 'tl-main', 'aria-keyshortcuts': 'Space', onclick: () => press(cur.main) }, h('span', { class: 'tl-face', 'aria-hidden': true }, mIcon, dial), h('span', { class: 'tl-words' }, mTitle, mSub)), side = h('div', { class: 'tl-side' }), hint = h('p', { class: 'tl-hint', hidden: true });
+  const keysEl = h('div', { class: 'tl-keys', role: 'group', 'aria-label': W.name, hidden: true }, side, main), pad = h('div', { class: 'tl-pad' }, join, excuse, hint, keysEl), tags = h('div', { class: 'tl-tags', 'aria-hidden': true });
+
+  // ================================================================ what can be done now: one main thing, and the rest
+  let cur = { main: null, side: [] }, target = 0, stand = null, sentStamp = 0, stampAt = -1e4, off = 0; const lock = {}; // lock: just pressed, the answer is on its way
+  const free = k => !(lock[k] > performance.now()), take = (k, o) => { lock[k] = performance.now() + 900; say(o); paint(); };
+  function press(o) { if (!o?.on) return; o.run(); }
+  function nearest() { const me = person(seat()); let best = 0, d0 = CHECK_D; for (const r of T().riders) { if (r.caught || r.out || r.seat === seat() || (T().bolts[r.seat] || 0) > now()) continue; const d = apart(me, person(r.seat)); if (d <= d0) { d0 = d; best = r.seat; } } return best; }
+  const machine = () => { const c = coach(); if (c?.onMachine) return c.onMachine() || 0; const p = person(seat()); if (!p || p.sit >= 0) return 0; for (let c = LO; c <= HI; c++) if (hypot(p.x - STAMPS[c].x, p.z - STAMPS[c].z) < STAMP_R) return c; return 0; };
+  function nextStamp() { const y = you(), p = person(seat()), z = p ? p.z : 0; let best = 0, d0 = 1e9; for (let c = LO; c <= HI; c++) { if (c === y.last) continue; const d = abs(STAMPS[c].z - z); if (d < d0) { d0 = d; best = c; } } return best; }
+  function gateNear() { const p = person(seat()), c = p ? coachOf(p.z) : 0, l = GATES.filter(g => g === c || g + 1 === c); return l.sort((a, b) => abs(gateZ(a) - p.z) - abs(gateZ(b) - p.z))[0] || 0; }
+  const walkToStamp = c => { shell.inside?.(); coach()?.walkTo?.(STAMPS[c].x, STAMPS[c].z); };
+  function options() {
+    const t = T(), y = you(), n = now(), B = W.buttons, out = { main: null, side: [] }; if (!t || !seat()) return out;
+    if (t.ph === 'sum') { if (panelMode() !== 'sum' && !t.in.includes(seat()) && t.until > n && !(gone === t.id && y)) out.main = { id: 'play', b: !y ? W.join.late : t.sum?.last ? W.sum.more : W.sum.again, on: free('again'), run: () => again(true) }; return out; } // the summary is closed, or it was not yours: the way on is still there
+    if (t.ph !== 'play' || !y) return out;
+    if (y.role === 'tt') {
+      const wait = ceil(t.at + HOLD - n), ring = t.ring; target = ring ? 0 : nearest();
+      out.main = ring ? { id: 'check', b: fill(B.checking, { who: called(ring.seat) }), on: false, live: true } : !y.checks ? { id: 'check', b: B.none, on: false } : wait > 0 ? { id: 'check', b: fill(B.early, { sec: wait }), on: false } : target ? { id: 'check', b: fill(B.check, { who: called(target) }), on: free('check'), run: () => check(target) } : { id: 'check', b: B.far, on: false };
+      const c = coachAt(seat()); if (y.whistles) out.side.push({ id: 'whistle', b: B.whistle, n: y.whistles, on: free('whistle') && c >= LO && c <= HI && !(t.shut?.until > n), run: () => take('whistle', { do: 'whistle', coach: c }) }); return out;
+    }
+    const mine = t.ring?.seat === seat(), c = nextStamp(), fake = { id: 'fake', b: B.fake, short: B.fakeShort, on: free('fake') && !y.caught, run: () => take('fake', { do: 'hic' }) }, bolt = { id: 'bolt', b: B.bolt, on: free('bolt'), run: () => take('bolt', { do: 'bolt' }) }, tip = { id: 'tip', b: B.tip, on: free('tip'), run: () => openPanel('tip') };
+    const go = stand ? { id: 'stamp', b: B.stand, sub: B.standing, on: false, live: true } : { id: 'stamp', b: B.stamp, sub: fill(B.stampIn, { coach: coachName(c), pay: PAY.stamp }), short: B.stampShort, on: true, run: () => walkToStamp(c) };
+    if (y.caught) { const g = gateNear(), w = ceil((y.blockAt || 0) - n), to = g && (g === coachAt(seat()) ? g + 1 : g); const block = { id: 'block', b: w > 0 ? fill(B.blockSoon, { sec: w }) : B.block, short: B.blockShort, sub: w > 0 ? '' : to ? fill(B.blockTo, { coach: coachName(to) }) : '', on: w <= 0 && !!g && free('block'), run: () => take('block', { do: 'block', gate: g }) }; if (stand) { out.main = go; out.side = [block]; } else { out.main = block; out.side = [go]; } return out; }
+    if (mine) out.main = y.bolt ? { ...bolt, b: B.run, sub: B.runWhy, hot: true } : { id: 'bolt', b: B.off, sub: B.offWhy, on: false, hot: true }; else if (stand) out.main = go; else if (y.fakes > 0) out.main = fake; else out.main = go;
+    out.side = [y.fakes > 0 && fake, go, y.bolt && bolt, y.tip && tip].filter(o => o && o.id !== out.main.id); return out;
+  }
+  function check(n) { if (!n || !active(n)) return; take('check', { do: 'check', seat: n }); }
+
+  // ---- drawn into the same nodes, so that a repaint never takes the finger or the focus away
+  const small = new Map();
+  function paintKeys() {
+    cur = options(); const o = cur.main; show(keysEl, o && !you()?.excuses); if (keysEl.hidden) return;
+    setText(mTitle, o.b); setText(mSub, o.sub || ''); show(mSub, o.sub); if (main._i !== o.id) { main._i = o.id; mIcon.replaceChildren(pict(o.id)); } main.disabled = !o.on; main.classList.toggle('go', !!o.on); main.classList.toggle('hot', !!o.hot); main.classList.toggle('live', !!o.live);
+    const seen = new Set(); cur.side.forEach((q, i) => { seen.add(q.id); let e = small.get(q.id); if (!e) { e = h('button', { type: 'button', class: 'tl-key', onclick: () => press(cur.side.find(z => z.id === q.id)) }, pict(q.id), h('span'), h('i')); small.set(q.id, e); } setText(e.children[1], q.short || q.b); setText(e.children[2], q.n > 1 ? String(q.n) : ''); e.setAttribute('aria-label', q.n ? `${q.b}, ${q.n}` : q.sub ? `${q.b}, ${q.sub}` : q.b); e.disabled = !q.on; if (side.children[i] !== e) side.insertBefore(e, side.children[i] || null); });
+    for (const [k, e] of small) if (!seen.has(k)) e.remove(), small.delete(k); show(side, cur.side.length);
+  }
+  function dialRun(sec, from = 0) { arc.getAnimations?.().forEach(a => a.cancel()); if (sec) arc.animate?.([{ strokeDashoffset: 100 - from * 100 }, { strokeDashoffset: 0 }], { duration: sec * 1000, fill: 'forwards' }); }
+  const space = e => { if (e.code !== 'Space' || e.repeat || !playing() || keysEl.hidden || document.activeElement?.closest?.('button,input,a,.pt-sheet')) return; e.preventDefault(); press(cur.main); }; addEventListener('keydown', space);
+
+  // ================================================================ the banner, the cards
+  let bKey = '', jKey = '', xKey = '', since = 0, roleWas = '';
+  const roleNow = () => { const y = you(); return !y ? 'watch' : y.role === 'tt' ? 'tt' : y.caught ? 'caught' : y.safe ? 'safe' : y.ticket ? 'pakka' : 'wt'; };
+  const count = (k, n) => fill(W.count[n === 1 ? k : `${k}s`], { n });
+  function paintBanner() {
+    const t = T(), me = seat(), on = !!t && !!me && (t.ph === 'play' || joined()) && !(t.ph === 'play' && !st.seats.some(p => p.seat === me)); show(banner, on); if (!on) { bKey = ''; return; }
+    const left = max(0, ceil(t.until - now())); setText(bClock, clock(left)); banner.classList.toggle('last', t.ph === 'play' && left <= 15);
+    let k, title, line; if (t.ph === 'join') { k = 'wait'; title = W.name; line = t.in.length > 1 ? fill(W.join.with, { n: t.in.length - 1, sec: left }) : fill(W.join.wait, { sec: left }); }
+    else if (t.ph === 'sum') { k = 'wait'; title = fill(t.sum?.last ? W.sum.last : W.sum.title, { n: t.n, of: t.of }); line = fill(t.in.includes(me) ? W.sum.in : t.sum?.last ? W.sum.waitLast : W.sum.wait, { sec: left }); }
+    else { const y = you(), R = W.roles[k = roleNow()]; if (roleWas !== k) { roleWas = k; since = now(); } const long = now() - since < LONG; title = fill(R.title, { n: t.n });
+      line = fill(long ? R.line : R.now, { n: STAMPS_SAFE, team: PAY.team, pay: PAY.stamp, have: y?.stamps?.length || 0, checks: count('check', y?.checks || 0), whistles: count('whistle', y?.whistles || 0) }); if (long && k === 'tt') line += ` ${count('check', y.checks)}.`;
+      if (t.ring?.seat === me) { k = 'ring'; title = W.events.ask; line = y.bolt ? W.buttons.runWhy : W.buttons.offWhy; line = y.bolt ? `${W.buttons.run}. ${line}.` : `${line}.`; } }
+    setText(bTitle, title); setText(bLine, line); if (bKey !== k) banner.dataset.k = bKey = k;
+  }
+  function paintCards() {
+    const t = T(), me = seat(), ask = t?.ph === 'join' && me && !t.in.includes(me) && declined !== t.id && t.until > now() && st.status === 'aboard', j = ask ? `${t.id}` : ''; show(join, ask);
+    if (j !== jKey) { jKey = j; if (j) { setText(jText, fill(W.join.text, { who: called(t.by) })); run(jBar, t.until, max(1, t.until - t.at)); shell.floor?.(); } }
+    const x = t?.ph === 'play' && you()?.excuses, k = x && x.until > now() - .5 && !picked(x) ? `${t.id} ${x.until}` : ''; show(excuse, k); if (k !== xKey) { xKey = k; if (k) { xList.replaceChildren(...x.ids.map(id => h('button', { type: 'button', text: find(W.excuses, id)?.text || id, onclick: () => { chosen = `${x.until}`; say({ do: 'excuse', pick: id }); paint(); } }))); run(xBar, x.until, max(1, x.until - now())); shell.floor?.(); } }
+  }
+  let chosen = ''; const picked = x => chosen === `${x.until}`;
+  function paintPlay() { const people = st.seats.filter(p => !p.sim).length, here = coach()?.here?.().coach; show(play, st.tl === null && st.status === 'aboard' && here === HOME && !(st.mode === 'coach' && st.kind === 'pub' && people > 1)); }
+  function paint() { paintPlay(); paintBanner(); paintCards(); paintKeys(); paintHint(); if (panel.mode && shell.isOpen?.(panel)) panel.paint(); }
+
+  // ================================================================ hints: one line, once in this browser
+  let hintUntil = 0, hintNext = 0; const told = new Set(rider.get('tlHints') || []);
+  function tell(id) { const n = performance.now(); if (told.has(id) || n < hintNext) return; told.add(id); rider.set('tlHints', [...told]); setText(hint, find(W.hints, id).text); hintUntil = n + 7000; hintNext = n + 11000; }
+  function paintHint() { show(hint, performance.now() < hintUntil && playing()); }
+  function lookForHints() {
+    const t = T(), y = you(), n = now(); if (n < t.at + 4 || t.ring) return; const c = coachAt(seat());
+    if (y.role === 'tt') { if (y.whistles && n > t.at + HOLD && t.riders.filter(r => active(r.seat) && coachAt(r.seat) === c).length > 1) tell('whistle'); return; }
+    const d = coachAt(t.tt); if (y.caught) { if (near(c, d) && !(y.blockAt > n) && !y.excuses) tell('block'); return; }
+    if (!y.ticket && !y.safe && y.bolt && d === c && c !== null && n > t.at + HOLD) tell('bolt'); if (y.fakes > 0 && near(c, d)) tell('fake'); if (n > t.at + 12) tell('stamp');
+  }
+
+  // ================================================================ over the heads: HIC!, the sweat drop, the TT's tally, what somebody says, the ring of a check, dust
+  const over = new Map(), tally = new Map(), spot = { x: 0, y: 0, d: 0, visible: false };
+  function tagOf(n) { let e = over.get(n); if (e) return e; const drop = s('svg', { viewBox: '0 0 14 18', class: 'tl-drop' }); drop.innerHTML = '<path d="M7 1.500C9.500 5.500 12.500 8.500 12.500 11.700a5.500 5.500 0 01-11 0C1.500 8.500 4.500 5.500 7 1.500z"/><path d="M4.300 11.800a2.800 2.800 0 002.300 2.700"/>'; const bubble = h('p', { class: 'tl-bubble' }), pop = h('b', { class: 'tl-pop' }), sum = h('span', { class: 'tl-count' }), box = h('div', { class: 'tl-tag' }, bubble, pop, h('div', { class: 'tl-marks' }, drop, sum)), ring = h('i', { class: 'tl-ring' }, h('i')), dust = h('i', { class: 'tl-dust' }, h('i'), h('i'), h('i')); tags.append(dust, ring, box); over.set(n, e = { box, bubble, pop, drop, sum, ring, dust, on: null, ringOn: null, dustOn: null, need: false, ringTill: 0 }); return e; }
+  const flag = (e, k, on, el, cls = 'on') => { if (e[k] !== on) { e[k] = on; el.classList.toggle(cls, on); } };
+  function popup(n, text, cls = '') { const e = tagOf(n); setText(e.pop, text); e.pop.className = `tl-pop ${cls}`; e.pop.getAnimations?.().forEach(a => a.cancel()); e.pop.animate?.(still.matches ? [{ opacity: 1 }, { opacity: 1, offset: .85 }, { opacity: 0 }] : [{ opacity: 0, transform: 'translateY(10px) scale(.6) rotate(-6deg)' }, { opacity: 1, transform: 'translateY(-5px) scale(1.12) rotate(-6deg)', offset: .12 }, { opacity: 1, transform: 'rotate(-6deg)', offset: .22 }, { opacity: 1, transform: 'rotate(-6deg)', offset: .85 }, { opacity: 0, transform: 'translateY(-8px) rotate(-6deg)' }], { duration: 1500, easing: 'cubic-bezier(.23,1,.32,1)' }); e.popTill = performance.now() + 1500; }
+  function bubble(n, text, sec = 4) { const e = tagOf(n); setText(e.bubble, text); e.bubble.classList.add('on'); clearTimeout(e.t); e.till = performance.now() + sec * 1000 + 200; e.t = setTimeout(() => e.bubble.classList.remove('on'), sec * 1000); }
+  function closeIn(n, until) { const e = tagOf(n), left = max(.1, until - now()), i = e.ring.firstChild; e.ringTill = until; i.getAnimations?.().forEach(a => a.cancel()); i.animate?.(still.matches ? [{ opacity: .35 }, { opacity: 1 }] : [{ transform: 'scale(1.7)', opacity: .5 }, { transform: 'scale(.55)', opacity: 1 }], { duration: left * 1000, fill: 'forwards' }); }
+  function moveTags() {
+    const t = T(), wt = you()?.wt, me = seat(), n = now(), pn = performance.now(), live = !!t && t.ph !== 'join'; if (!live && !over.size) return;
+    if (live) { if (wt) for (const q of wt) tagOf(q); for (const r of t.riders) if (tally.has(r.seat) || t.ring?.seat === r.seat) tagOf(r.seat); }
+    for (const [q, e] of over) {
+      const r = live && riderOf(q), sweat = !!(t?.ph === 'play' && wt?.includes(q)), k = isTT() && r && !r.caught && tally.get(q) || 0, ring = !!(live && t.ring?.seat === q), dust = !!(live && (t.bolts[q] || 0) > n), need = sweat || k > 0 || ring || dust || e.popTill > pn || e.till > pn;
+      flag(e, 'sweat', sweat, e.drop); flag(e, 'counted', k > 0, e.sum); if (k) { setText(e.sum, fill(W.labels.times, { n: k })); flag(e, 'twice', k > 1, e.sum, 'twice'); }
+      let v = false; if (need && stage) { stage.tag(q, spot); v = spot.visible; } flag(e, 'on', v, e.box); flag(e, 'ringOn', v && ring, e.ring); flag(e, 'dustOn', v && dust, e.dust); if (!v) continue;
+      const m = innerHeight / (innerWidth < innerHeight ? 1.4 : 1.06) / max(1.2, spot.d || 4); /* pixels in a metre, there */ e.box.style.transform = `translate(${spot.x.toFixed(1)}px,${(spot.y - (q === me ? 2 : 24)).toFixed(1)}px) translate(-50%,-100%)`; if (ring) e.ring.style.transform = `translate(${spot.x.toFixed(1)}px,${(spot.y + m * .55).toFixed(1)}px) scale(${min(2.2, m / 90).toFixed(3)})`; if (dust) e.dust.style.transform = `translate(${spot.x.toFixed(1)}px,${(spot.y + m * 1.08).toFixed(1)}px) scale(${min(1.6, m / 90).toFixed(3)})`;
+    }
+  }
+
+  // ================================================================ the figures: caps, who is in the game, where the simulated ones go, which doors are shut
+  let dressed = false, limited = null, hushed = false; const legs = new Map();
+  const reason = g => { const t = T(), n = now(); if (!GATES.includes(g)) return 'staff'; if (t?.shut?.until > n && (g === t.shut.coach || g + 1 === t.shut.coach)) return 'shut'; return isTT() && t?.block[g]?.until > n ? 'blocked' : ''; };
+  let refusedAt = 0; const limit = { lo: LO, hi: HI, shut: g => !!reason(g), refuse(g) { const n = performance.now(), k = reason(g) || 'staff'; if (n - refusedAt < 2500) return; refusedAt = n; note(fill(W.events[k], { who: called(T()?.block[g]?.seat) })); } };
+  function figures() {
+    const c = coach(), t = T(); if (!c?.people) return; const live = !!t && t.ph !== 'join' && !!seat();
+    const lim = playing() ? limit : null; if (limited !== lim || c.limit !== lim) { if (lim && limited !== lim) { const i = c.here?.().coach; if (i < LO || i > HI) c.arrive ? c.arrive() : c.goCoach?.(HOME); } c.limit = limited = lim; c.machines?.(!!lim); } // whoever stands outside is put into the Adda first
+    if (hushed !== playing()) { hushed = playing(); host.plan?.hush?.(hushed); }
+    if (!live) { if (dressed) { dressed = false; legs.clear(); for (const p of c.people) { if (!p?.tl) continue; p.tl = false; p.hat?.(p.role || null); if (p.sim) p.slot = -1; } } return; }
+    dressed = true; for (const p of c.people) { if (!p?.on) continue; const r = riderOf(p.seat), inn = p.seat === t.tt || !!r && !r.out; if (!inn) { if (p.tl) { p.tl = false; p.hat?.(p.role || null); if (p.sim) p.slot = -1; } continue; } if (!p.tl) { p.tl = true; p.hired = p.frozen = false; if (p.gest === 'dance') p.gt = 0; } p.hat?.(p.seat === t.tt ? 'tt' : r.caught ? 'pantry' : null); }
+    if (t.ph !== 'play') return; const n = now();
+    for (const k in t.legs) { const q = +k, l = t.legs[k], p = person(q), had = legs.get(q); if (!p) continue; if (had !== l) { legs.set(q, l); const a = legAt(l, n); if (!had && l.at < n - 1 && apart(p, a) > 6) p.put?.(a.x, a.z, p.r || 0); if (n < l.to || apart(p, l) > .5) c.send?.(q, l.x, l.z, l.v, l.x0 === l.x && l.z0 === l.z ? undefined : max(.1, l.to - n)); /* at the start of a round nobody knows where they come from */ } else if (n > l.to && apart(p, l) > 6) p.put?.(l.x, l.z, p.r || 0); }
+  }
+
+  // ================================================================ standing on a machine, walking out of a ring
+  function stamping(dt) {
+    const y = you(), p = person(seat()), c = playing() && y.role === 'rider' && !y.excuses ? machine() : 0, still_ = p && !p.path?.length && !(p.push > .1), ok = c && still_ && c !== y.last && now() - stampAt > STAMP_GAP;
+    if (!ok) { if (stand) { stand = null; dialRun(0); paint(); } return; }
+    if (!stand || stand.c !== c) { stand = { c, t: 0, sent: false }; dialRun(STAMP_SEC); paint(); return; } stand.t += dt; if (stand.t >= STAMP_SEC && !stand.sent) { stand.sent = true; sentStamp = performance.now(); say({ do: 'stamp', coach: c }); paint(); } else if (stand.sent && performance.now() - sentStamp > 2500) { stand = null; dialRun(0); } // no answer: try again
+  }
+  function ringWatch() { const t = T(), r = t?.ring; if (!r || !playing() || off === r.until) return; const tt = isTT(), me = r.seat === seat(); if (!tt && !me) return; const a = person(t.tt), b = person(r.seat); if (a && b && apart(a, b) > BREAK_D) { off = r.until; say({ do: 'off' }); } }
+
+  // ================================================================ the sheet: the summary, whom to point at, how it goes
+  const panel = { id: 'ticketless', free: true, mode: '', title: W.name, el: h('div', { class: 'tl-sheet' }), key: '', only: 0,
+    paint() { const t = T(); if (this.mode === 'sum') return paintSum(); if (!playing() && this.mode === 'tip') return shell.close?.(); if (this.mode === 'tip') paintTip(); else paintHelp(t); } };
+  const panelMode = () => shell.isOpen?.(panel) ? panel.mode : '';
+  function openPanel(mode, from, only = 0) { if (shell.typing?.()) return; panel.mode = mode; panel.key = ''; panel.only = only; panel.title = mode === 'tip' ? W.tip.title : mode === 'help' ? W.help.title : sumTitle(); shell.open?.(from); }
+  const fresh = (k, make) => { if (panel.key === k) return; panel.key = k; const top = panel.el.parentNode?.scrollTop; panel.el.replaceChildren(...make().filter(Boolean)); if (top && panel.el.parentNode) panel.el.parentNode.scrollTop = top; };
+  function paintTip() {
+    const l = T().riders.filter(r => r.seat !== seat() && active(r.seat) && (!panel.only || r.seat === panel.only)), wt = you().wt || []; if (!you().tip || you().caught) return shell.close?.();
+    fresh(`tip ${l.map(r => r.seat)} ${wt}`, () => [h('p', { class: 'pt-hint', text: l.length ? fill(W.tip.text, { samosa: PAY.samosa, team: PAY.team }) : W.tip.none }), h('div', { class: 'tl-people' }, l.map(r => { const b = h('button', { type: 'button', onclick: () => { take('tip', { do: 'tip', seat: r.seat }); note(fill(W.events.tipped, { who: called(r.seat) })); shell.close?.(); } }, h('b', { text: called(r.seat) }), wt.includes(r.seat) ? h('span', { text: W.labels.bare }) : null); return b; })), btn(W.tip.no, () => shell.close?.())]);
+  }
+  function paintHelp(t) { const p = playing(), k = `help ${p ? roleNow() : ''}`; if (!t) return shell.close?.(); fresh(k, () => [p && h('p', { class: 'tl-goal' }, h('b', { text: W.roles[roleNow()].title }), h('span', { text: fill(W.roles[roleNow()].line, { n: STAMPS_SAFE, team: PAY.team }) })), h('ul', { class: 'pt-lines' }, W.help.lines.map(x => h('li', { text: fill(x, { n: STAMPS_SAFE, pay: PAY.stamp }) }))), h('div', { class: 'pt-two' }, p && btn(W.help.leave, () => { remember({ quit: true }); say({ do: 'quit' }); shell.close?.(); }), btn(p ? W.help.back : W.help.close, () => shell.close?.(), p ? 'main' : ''))]); }
+
+  const sumTitle = () => { const t = T(); return t?.sum?.last ? W.sum.last : fill(W.sum.title, { n: t?.n, of: t?.of }); };
+  function again(on) { const t = T(); lock.again = performance.now() + 900; say({ do: t?.you ? 'again' : 'join', on }); if (!on) { gone = t?.id || 0; shell.close?.(); } else mark({ again: true }); paint(); }
+  const aName = h('span'), aBtn = h('button', { type: 'button', class: 'btn main', onclick: () => again(true) }, aName), aText = h('p', { class: 'tl-next' }), aRow = h('div', { class: 'tl-acts' }, aText, h('div', { class: 'pt-two' }, btn(W.sum.leave, () => again(false)), aBtn));
+  function paintSum() {
+    const t = T(), z = t?.sum; if (!z || t.ph !== 'sum') return shell.close?.(); const me = seat(), mine = z.pay.find(p => p.seat === me), inn = t.in.includes(me), left = max(0, ceil(t.until - now())), E = W.sum, human = n => !st.seats.find(p => p.seat === n)?.sim;
+    fresh(`sum ${t.id}`, () => [
+      h('div', { class: 'pt-ticket tl-result' }, h('p', { class: 'tl-why', text: E.why[z.why] }), mine && h('b', { class: 'tl-got', text: fill(E.got, { n: signed(mine.total) }) }), mine && h('ul', {}, Object.keys(PAY).filter(k => mine.parts[k]).map(k => h('li', {}, h('span', { text: E.parts[k] }), h('b', { text: signed(mine.parts[k]) }))), Object.values(mine.parts).some(Boolean) ? null : h('li', {}, h('span', { text: E.nothing })))),
+      h('h3', { text: E.bare }), h('ul', { class: 'tl-fates' }, z.fates.map(f => h('li', { 'data-f': f.fate }, h('b', { text: who(f.seat) }), h('span', { text: E.fate[f.fate] })))),
+      z.tips.length > 0 && h('h3', { text: E.tips }), ...z.tips.map(x => h('p', { class: 'tl-tale', text: fill(E[x.kind], { who: who(x.from), whom: x.to === me ? W.you.toLowerCase() : called(x.to) }) })),
+      z.excuses.length > 0 && h('h3', { text: E.excuses }), ...z.excuses.map(x => h('p', { class: 'tl-tale' }, h('b', { text: `${who(x.seat)}: ` }), `“${find(W.excuses, x.pick)?.text || ''}”`)),
+      z.pay.filter(p => human(p.seat)).length > 1 && h('h3', { text: E.pay }), z.pay.filter(p => human(p.seat)).length > 1 && table(z.pay.filter(p => human(p.seat)).sort((a, b) => b.total - a.total)), z.totals.length > 1 && t.n > 1 && h('h3', { text: E.total }), z.totals.length > 1 && t.n > 1 && table(z.totals), aRow]);
+    const next = z.last ? '' : z.next ? fill(E.next, { who: who(z.next) }) : E.nextSim; setText(aText, [next && `${next}.`, inn ? fill(E.in, { sec: left }) : `${fill(z.last ? E.waitLast : E.wait, { sec: left })}.`].filter(Boolean).join(' ')); setText(aName, z.last ? E.more : E.again); show(aBtn, !inn); aBtn.disabled = !free('again');
+  }
+  const table = l => h('ul', { class: 'tl-table' }, l.map(p => h('li', {}, h('span', { text: who(p.seat) }), h('b', { text: signed(p.total) }))));
+
+  // ================================================================ this browser's own history: the last 50 rounds, no names
+  let part = '', idle = 0; const read = () => { try { const l = JSON.parse(localStorage.getItem(HISTORY) || '[]'); return Array.isArray(l) ? l : []; } catch { return []; } }, write = l => { try { localStorage.setItem(HISTORY, JSON.stringify(l.slice(-KEEP))); } catch { } };
+  function remember(more) { const t = T(); if (!t || !part) return; write([...read(), { at: round(now()), n: t.n, of: t.of, role: part, idle: round(idle), again: false, ...more }]); part = ''; }
+  function mark(more) { const l = read(), e = l.at(-1); if (e && now() - e.at < 120) { Object.assign(e, more); write(l); } }
+
+  // ================================================================ what happens
+  let tips = 0;
+  S.on('tl', m => {
+    const t = T(), me = seat(), E = W.events, inn = playing(), y = you(); if (!me) return;
+    switch (m.ev) {
+      case 'open': tally.clear(); sound('whistle'); if (!t?.in.includes(me)) note(W.join.title); break;
+      case 'play': tally.clear(); legs.clear(); tips = 0; part = ''; idle = 0; stand = null; roleWas = ''; chosen = ''; stampAt = -1e4; hintUntil = 0; hintNext = performance.now() + 6000; for (const k in lock) delete lock[k]; shell.floor?.(); break;
+      case 'you': if (!m.you) { if (part) note(E.out); part = ''; break; } if (!part) { part = m.you.role === 'tt' ? 'tt' : m.you.ticket ? 'pakka' : 'wt'; since = now(); shell.inside?.(); const R = W.roles[roleNow()]; shell.speak?.(`${R.title}. ${fill(R.line, { n: STAMPS_SAFE, team: PAY.team })}`); }
+        if (m.you.role === 'tt') { for (const x of m.you.tips.slice(tips)) note(x.coach ? fill(E.tip, { coach: coachName(x.coach), who: called(x.seat) }) : fill(E.tipFar, { who: called(x.seat) }), 5); tips = m.you.tips.length; } else if (m.you.safe && roleWas && roleWas !== 'safe' && roleWas !== 'caught') { note(fill(E.safe, { n: STAMPS_SAFE }), 5); sound('chime'); } break;
+      case 'hic': popup(m.seat, W.labels.hic); coach()?.act?.('hic', m.seat); sound('hiccup', m.seat); if (isTT() && inn) { const c = coachAt(m.seat), d = coachAt(me); if (stage?.tag(m.seat, spot).visible) tally.set(m.seat, (tally.get(m.seat) || 0) + 1); if (c !== null && d !== null && abs(c - d) === 1) tell('nextdoor'); } break;
+      case 'ring': closeIn(m.seat, m.until); bubble(t.tt, E.ask, RING); if (m.seat === me) { shell.floor?.(); shell.speak?.(E.ringYou); navigator.vibrate?.(60); } else if (!isTT()) note(fill(E.ring, { who: called(m.seat) })); if (isTT()) dialRun(max(.1, m.until - now())); break;
+      case 'off': dialRun(0); if (m.why === 'left') break; note(m.seat === me ? m.why === 'ran' ? E.ranYou : '' : isTT() ? fill(E.ranTT, { who: called(m.seat) }) : m.why === 'ran' ? fill(E.ran, { who: called(m.seat) }) : ''); break;
+      case 'valid': dialRun(0); bubble(t.tt, E.valid); note(m.seat === me ? E.validYou : isTT() ? fill(E.validTT, { who: called(m.seat) }) : `${called(m.seat)}: ${E.valid}`, 4); if (isTT() && y?.checks > 0) { hintNext = 0; tell('wrong'); } break;
+      case 'caught': dialRun(0); sound('caught'); popup(m.seat, W.labels.caught, 'bad'); bubble(t.tt, find(W.caughtLines, m.line)?.text || '', 3); if (m.seat !== me) note(fill(E.caught, { who: called(m.seat) }), 5); else shell.speak?.(E.caughtYou); /* the card says it */ if (m.seat === me) navigator.vibrate?.([80, 60, 160]); break;
+      case 'excuse': { const x = find(W.excuses, m.pick)?.text; if (x) { bubble(m.seat, x, 5); note(fill(E.excuse, { who: who(m.seat), text: x }), 4); } break; }
+      case 'bolt': coach()?.fast?.(m.seat, max(.1, m.until - now())); popup(m.seat, W.labels.bolt, 'run'); note(m.seat === me ? E.boltYou : fill(E.bolted, { who: called(m.seat) })); break;
+      case 'whistle': sound('whistle'); bubble(t.tt, W.labels.whistle, 2); note(fill(E.whistle, { coach: coachName(m.coach) }), 4); break;
+      case 'block': note(m.seat === me ? fill(E.blockYou, { sec: BLOCK }) : fill(E.block, { who: called(m.seat) })); break;
+      case 'stamp': sound('thunk', m.seat); popup(m.seat, W.labels.thunk, 'ink'); coach()?.act?.('stamp', m.seat); if (m.seat === me) { stampAt = now(); stand = null; dialRun(0); note(fill(E.stampYou, { pay: PAY.stamp })); } break;
+      case 'flash': host.plan?.flash?.(m.coach, FLASH * 1000); note(fill(E.flash, { coach: coachName(m.coach) })); if (m.coach !== coachAt(me)) tell('flash'); break;
+      case 'tt': note(fill(E.tt, { who: called(m.tt) })); break;
+      case 'left': if (m.seat !== me) note(fill(E.left, { who: called(m.seat) })); break;
+      case 'sum': dialRun(0); stand = null; hintUntil = 0; sound('chime'); if (t?.you) { remember({ why: t.sum.why, ...t.sum.stats }); openPanel('sum'); } break;
+      case 'over': if (panelMode()) shell.close?.(); dialRun(0); stand = null; break;
+    }
+    paint();
+  });
+
+  // ================================================================
+  let last = 0;
+  return {
+    banner, pad, tags, play, panel, wire(o) { shell = o || {}; }, get busy() { return joined(); }, get playing() { return playing(); }, get card() { return !join.hidden || !excuse.hidden; },
+    nameTag(n) { const t = T(); return t && t.ph !== 'join' && (n === t.tt || riderOf(n)) ? { text: n === t.tt ? `TT, ${called(n)}` : called(n), tt: n === t.tt } : null; },
+    error(code) { return W.errors[code] && code !== 'busy' ? W.errors[code] : performance.now() - asked < 1500 ? W.errors.phase : ''; },
+    tap(n) { const t = T(); if (!playing() || n === seat() || !active(n)) return false; if (isTT()) { if (t.ring) return true; if (now() < t.at + HOLD) note(W.errors.early); else if (!you().checks) note(W.buttons.none); else if (apart(person(seat()), person(n)) <= CHECK_D) { if (free('check')) check(n); } else note(fill(W.events.reach, { who: called(n) })); return true; } if (you().tip && !you().caught) { openPanel('tip', null, n); return true; } return false; },
+    update(dt) {
+      if (!st.you) { if (dressed || limited || hushed) { const c = coach(); if (c) { c.limit = null; c.machines?.(false); } limited = null; for (const p of c?.people || []) if (p?.tl) { p.tl = false; p.hat?.(p.role || null); } dressed = false; if (hushed) host.plan?.hush?.(false); hushed = false; } if (!banner.hidden || !play.hidden || !pad.firstChild.hidden) paint(); return; }
+      const n = performance.now(); stamping(dt || 0); ringWatch(); moveTags(); if (playing() && cur.main && !cur.main.on && !cur.main.live && !cur.side.some(o => o.on)) idle += dt || 0; if (n - last < 125) return; last = n; figures(); paint(); if (playing()) { part ||= isTT() ? 'tt' : you().ticket ? 'pakka' : 'wt'; /* back after a reload */ lookForHints(); }
+    },
+  };
 }
