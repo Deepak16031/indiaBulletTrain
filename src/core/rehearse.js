@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { progress, part, sizeOf, speed, isSlow, forget } from './net.js';
 import { PARTY, STEPS, stepsFor } from './soon.js';
-const LEAST = 2400 /* ms the picture stays at least */, CAP = 12000 /* then it opens, whatever is still on its way */, KNOWN = 5500 /* the same on a later visit, when all of it is in the browser's cache */, MOST = 19000 /* the same, when the map itself came late */, PEOPLE = Array.from({ length: 6 }, (_, i) => ({ seat: i + 1, role: [null, 'tt', 'driver', 'pantry'][i] || null, sim: i > 3 }));
+const LEAST = 2400 /* ms the picture stays at least */, CAP = 10000 /* then it opens, whatever is still on its way */, KNOWN = 3500 /* the same on a later visit, when all of it is in the browser's cache */, MOST = 19000 /* the same, when the map itself came late */, PEOPLE = Array.from({ length: 6 }, (_, i) => ({ seat: i + 1, role: [null, 'tt', 'driver', 'pantry'][i] || null, sim: i > 3 }));
 const sleep = ms => new Promise(r => setTimeout(r, ms)), name = f => /([^/]+)\.glb$/.exec(f)?.[1], state = { done: new Set(), slow: false };
 
 // Party files: the code is fetched side by side (its imports would otherwise come one after the other), then run; the models go through ctx.fetchModel, so that the coach finds them there

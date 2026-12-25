@@ -89,7 +89,7 @@ export const NEXT = {
     {"url":"src/world/train.js","kb":10,"bytes":26714},
     {"url":"src/world/cockpit_list.js","kb":0.6,"bytes":1008},
     {"url":"src/world/cockpit_cams.js","kb":1.4,"bytes":2946},
-    {"url":"src/world/life.js","kb":11,"bytes":32073},
+    {"url":"src/world/life.js","kb":11.1,"bytes":32215},
     {"url":"src/world/life_worker.js","kb":14.3,"bytes":39146},
     {"url":"src/world/life_extra.js","kb":3.9,"bytes":9954},
   ],
@@ -110,6 +110,6 @@ export const NEXT = {
     {"url":"src/party/plan.js","kb":1.9,"bytes":3995},
     {"url":"src/party/calls.js","kb":13.2,"bytes":40640},
     {"url":"src/party/statue.js","kb":3.2,"bytes":8475},
-    {"url":"src/party/lounge.js","kb":14.3,"bytes":39221},
+    {"url":"src/party/lounge.js","kb":14.5,"bytes":39841},
   ],
 };
