@@ -4,7 +4,7 @@
 //
 // What it does (EXT_meshopt_compression, a published glTF extension that three.js reads):
 //   positions  on a grid of at most 0.5 mm (error 0.25 mm), still 32-bit floats after loading
-//   normals    in steps of 1/2048 (0.03 degrees), still 32-bit floats after loading
+//   normals    in steps of 1/2048 (0.03 degrees), still 32-bit floats after loading; the coaches of the party train (car_*) in steps of 1/256 (0.2 degrees), positions within 0.25 mm: light is baked there
 //   colours    16-bit baked light keeps 10 bits; 8-bit stays as it is
 //   triangles  same triangles, in an order that packs well. Glass keeps its order, because blending depends on it
 // Nodes, names, empties, materials and extras are untouched.
@@ -28,7 +28,7 @@ export function writeGlb(json, chunks) {
 // Grid step for positions: the largest coordinate decides how many bits are needed
 const positionBits = a => { let m = 0; for (const v of a) m = Math.max(m, Math.abs(v)); return Math.min(24, Math.max(12, Math.ceil(Math.log2(Math.max(m, 1e-3) / GRID)) + 2)); };
 
-export function squeeze(buffer) {
+export function squeeze(buffer, coach = false) {
   const { json, read } = readGlb(buffer), out = structuredClone(json), chunks = [], views = []; let at = 0, plain = 0;
   const shared = new Map(); for (const m of json.meshes) for (const p of m.primitives) for (const i of [p.indices, ...Object.values(p.attributes)]) shared.set(i, (shared.get(i) || 0) + 1);
   const put = (acc, coded, count, stride, mode, filter) => { const size = pad4(count * stride), data = Buffer.concat([Buffer.from(coded), Buffer.alloc(pad4(coded.length) - coded.length)]); views.push({ buffer: 1, byteOffset: plain, byteLength: count * stride, ...(mode === 'ATTRIBUTES' ? { byteStride: stride } : {}), target: mode === 'ATTRIBUTES' ? 34962 : 34963, extensions: { [EXT]: { buffer: 0, byteOffset: at, byteLength: coded.length, byteStride: stride, count, mode, ...(filter ? { filter } : {}) } } }); chunks.push(data); at += data.length; plain += size; acc.bufferView = views.length - 1; delete acc.byteOffset; };
@@ -46,7 +46,7 @@ export function squeeze(buffer) {
       if (done.has(i)) continue; done.add(i); const a = out.accessors[i], w = WIDTH[a.type], src = read(i); let v = src;
       if (map) { v = new src.constructor(n * w); for (let k = 0; k < count; k++) if (map[k] !== 0xffffffff) for (let c = 0; c < w; c++) v[map[k] * w + c] = src[k * w + c]; }
       a.count = n; const stride = v.BYTES_PER_ELEMENT * w;
-      if (v instanceof Float32Array) { const coded = E.encodeFilterExp(v, n, stride, name === 'NORMAL' ? NORMAL_BITS : name === 'POSITION' ? positionBits(v) : 16, 'SharedComponent'); put(a, E.encodeGltfBuffer(coded, n, stride, 'ATTRIBUTES', 0), n, stride, 'ATTRIBUTES', 'EXPONENTIAL'); }
+      if (v instanceof Float32Array) { const coded = E.encodeFilterExp(v, n, stride, name === 'NORMAL' ? (coach ? 9 : NORMAL_BITS) : name === 'POSITION' ? positionBits(v) - (coach ? 1 : 0) : 16, 'SharedComponent'); put(a, E.encodeGltfBuffer(coded, n, stride, 'ATTRIBUTES', 0), n, stride, 'ATTRIBUTES', 'EXPONENTIAL'); }
       else { if (v instanceof Uint16Array && a.normalized) v = v.map(q => q > 65503 ? 65535 : (q + 32) & ~63); put(a, E.encodeGltfBuffer(bytes(v), n, stride, 'ATTRIBUTES', 0), n, stride, 'ATTRIBUTES'); }
       if (name === 'POSITION') { const q = decode(views[a.bufferView], chunks[a.bufferView]), lo = Array(3).fill(Infinity), hi = Array(3).fill(-Infinity); for (let k = 0; k < q.length; k++) { lo[k % 3] = Math.min(lo[k % 3], q[k]); hi[k % 3] = Math.max(hi[k % 3], q[k]); } a.min = lo; a.max = hi; }
     }
@@ -77,7 +77,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (args.includes('--open')) { fs.writeFileSync(names[1], open(fs.readFileSync(path.join(DIR, names[0] + '.glb')))); console.log('wrote', names[1]); }
   else for (const f of names.length ? names.map(n => n + '.glb') : fs.readdirSync(DIR).filter(f => f.endsWith('.glb'))) {
     const file = path.join(DIR, f), was = fs.readFileSync(file); if (readGlb(was).squeezed) { console.log(f, 'already squeezed', (was.length / 1e6).toFixed(2), 'MB'); continue; }
-    const now = squeeze(was), w = check ? compare(was, now) : null; fs.writeFileSync(file, now);
+    const now = squeeze(was, /^car_/.test(f)), w = check ? compare(was, now) : null; fs.writeFileSync(file, now);
     console.log(f, (was.length / 1e6).toFixed(2), '->', (now.length / 1e6).toFixed(2), 'MB', w ? `largest differences: ${w.mm.toFixed(2)} mm, ${w.normalDeg.toFixed(3)} deg, light ${(w.colour * 100).toFixed(2)} %` : '');
   }
 }

@@ -77,8 +77,8 @@ def leaf_door(sx, mat):
     k = len(lp)//4; cs = [corner(*np.mean(lp[i*k:(i + 1)*k], 0)) for i in range(4)]
     for z, bk in ((za, False), (zb, True)): ringed(q, lp, cs, z, mat, bk); [quad(q, (x0, a, z), (x1 - x0, 0, 0), (0, b - a, 0), mat, 2, n, not bk) for a, b, n in ((y0, ya, 3), (yb, y1, 1))]
     big = rrect(w + .07, h + .07, .16, 3, xc, yc)
-    for z, s, bk in ((za - .008, 1, False), (zb + .008, -1, True)): strip(q, [(x, y, z) for x, y in lp], [(x, y, z) for x, y in big], 'brass', 20, bk, True); strip(q, [(x, y, z) for x, y in big], [(x, y, z + s*.008) for x, y in big], 'brass', 20, bk, True)
-    strip(q, [(x, y, zb + .008) for x, y in lp], [(x, y, za - .008) for x, y in lp], 'brass', 60, False, True)
+    for z, bk in ((za - .004, False), (zb + .004, True)): strip(q, [(x, y, z) for x, y in lp], [(x, y, z) for x, y in big], 'brass', 20, bk, True)
+    strip(q, [(x, y, zb + .004) for x, y in lp], [(x, y, za - .004) for x, y in lp], 'brass', 60, False, True)
     quad(q, (x0, y0, zb), (0, 0, za - zb), (0, y1 - y0, 0), 'rubber', 1, 3, True)                                             # the edge where the leaves meet
     for z, s in ((za, -1), (zb, 1)): bx(q, ((x0 + x1)/2, F + .16, z + s*.003), (x1 - x0 - .06, .20, .006), 'brass', faces='xXyY' + ('z' if s < 0 else 'Z')); bx(q, (.075, F + 1.18, z + s*.008), (.03, .30, .016), 'brass', faces='xXyY' + ('z' if s < 0 else 'Z'))
     if sx > 0: return q
@@ -155,6 +155,33 @@ class Mural:
         for a, b in zip(xs[:-1], xs[1:]): s.shape([(a, F + .65), (b, F + .65), (b, h(b)), (a, h(a))], mat, k)
     def ball(s, x, y, r, mat, k, n=20): s.shape([(x + r*cos(a), y + r*sin(a)) for a in np.linspace(0, 2*PI, n, endpoint=False)], mat, k)
 
+# ------------------------------------------------------------------ furniture that several coaches need
+def tally(p, was=[{}]):
+    """Prints how many triangles each material has gained since the last call: where does the size go?"""
+    now = {}
+    for m, t in zip(p.M, p.T): now[p.names[m[0]]] = now.get(p.names[m[0]], 0) + len(t)
+    d = sorted(((v - was[0].get(k, 0), k) for k, v in now.items()), reverse=True); was[0] = now; print('  tally', sum(v for v, _ in d), ', '.join(f'{k} {v}' for v, k in d[:12] if v))
+def put(p, q, x, z, yaw=0., y=0.):
+    """A piece built round the origin (y from the floor, looking to +z) goes to its place; yaw in degrees, as ry of a seat."""
+    p.merge(q, T4(at(x, y, z), ry(yaw)))
+def turned(x, z, yaw, dx, dz): a = math.radians(yaw); return x + dx*cos(a) + dz*sin(a), z - dx*sin(a) + dz*cos(a)
+def rblock(x, z, w, d, yaw=0.): a = math.radians(yaw); u, v = (abs(w*cos(a)) + abs(d*sin(a)))/2, (abs(w*sin(a)) + abs(d*cos(a)))/2; block(max(x - u, -HW), z - v, min(x + u, HW), z + v)
+def potplant(p, x, y, z, s=.6, pot='terracotta', seed=0, n=7):
+    """A plant that stands on something: no block of its own. y from the floor."""
+    c = at(x, y, z); lathe(p, [(0, .14*s), (.24*s, .20*s), (.28*s, .21*s), (.28*s, .17*s)], c, 'Y', pot, 10, 50); disc(p, c + [0, .25*s, 0], .18*s, 'wood_d', 10)
+    for i in range(n): t = i/n; leaf(p, c + [0, .24*s, 0], seed + i*2.4, s*(.80 - .30*t), .19*s, .45 + .95*t, 'leaf' if i % 2 else 'leaf_l')
+def pendant(p, x, z, y=2.35, mat='brass', r=.20, pw=1.6):
+    """A hanging lamp, its rim y above the floor."""
+    c = at(x, y, z); lathe(p, [(0, r), (.05, r*.95), (.13, r*.55), (.17, r*.18), (.19, 0)], c, 'Y', mat, 16, 50); lathe(p, [(.012, 0), (.012, r*.92)], c, 'Y', 'lamp', 16, 50); lathe(p, [(.05, r*.95), (0, r), (.012, r*.92)], c, 'Y', mat, 16, 50); h = vault(x) - c[1] - .19; cyl(p, (x, c[1] + .19 + h/2, z), .008, h, 'Y', 'ink', 6); lamp(c - [0, .02, 0], (0, -1, 0), pw)
+def openbook(p, c, yaw=0., s=1.):
+    """A book that lies open; c is a point of the table (absolute)."""
+    q = Part(); bx(q, (0, .004, 0), (.30*s, .008, .20*s), 'bk_red')
+    for e in (1, -1):
+        V = [(0, .012, -.09*s), (e*.07*s, .024, -.09*s), (e*.14*s, .012, -.09*s)]; V += [(x, y, -z) for x, y, z in V]; q.poly(V, [[0, 3, 4, 1], [1, 4, 5, 2]], 'paper', 60, flip=e < 0)
+        for k in range(3): flat(q, [(e*.025*s, .0215, (-.05 + k*.045)*s), (e*.062*s, .0262, (-.05 + k*.045)*s), (e*.062*s, .0262, (-.038 + k*.045)*s), (e*.025*s, .0215, (-.038 + k*.045)*s)], 'pencil')
+    p.merge(q, T4(c, ry(yaw)))
+LOOKS.update(bk_red=[0x9c3527, .1], pencil=[0xb9ae98, 0])
+
 # ------------------------------------------------------------------ bake, tests, export
 def lum(c): q = [((c >> s) & 255)/255 for s in (16, 8, 0)]; q = [v/12.92 if v < .04 else ((v + .055)/1.055)**2.4 for v in q]; return .25*q[0] + .65*q[1] + .10*q[2]
 def holes_test(glass, n=700, m=160):
@@ -199,7 +226,10 @@ def finish(p, f, d, g, spots, home=None, extra=None):
     node('coach_shell', p); node('coach_furniture', f)
     for k, q in DOORS_.items(): node(k, q)
     if not d.T: disc(d, (0, F + .002, 0), .01, 'brass', 3)
-    node('decals', d); node('coach_glass', g, 'glass'); pcol, bvh = L.bake(); holes_test(g); flicker_test()
+    node('decals', d); node('coach_glass', g, 'glass'); pcol, bvh = L.bake()
+    for n in Q.NODES:
+        if 'col' in n: n['col'][:, 1:] = np.minimum(1, np.sqrt(n['col'][:, 1:]**2 + .035))                                  # nowhere quite black: a little light gets behind everything
+    holes_test(g); flicker_test()
     names = sorted(used | {'glass'}); looks = {k: LOOKS.get(k, [0xbfd0d0, .5]) for k in names}; mat = bpy.data.materials.new('coach'); mat.use_backface_culling = True; gmat = bpy.data.materials.new('glass_coach'); gmat.use_backface_culling = False
     root = bpy.data.objects.new('coach', None); bpy.context.collection.objects.link(root); root['palette'] = ','.join(names); root['looks'] = json.dumps(looks, separators=(',', ':'))
     plan = dict(id=id, name=name, number=i + 1, floor=F, hw=HW, z0=Z0, z1=Z1, ceil=CEIL, seats=SEATS, home=home if home is not None else list(range(min(8, len(SEATS)))), tables=TABLES, blocks=BLOCKS, spots=spots, windows=[[round(z - WW/2, 3), round(z + WW/2, 3), WY0, WY1] for z in WINZ], glass_x=GX, skylights=dict(x=SKY_X, w=SKY_W, y=round(vault(1.22), 3)), doors=dict(front='door_front_l' in DOORS_, rear='door_rear_l' in DOORS_), **(dict(view=VIEW[0]) if VIEW else {}), **(extra or {}))
@@ -212,7 +242,8 @@ def finish(p, f, d, g, spots, home=None, extra=None):
         ci, cm = t.ravel(), np.repeat(im, 3); uq, first, inv = np.unique(np.concatenate([np.round(v[ci]/1e-4), np.round(nn[ci]*400), cm[:, None]], 1).astype(np.int64), axis=0, return_index=True, return_inverse=True); inv = np.asarray(inv).ravel()
         cs = np.zeros((len(uq), 3)); np.add.at(cs, inv, col[ci]); mi = cm[first]; t = inv.reshape(-1, 3); v, nn, col = v[ci[first]], nn[ci[first]], cs/np.bincount(inv, minlength=len(uq))[:, None]
         me = bpy.data.meshes.new('geo_' + n['name']); me.from_pydata((v @ C.T).tolist(), [], t.tolist()); me.update(); me.materials.append(gmat if n['kind'] == 'glass' else mat); me.polygons.foreach_set('use_smooth', np.ones(len(t), bool)); me.normals_split_custom_set_from_vertices((nn @ C.T).tolist())
-        ca = me.color_attributes.new('Color', 'BYTE_COLOR', 'POINT'); k = np.ones((len(v), 4), np.float32); k[:, :3] = col; ca.data.foreach_set('color', k.ravel()); me.color_attributes.active_color = ca
+        ca = me.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT'); k = np.ones((len(v), 4), np.float32); k[:, :3] = np.minimum(1, np.round(col*256)*256/65535);      # 256 steps that leave the low byte empty: a fifth less file
+        ca.data.foreach_set('color', k.ravel()); me.color_attributes.active_color = ca
         uv = me.uv_layers.new(name='UVMap'); li = np.zeros(len(me.loops), int); me.loops.foreach_get('vertex_index', li); U = np.zeros((len(li), 2), np.float32); U[:, 0] = (mi[li] + .5)/len(names); U[:, 1] = .5; uv.data.foreach_set('uv', U.ravel())
         o = bpy.data.objects.new(n['name'], me); bpy.context.collection.objects.link(o); o.parent = root; tot += len(t); print(f'{n["name"]:18s} tris {len(t):6d} verts {len(v):6d}  ao {col[:, 0].mean():.2f} day {col[:, 1].mean():.2f} lamp {col[:, 2].mean():.2f}')
     for nm, c, R, w, h in PLACES: o = bpy.data.objects.new(nm, None); bpy.context.collection.objects.link(o); o.parent = root; o.matrix_basis = matrix(c, R, (w, h, 1)); o['bake'] = [round(float(x), 3) for x in pcol[nm]]
