@@ -40,7 +40,7 @@ SEATS, TABLES, BLOCKS, PLANTS = [], [], [], []
 def seat(x, z, r, h, kind, front): SEATS.append(dict(x=round(x, 3), z=round(z, 3), ry=round(r, 4), h=h, kind=kind, front=[round(front[0], 3), round(front[1], 3)]))
 def table(x, z, y, r): TABLES.append(dict(x=x, z=round(z, 3), y=round(y, 3), r=r))
 def block(x0, z0, x1, z1): BLOCKS.append([round(v, 3) for v in (min(x0, x1), min(z0, z1), max(x0, x1), max(z0, z1))])
-SPOTS = dict(tt=[-2.02, -10.70, HP], pantry=[1.76, 9.40, -HP], counter=[.62, 9.40, HP], driver=[0, 11.25, PI], rear=[0, -11.25, 0], dance=[ADDA[0], ADDA[1], 0])
+SPOTS = dict(tt=[-2.02, -10.70, HP], pantry=[1.76, 9.40, -HP], counter=[.62, 9.40, HP], driver=[0, 11.25, PI], rear=[0, -11.25, 0], dance=[ADDA[0], ADDA[1], 0], arrive=[0, 1.8, PI])
 
 # name: [colour, shine, glow, kind], read as LOOKS in src/party/coach3d.js
 LOOKS = dict(
@@ -519,7 +519,8 @@ def export(plan, pcol, out=None, name='lounge'):
         uq, first, inv = np.unique(np.concatenate([np.round(v[ci]/1e-4), np.round(nn[ci]*400), cm[:, None]], 1).astype(np.int64), axis=0, return_index=True, return_inverse=True); inv = np.asarray(inv).ravel()
         cs = np.zeros((len(uq), 3)); np.add.at(cs, inv, col[ci]); mi = cm[first]; t = inv.reshape(-1, 3); v, nn, col = v[ci[first]], nn[ci[first]], cs/np.bincount(inv, minlength=len(uq))[:, None]; lo, hi = np.minimum(lo, v.min(0)), np.maximum(hi, v.max(0))
         me = bpy.data.meshes.new('geo_' + n['name']); me.from_pydata((v @ C.T).tolist(), [], t.tolist()); me.update(); me.materials.append(gmat if n['kind'] == 'glass' else mat); me.polygons.foreach_set('use_smooth', np.ones(len(t), bool)); me.normals_split_custom_set_from_vertices((nn @ C.T).tolist())
-        ca = me.color_attributes.new('Color', 'BYTE_COLOR', 'POINT'); k = np.ones((len(v), 4), np.float32); k[:, :3] = col; ca.data.foreach_set('color', k.ravel()); me.color_attributes.active_color = ca
+        ca = me.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT'); k = np.ones((len(v), 4), np.float32); k[:, :3] = np.minimum(1, np.round(col*256)*256/65535); ca.data.foreach_set('color', k.ravel()); me.color_attributes.active_color = ca
+        # (256 steps of light that leave the low byte empty: a smaller file)
         uv = me.uv_layers.new(name='UVMap'); li = np.zeros(len(me.loops), int); me.loops.foreach_get('vertex_index', li); U = np.zeros((len(li), 2), np.float32); U[:, 0] = (mi[li] + .5)/len(names); U[:, 1] = .5; uv.data.foreach_set('uv', U.ravel())
         o = bpy.data.objects.new(n['name'], me); bpy.context.collection.objects.link(o); o.parent = root; tot += len(t); print(f'{n["name"]:18s} tris {len(t):6d} verts {len(v):6d}  ao {col[:, 0].mean():.2f} day {col[:, 1].mean():.2f} lamp {col[:, 2].mean():.2f}')
     for nm, c, R, w, h in PLACES: o = bpy.data.objects.new(nm, None); bpy.context.collection.objects.link(o); o.parent = root; o.matrix_basis = matrix(c, R, (w, h, 1)); o['bake'] = [round(float(x), 3) for x in pcol[nm]]
