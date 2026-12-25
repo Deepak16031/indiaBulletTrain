@@ -38,12 +38,12 @@ SEATS, TABLES, BLOCKS, PLANTS = [], [], [], []
 def seat(x, z, r, h, kind, front): SEATS.append(dict(x=round(x, 3), z=round(z, 3), ry=round(r, 4), h=h, kind=kind, front=[round(front[0], 3), round(front[1], 3)]))
 def table(x, z, y, r): TABLES.append(dict(x=x, z=round(z, 3), y=round(y, 3), r=r))
 def block(x0, z0, x1, z1): BLOCKS.append([round(v, 3) for v in (min(x0, x1), min(z0, z1), max(x0, x1), max(z0, z1))])
-SPOTS = dict(tt=[-2.02, -10.70, HP], pantry=[1.78, 9.55, -HP], counter=[.62, 9.45, HP], driver=[0, 11.25, PI], rear=[0, -11.25, 0], dance=[ADDA[0], ADDA[1], 0])
+SPOTS = dict(tt=[-2.02, -10.70, HP], pantry=[1.76, 9.40, -HP], counter=[.62, 9.40, HP], driver=[0, 11.25, PI], rear=[0, -11.25, 0], dance=[ADDA[0], ADDA[1], 0])
 
 # name: [colour, shine, glow, kind], read as LOOKS in src/party/coach3d.js
 LOOKS = dict(
     wall=[0xf6e9cd, .05], vault=[0xfaf4e6, .03], panel=[0x274a7c, .12], sill=[0xf2b632, .15], rib=[0xc98d52, .15], reveal=[0xe9dcc0, .05],
-    plank_a=[0xd9a56c, .12], plank_b=[0xcf9960, .12], plank_c=[0xe2b37c, .12], runner=[0x1c3a69, 0], runner_e=[0xf0a32c, 0], rail=[0xf5e8cb, 0], sleeper=[0x2f558d, 0],
+    plank_a=[0xd9a56c, .12], plank_b=[0xd4a066, .12], plank_c=[0xdeae77, .12], runner=[0x19345f, 0], runner_e=[0xf0a32c, 0], rail=[0xf5e8cb, 0], sleeper=[0x2b4f85, 0],
     wood=[0xb9783f, .15], wood_d=[0x7d4d28, .1], cream=[0xfaf0dc, .15], top=[0xfff6e2, .3], blue=[0x3465a4, .05], blue_d=[0x1f3c69, .08], saffron=[0xf07f23, .05], yellow=[0xf9bd2e, .05], coral=[0xe0533d, .05],
     teal=[0x2f9a8f, .05], pink=[0xe0508a, .05], terracotta=[0xb9502f, .05], leaf=[0x3f8f4a, .1], leaf_l=[0x6cb552, .1], ink=[0x1b2233, .1], paper=[0xfaf5e8, 0], board=[0x16263f, .1],
     steel=[0xc6cbd0, .7], brass=[0xe0ac42, .6], glass_c=[0xcfe4ea, .6], chai=[0xb8743c, .3], samosa=[0xd9973f, .05], rubber=[0x24272c, .1], red=[0xd23a2c, .2], trunk=[0x2f6b58, .25],
@@ -73,7 +73,7 @@ def disc(p, c, r, mat, n=24, r0=0., R=None, rings=1):
     """Flat ring that looks up (or along R's y)."""
     A = np.linspace(0, 2*PI, n, endpoint=False); V, T = [], []; rr = np.linspace(r0, r, rings + 1)
     for q in rr: V += [(q*cos(a), 0, q*sin(a)) for a in A]
-    if r0 == 0: V = [(0, 0, 0)] + V[n:]; T = [(0, 1 + j, 1 + (j + 1) % n) for j in range(n)]
+    if r0 == 0: V = [(0, 0, 0)] + V[n:]; T = [(0, 1 + (j + 1) % n, 1 + j) for j in range(n)]
     for i in range(rings if r0 else rings - 1):
         for j in range(n): a, b = i*n + j, i*n + (j + 1) % n; o = 0 if r0 else 1; T += [(a + o, b + o, b + n + o), (a + o, b + n + o, a + n + o)]
     q = Part(); q.raw(V, [(0, 1, 0)]*len(V), T, mat); p.merge(q, T4(c, R))
@@ -165,7 +165,7 @@ def room(p, g):
         for i in range(n - 1): Fc += [[i, i + 1, n + i + 1, n + i], [2*n + i, 2*n + i + 1, i + 1, i], [n + i, n + i + 1, 3*n + i + 1, 3*n + i]]
         p.poly(V, Fc, 'rib', 30)
     # floor boards
-    nx, nz = 16, 48; xs = np.linspace(-HW, HW, nx + 1); zs = np.linspace(Z1, Z0, nz + 1); V = [(x, F, z) for z in zs for x in xs]; by = {}; rng = np.random.default_rng(5)
+    nx, nz = 16, 44; xs = np.linspace(-HW, HW, nx + 1); zs = np.linspace(Z1, Z0, nz + 1); V = [(x, F, z) for z in zs for x in xs]; by = {}; rng = np.random.default_rng(5)
     for i in range(nx):
         o = int(rng.integers(0, 5)); m = 'plank_a'
         for j in range(nz):
@@ -238,16 +238,16 @@ def runner(p, z0, z1):
 def warli(p, c, a, s, y, k):
     """One dancer of the circle: two triangles, a round head, bent legs, arms that reach the neighbours. Feet towards the rim, drawn flat."""
     out = np.array([cos(a), 0, sin(a)]); c = np.array([c[0], 0, c[1]]) + out*1.335; tan = np.array([-sin(a), 0, cos(a)]); P = lambda u, v: tuple(c - out*v*s + tan*u*s + [0, y, 0])
-    def line(a_, b_, w=.05): a_, b_ = np.array(a_), np.array(b_); d = unit(b_ - a_); q = np.array([-d[1], d[0]])*w/2; flat(p, [P(*(a_ + q)), P(*(b_ + q)), P(*(b_ - q)), P(*(a_ - q))], 'warli')
+    def line(a_, b_, w=.062): a_, b_ = np.array(a_), np.array(b_); d = unit(b_ - a_); q = np.array([-d[1], d[0]])*w/2; flat(p, [P(*(a_ + q)), P(*(b_ + q)), P(*(b_ - q)), P(*(a_ - q))], 'warli')
     flat(p, [P(-.20, .86), P(.20, .86), P(0, .52)], 'warli'); flat(p, [P(-.15, .24), P(.15, .24), P(0, .58)], 'warli')
-    h = [P(.09*cos(t) + .02*k, 1.04 + .10*sin(t)) for t in np.linspace(0, 2*PI, 8, endpoint=False)]; flat(p, h, 'warli')
+    h = [P(.11*cos(t) + .02*k, 1.04 + .115*sin(t)) for t in np.linspace(0, 2*PI, 8, endpoint=False)]; flat(p, h, 'warli')
     for q in (1, -1): line((q*.10, .26), (q*.17 + .05*k, .12)); line((q*.17 + .05*k, .12), (q*.12 - .02*k, -.05)); line((q*.18, .84), (q*.36, .64)); line((q*.36, .64), (q*.52, .80 if k*q > 0 else .80))
 def rug(p):
     x, z = ADDA; y = F + .010; L = .004
     disc(p, (x, y, z), RUG, 'rug_y', 60, 1.55); disc(p, (x, y, z), 1.55, 'rug_b', 60, 1.42); disc(p, (x, y, z), 1.42, 'rug_c', 60, 1.38); disc(p, (x, y, z), 1.38, 'rug_r', 60, .80, rings=2); disc(p, (x, y, z), .80, 'rug_c', 60, .76); disc(p, (x, y, z), .76, 'rug_b', 40, 0, rings=2)
     for i in range(72): a = 2*PI*(i + .5)/72; c = np.array([x + 1.485*cos(a), y + L, z + 1.485*sin(a)]); r = .034; e, t = np.array([cos(a), 0, sin(a)]), np.array([-sin(a), 0, cos(a)]); flat(p, [c + e*r*1.3, c + t*r, c - e*r*1.3, c - t*r], 'rug_y' if i % 2 else 'rug_c')
-    n = 18
-    for i in range(n): warli(p, ADDA, 2*PI*i/n, .455, y + L, 1 if i % 2 else -1)
+    n = 15
+    for i in range(n): warli(p, ADDA, 2*PI*i/n, .47, y + L, 1 if i % 2 else -1)
     # what the dancers' feet stand off from: the turning centre with its lotus. (feet are drawn at the rim side of the band)
     def petals(n, r0, r1, w, m, k, off=0.):
         for i in range(n):
@@ -305,23 +305,23 @@ def pouf(p, x, z, m, m2): c = at(x, 0, z); lathe(p, [(0, .20), (.03, .245), (.11
 def adda(p):
     face = lambda x, z: math.atan2(ADDA[0] - x, ADDA[1] - z)
     def divan(s, zs, col, pil):
-        n = len(zs); zc, L = sum(zs)/n, abs(zs[0] - zs[1])*n; cush(p, at(s*1.92, .06, zc), (.70, .12, L + .10), 'wood', .03, .06)
+        n = len(zs); zc, L = sum(zs)/n, abs(zs[0] - zs[1])*n; cush(p, at(s*1.92, .06, zc), (.70, .12, L + .40), 'wood', .03, .06)
         for z in zs: cush(p, at(s*1.90, .18, z), (.72, .16, L/n - .01), col, .07, .11); seat(s*1.84, z, -s*HP, .26, 'sofa', (s*1.22, z))
         for i, z in enumerate(zs): cush(p, at(s*2.15, .40, z), (.17, .36, L/n - .10), pil[i % len(pil)], .08, .13, rz(-s*10))
-        for e in (1, -1): c = at(s*1.88, .33, zc + e*(L/2 - .11)); lathe(p, [(-.27, 0), (-.27, .05), (-.24, .09), (.24, .09), (.27, .05), (.27, 0)], c, 'X', pil[-1], 12, 50)
-        block(s*1.54, zc - L/2 - .05, s*HW, zc + L/2 + .05)
+        for e in (1, -1): c = at(s*1.88, .33, zc + e*(L/2 + .08)); lathe(p, [(-.27, 0), (-.27, .05), (-.24, .09), (.24, .09), (.27, .05), (.27, 0)], c, 'X', pil[-1], 12, 50)
+        block(s*1.54, zc - L/2 - .21, s*HW, zc + L/2 + .21)
     divan(1, (-2.75, -3.60, -4.45), 'teal', ('yellow', 'coral', 'yellow', 'pink')); divan(-1, (-4.85, -5.70, -6.55), 'blue', ('saffron', 'yellow', 'saffron', 'coral'))
     for x, z, m, m2 in ((1.74, -5.62, 'saffron', 'cream'), (1.68, -6.50, 'pink', 'yellow'), (-1.68, -2.45, 'yellow', 'coral'), (-1.76, -3.30, 'teal', 'cream')):
         pouf(p, x, z, m, m2); d = unit(np.array([ADDA[0] - x, ADDA[1] - z])); seat(x, z, face(x, z), .26, 'sofa', (x + d[0]*.55, z + d[1]*.55)); block(x - .25, z - .25, x + .25, z + .25)
     plant(p, 1.98, -7.30, 1.15, 'terracotta', 2)
-    c = at(-1.92, .17, -4.00); lathe(p, [(-.25, 0), (-.25, .125), (-.22, .14), (0, .17), (.22, .14), (.25, .125), (.25, 0)], c, 'Z', 'wood', 14, 50)       # a dholak waits for its player
+    c = at(-1.92, .17, -3.90); lathe(p, [(-.25, 0), (-.25, .125), (-.22, .14), (0, .17), (.22, .14), (.25, .125), (.25, 0)], c, 'Z', 'wood', 14, 50)       # a dholak waits for its player
     for s in (1, -1): lathe(p, [(s*.255 - .02*0, .118), (s*.256, 0)], c, 'Z', 'cream', 14, 50); lathe(p, [(s*.21, .146), (s*.235, .143)] if s > 0 else [(-.235, .143), (-.21, .146)], c, 'Z', 'red', 14, 50)
-    block(-2.1, -4.26, -1.74, -3.75)
-    for x, z, s in ((1.98, -2.12, 1.5), (-1.98, -1.98, 1.5), (-1.99, -7.32, 1.5)): lantern(p, at(x, 0, z), s*1.25, 'kandil_o', .7); block(x - .1, z - .1, x + .1, z + .1)
+    block(-2.1, -4.17, -1.74, -3.63)
+    for x, z, s in ((1.98, -1.90, 1.5), (-1.98, -1.90, 1.5), (-1.99, -7.32, 1.5)): lantern(p, at(x, 0, z), s*1.25, 'kandil_o', .7); block(x - .1, z - .1, x + .1, z + .1)
     # lights on strings between the arches, paper lanterns
     H = lambda s, z: np.array([s*2.02, vault(2.02) - .06, z]); A = RIBS[2:]                              # 1.65, -1.65, -4.95, -8.25
     for a, b, sag in ((H(1, -1.65), H(-1, -4.95), .22), (H(-1, -1.65), H(1, -4.95), .22), (H(1, -4.95), H(-1, -8.25), .22), (H(-1, -4.95), H(1, -8.25), .22), *[(np.array([s_*2.19, 3.60, a_]), np.array([s_*2.19, 3.60, a_ - 1.65]), .12) for s_ in (1, -1) for a_ in (-1.65, -3.30, -4.95, -6.60)]):
-        n = 11 if sag > .15 else 6; f = lambda t: a + (b - a)*t + [0, (0 if sag < .15 else .34*sin(PI*t)) - sag*4*t*(1 - t)*(.5 if sag > .15 else 1.2), 0]; tube(p, [f(i/8) for i in range(9)], .006, 'ink', 3, caps=False)
+        n = 10 if sag > .15 else 6; f = lambda t: a + (b - a)*t + [0, (0 if sag < .15 else .34*sin(PI*t)) - sag*4*t*(1 - t)*(.5 if sag > .15 else 1.2), 0]; tube(p, [f(i/8) for i in range(9)], .006, 'ink', 3, caps=False)
         for i in range(n): c = f((i + .5)/n) - [0, .035, 0]; bead(p, c, .034, 'bulb', *((6, 3) if sag > .15 else (8, 3))); (lamp(c - [0, .05, 0], (0, -1, 0), .5) if i % 3 == 1 else None)
     for x, z, m, s, dy in ((0, -3.30, 'kandil_o', 1.0, 0), (.95, -4.95, 'kandil_p', .8, .03), (-.95, -4.95, 'kandil_y', .8, .03), (0, -6.60, 'kandil_o', 1.0, 0)):
         c = np.array([x, 3.90 + dy, z]); lathe(p, [(-.15*s, .07*s), (-.13*s, .10*s), (0, .175*s), (.13*s, .10*s), (.15*s, .07*s)], c, 'Y', m, 8, 20); lathe(p, [(-.155*s, 0), (-.15*s, .078*s), (-.13*s, .082*s)], c, 'Y', 'brass', 8, 20); lathe(p, [(.13*s, .082*s), (.15*s, .078*s), (.17*s, 0)], c, 'Y', 'brass', 8, 20)
@@ -334,14 +334,14 @@ def signs(p):
         for e in (1, -1): R = Q.facing((0, 0, e)); text(p, s, (0, y, z + e*.0265), R, .18, 'ink')
         for x in (-w*.38, w*.38): cyl(p, (x, (y + .15 + vault(x))/2, z), .012, vault(x) - y - .15, 'Y', 'ink', 6)
 def chai(p):
-    x0, x1, z0, z1, h = 1.04, 1.46, 8.55, 10.95, .64; zc, L = (z0 + z1)/2, z1 - z0
+    x0, x1, z0, z1, h = 1.04, 1.46, 8.55, 10.95, .58; zc, L = (z0 + z1)/2, z1 - z0
     pbox(p, (x0, F + .06, z0), (x1, F + h, z1), 'blue', 'xXzZ', .3); pbox(p, (x0 + .04, F, z0 + .04), (x1, F + .06, z1 - .04), 'wood_d', 'xzZ', .5); cush(p, at((x0 + x1)/2 - .02, h + .025, zc), (x1 - x0 + .12, .07, L + .10), 'top', .03, .09, n=3); block(x0 - .08, z0 - .06, x1 + .06, z1 + .06)
     n = 8                                                               # painted front, as on a lorry: sunflowers and a border
     for i in range(n):
         z = z0 + L*(i + .5)/n; m = ('yellow', 'saffron')[i % 2]
-        for k in range(9): a = 2*PI*k/9; q = lambda d, t: (x0 - .004, F + .36 + d*sin(a) + t*cos(a), z + d*cos(a) - t*sin(a)); p.raw([q(.03, 0), q(.075, .026), q(.112, 0), q(.075, -.026)], [(-1, 0, 0)]*4, [(0, 1, 2), (0, 2, 3)], m)
-        disc(p, (x0 - .008, F + .36, z), .042, 'cream', 10, 0, rz(90))
-        for y in (.13, .59): V = [(x0 - .004, F + y - .04, z - L/n*.45), (x0 - .004, F + y + .045, z), (x0 - .004, F + y - .04, z + L/n*.45)]; p.raw(V, [(-1, 0, 0)]*3, [(0, 2, 1)], 'cream' if i % 2 else 'coral')
+        for k in range(9): a = 2*PI*k/9; q = lambda d, t: (x0 - .004, F + .325 + d*sin(a) + t*cos(a), z + d*cos(a) - t*sin(a)); p.raw([q(.03, 0), q(.075, .026), q(.112, 0), q(.075, -.026)], [(-1, 0, 0)]*4, [(0, 2, 1), (0, 3, 2)], m)
+        disc(p, (x0 - .008, F + .325, z), .042, 'cream', 10, 0, rz(90))
+        for y in (.12, .525): V = [(x0 - .004, F + y - .04, z - L/n*.45), (x0 - .004, F + y + .045, z), (x0 - .004, F + y - .04, z + L/n*.45)]; p.raw(V, [(-1, 0, 0)]*3, [(0, 2, 1)], 'cream' if i % 2 else 'coral')
     # low shelf under the window, with tins
     pbox(p, (2.06, F, z0), (HW, F + .66, z1), 'wood', 'xzZ', .4); cush(p, at(2.17, .68, zc), (.28, .05, L + .04), 'top', .02); block(2.05, z0, HW, z1)
     for i, m in enumerate(('red', 'yellow', 'teal', 'coral', 'blue')): z = 9.05 + i*.17; cyl(p, at(2.18, .79, z), .068, .17, 'Y', m, 10, .012); lathe(p, [(0, .06), (.02, .055), (.022, 0)], at(2.18, .872, z), 'Y', 'brass', 10, 50)
@@ -357,14 +357,14 @@ def chai(p):
     place('pl_menu', c + [0, 0, -.0275], (0, 0, -1), 1.10, .54); lamp((1.35, 2.95, 9.1), (0, -1, 0), .9); lamp((1.35, 2.95, 10.4), (0, -1, 0), .9)
     for z in (9.1, 10.4): bead(p, (1.35, 3.0, z), .05, 'bulb', 8, 5)
     # what is on the counter: urn, kettle on its stove, glasses, samosas, a jar
-    t = F + h + .06; c = np.array([1.24, t, 10.60]); lathe(p, [(0, .15), (.04, .16), (.05, .145), (.36, .145), (.39, .12), (.42, .05), (.44, .05), (.455, .02), (.48, .028), (.50, 0)], c, 'Y', 'brass', 14, 50); tube(p, [c + [-.14, .09, 0], c + [-.21, .09, 0], c + [-.22, .05, 0]], .016, 'steel', 6); lathe(p, [(.20, .147), (.24, .147)], c, 'Y', 'red', 14, 50)
-    c = np.array([1.24, t, 10.08]); cush(p, c + [0, .03, 0], (.28, .06, .30), 'ink', .015); q = c + [0, .06, 0]; lathe(p, [(0, 0), (0, .12), (.05, .135), (.12, .115), (.17, .06), (.18, .05), (.19, .015), (.215, .02), (.22, 0)], q, 'Y', 'steel', 16, 50); tube(p, curve([q + [0, .06, -.11], q + [0, .09, -.18], q + [0, .16, -.21]], 5), [.028, .024, .02, .017, .015, .014], 'steel', 5); tube(p, curve([q + [0, .13, -.09], q + [0, .25, -.07], q + [0, .27, .03], q + [0, .13, .10]], 8), .012, 'ink', 6)
-    box(p, (1.22, t + .01, 9.55), (.30, .02, .42), 'steel', .008)
-    for i in range(6): glass(p, (1.15 + (i % 2)*.13, t + .02, 9.42 + (i//2)*.13), .12, .046)
-    c = np.array([1.22, t, 9.00]); lathe(p, [(0, 0), (0, .17), (.03, .21), (.022, .19), (.015, 0)], c, 'Y', 'steel', 16, 40)
+    t = F + h + .06; c = np.array([1.24, t, 10.63]); lathe(p, [(0, .15), (.04, .16), (.05, .145), (.36, .145), (.39, .12), (.42, .05), (.44, .05), (.455, .02), (.48, .028), (.50, 0)], c, 'Y', 'brass', 14, 50); tube(p, [c + [-.14, .09, 0], c + [-.21, .09, 0], c + [-.22, .05, 0]], .016, 'steel', 6); lathe(p, [(.20, .147), (.24, .147)], c, 'Y', 'red', 14, 50)
+    c = np.array([1.24, t, 10.18]); cush(p, c + [0, .03, 0], (.28, .06, .30), 'ink', .015); q = c + [0, .06, 0]; lathe(p, [(0, 0), (0, .12), (.05, .135), (.12, .115), (.17, .06), (.18, .05), (.19, .015), (.215, .02), (.22, 0)], q, 'Y', 'steel', 16, 50); tube(p, curve([q + [0, .06, -.11], q + [0, .09, -.18], q + [0, .16, -.21]], 5), [.028, .024, .02, .017, .015, .014], 'steel', 5); tube(p, curve([q + [0, .13, -.09], q + [0, .25, -.07], q + [0, .27, .03], q + [0, .13, .10]], 8), .012, 'ink', 6)
+    box(p, (1.22, t + .01, 9.80), (.30, .02, .42), 'steel', .008)
+    for i in range(6): glass(p, (1.15 + (i % 2)*.13, t + .02, 9.67 + (i//2)*.13), .12, .046)
+    c = np.array([1.22, t, 8.99]); lathe(p, [(0, 0), (0, .17), (.03, .21), (.022, .19), (.015, 0)], c, 'Y', 'steel', 16, 40)
     for r, y, n_ in ((.115, .018, 6), (.055, .075, 3), (0, .13, 1)):
         for i in range(n_): samosa(p, c + [r*cos(2*PI*i/n_), y, r*sin(2*PI*i/n_)], .062, i*1.3)
-    c = np.array([1.24, t, 8.70]); cyl(p, c + [0, .09, 0], .075, .18, 'Y', 'samosa', 12, .02); cyl(p, c + [0, .195, 0], .07, .035, 'Y', 'red', 12, .01)
+    c = np.array([1.24, t, 8.68]); cyl(p, c + [0, .09, 0], .075, .18, 'Y', 'samosa', 12, .02); cyl(p, c + [0, .195, 0], .07, .035, 'Y', 'red', 12, .01)
     # two standing tables across the aisle
     for z in (10.55, 9.05):
         c = at(-1.68, 0, z); lathe(p, [(0, .24), (.03, .24), (.06, .05), (.52, .04), (.54, .16)], c, 'Y', 'wood_d', 12, 45); cyl(p, c + [0, .565, 0], .31, .05, 'Y', 'top', 18, .02); block(-1.99, z - .31, -1.37, z + .31); table(-1.68, z, F + .59, .31); glass(p, c + [.10, .59, .12]); glass(p, c + [-.12, .59, -.08])
