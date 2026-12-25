@@ -1,7 +1,8 @@
 // node server/test.mjs            (needs dist/: run `node tools/pack.mjs` first; takes about five minutes)
 // Starts `wrangler dev` on a free port a few times, talks to it like browsers do, prints one line per check, and stops
 // every process it started. Nothing is deployed and no Cloudflare account is touched. The runs:
-//   1 the host with the stand-in engine (server/stub/engine.js, swapped in with --alias: its ticks can be paced) and test hooks
+//   1 the host with the stand-in engine (server/stub/engine.js, swapped in with --alias: its ticks can be paced), a stand-in for the rules of Ticketless laid over it
+//     (server/stub/ticketless.js), and test hooks
 //   2 the host with the real engine (src/party/engine.js), as bundled for the site, and test hooks
 //   3 the same bundle without hooks, as deployed, beside the plain static site the project was before
 //   4 with TURN keys and PUBLIC_VOICE on    5 with PARTY off
@@ -42,7 +43,10 @@ function config({ stub = false } = {}) {
   const text = fs.readFileSync(path.join(root, 'wrangler.jsonc'), 'utf8'); let json = '', str = false;
   for (let i = 0; i < text.length; i++) { const c = text[i]; if (str) { json += c; if (c === '\\') json += text[++i]; else if (c === '"') str = false; } else if (c === '"') { str = true; json += c; } else if (c === '/' && text[i + 1] === '/') { while (i < text.length && text[i] !== '\n') i++; json += '\n'; } else json += c; }
   const cfg = JSON.parse(json.replace(/,(\s*[}\]])/g, '$1')); delete cfg.$schema;
-  cfg.main = path.join(snap, cfg.main); cfg.assets.directory = path.join(root, cfg.assets.directory); if (stub) cfg.alias = { './engine.js': path.join(snap, 'server', 'stub', 'engine.js') };
+  cfg.main = path.join(snap, cfg.main); cfg.assets.directory = path.join(root, cfg.assets.directory); if (stub) {
+    const both = path.join(snap, 'server', 'both.js'); cfg.alias = { './engine.js': both };
+    fs.writeFileSync(both, "import * as B from './stub/engine.js'; import { wrap } from './stub/ticketless.js'; export const { V, create, apply, due, view, count } = wrap(B);\n");
+  }
   const file = path.join(snap, stub ? 'wrangler.stub.json' : 'wrangler.json'); fs.writeFileSync(file, JSON.stringify(cfg, null, 2)); return ['-c', file];
 }
 const reloaded = S => { let n = 0; try { n = (fs.readFileSync(S.log, 'utf8').match(/Reloading local server/g) || []).length; } catch { /* no log */ } if (n) note(`NOTE: a source file changed while this run was going (somebody edited it): wrangler dev restarted the Worker ${n} time(s), which can fail checks here that have nothing to do with the code. Run it again.`); };
@@ -217,6 +221,36 @@ async function walking(S) {
     await get(S, `/api/coach/${U.dep}/c1?abort&${U.q}`).catch(() => 0); await Promise.race([Promise.all([a.closed, b.closed]), sleep(5000)]);
     const a2 = await join(S, U.coach('c1'), ka), b2 = await join(S, U.coach('c1'), kb), at = await b2.next('at'); a2.send(MV); const m = await b2.next('mv'); await a2.close(); await b2.close();
     return at.list.length === 0 && m.seat === 1 || { at, m }; });
+}
+
+// A round of Ticketless as the host sees it: events like any other, plus the places of the riders for the engine. The rules here are the stand-in's.
+const tl = (c, d, more) => c.send({ t: 'tl', do: d, ...more }), ev = e => m => m.t === 'tl' && m.ev === e;
+const probe = async c => { tl(c, 'probe'); return c.next(ev('probe')); };
+async function ticketless(S) {
+  await check('Ticketless: the engine is given the riders\' places while a round is open and never otherwise', async () => {
+    const T = train(), p = party(), a = await join(S, T.coach(p)), b = await join(S, T.coach(p)), c = await join(S, T.coach(p)); a.send({ ...MV, x: 0, z: 0, a: 'stand' }); b.send({ ...MV, x: 1, z: -5, a: 'sit', s: 3 }); await c.next(m => m.t === 'mv' && m.seat === 2);
+    const p0 = await probe(a); tl(a, 'start'); await b.next(ev('open')); const p1 = await probe(a);
+    a.send({ ...MV, x: 0, z: 20, a: 'run' }); await b.next(m => m.t === 'mv' && m.z === 20); await sleep(1500); const p2 = await probe(b); a.send({ ...MV, x: 0, z: 7, a: 'stand' }); await b.next(m => m.t === 'mv' && m.z === 7); const p3 = await probe(b);
+    const b2 = await join(S, T.coach(p), b.key), p4 = await probe(b2); await b2.close(); await a.next('leave'); const p5 = await probe(a); // a second tab takes the place over, whoever leaves has none
+    tl(a, 'quit'); await a.next(ev('over')); const p6 = await probe(a); await a.close(); await c.close(); const z = p2.pl?.[1]?.z;
+    return p0.pl === null && p0.seen.off[0] === 0 && same(p1.pl, { 1: { x: 0, z: 0 }, 2: { x: 1, z: -5 } }) && z > 3.5 && z < 9 && p3.pl[1].z === 7 && same(p4.pl[2], { x: 1, z: -5 }) && same(p5.pl, { 1: { x: 0, z: 7 } }) && p6.pl === null && p6.seen.off[0] === 0 && p6.seen.on[1] === 0 && p6.seen.on[0] > 0 || { p0, p1, p2, p3, p4, p5, p6 }; });
+  await check('Ticketless: what is for one rider, for the riders and for all arrives there and nowhere else; a joiner finds the round in `welcome.tl`', async () => {
+    const T = train(), p = party(), [a, b, c, d] = [await join(S, T.coach(p)), await join(S, T.coach(p)), await join(S, T.coach(p)), await join(S, T.coach(p))]; tl(a, 'start'); for (const x of [b, c]) { await x.next(ev('open')); tl(x, 'join', { on: true }); } await d.next(ev('open')); tl(d, 'join', { on: false });
+    const plays = await Promise.all([a, b, c, d].map(x => x.next(ev('play')))), ys = await Promise.all([a, b, c].map(x => x.next(ev('you')))); tl(b, 'stamp', { coach: 4 }); const s1 = await b.next(ev('stamp')), s2 = await c.next(ev('stamp')), f = await a.next(ev('flash')); tl(c, 'hic'); const h = await Promise.all([a, b, c, d].map(x => x.next(ev('hic')))), quiet = await a.none(ev('stamp'), 300) && await d.none(m => ['stamp', 'flash', 'you'].includes(m.ev), 0);
+    const e = await join(S, T.coach(p)), b2 = await join(S, T.coach(p), b.key); for (const x of [a, b2, c, d, e]) await x.close();
+    return plays.every(m => same(m, plays[0])) && ys.map(m => m.you.role).join() === 'tt,rider,rider' && same(s1, { t: 'tl', ev: 'stamp', seat: 2, coach: 4 }) && same(s1, s2) && same(f, { t: 'tl', ev: 'flash', coach: 4 }) && h.every(m => same(m, { t: 'tl', ev: 'hic', seat: 3 })) && quiet && a.welcome.tl === null && e.welcome.tl.ph === 'play' && e.welcome.tl.you === null && b2.welcome.tl.you.role === 'rider' && b2.welcome.tl.you.last === 4 || { ys, s1, s2, f, h, quiet, e: e.welcome.tl, b2: b2.welcome.tl }; });
+  await check('Ticketless: `mv`, `em` and `at` are what they were, also in a round: the same bytes, no engine turn, no row, no alarm of their own', async () => {
+    const T = train(), p = party(), a = await join(S, T.coach(p)), b = await join(S, T.coach(p)), name = `coach ${T.dep}/p`; tl(a, 'start'); await b.next(ev('open')); await sleep(300); const d0 = await T.debug(S, p), s0 = await stats(S, name), n0 = (await probe(b)).seen;
+    for (let i = 0; i < 6; i++) a.send({ ...MV, z: i, a: 'run', junk: 1, seat: 5 }); a.send({ t: 'em', k: 'wave' }); await b.next('em'); const got = b.got.filter(m => m.t === 'mv').map(m => JSON.stringify(m)), d1 = await T.debug(S, p), s1 = await stats(S, name), n1 = (await probe(b)).seen, c = await join(S, T.coach(p)), at = await c.next('at'); for (const x of [a, b, c]) await x.close();
+    const f = s => ['rows', 'coldWrites', 'alarmsSet'].map(k => s[k] || 0);
+    return got.join() === [0, 1, 2, 3, 4, 5].map(z => `{"t":"mv","seat":1,"x":1,"z":${z},"r":0.5,"a":"run","s":-1}`).join() && same(at.list, [{ seat: 1, x: 1, z: 5, r: .5, a: 'run', s: -1 }]) && d1.rev === d0.rev && same(f(s0), f(s1)) && n1.on[0] + n1.on[1] - n0.on[0] - n0.on[1] === 1 || { got, at, d0, d1, s0, s1, n0, n1 }; });
+  await check('Ticketless: the busiest second passes: eight players with the stick held down and everything pressed at once; nothing is dropped, no `err`', async () => {
+    const T = train(), p = party(), P = []; for (let i = 0; i < 8; i++) P.push(await join(S, T.coach(p))); for (let i = 0; i < 8; i++) P[i].send({ ...MV, x: 0, z: 0, a: 'stand' }); tl(P[0], 'start'); for (const x of P.slice(1)) { await x.next(ev('open')); tl(x, 'join', { on: true }); } await Promise.all(P.map(x => x.next(ev('play')))); await sleep(10200); // the first check is allowed after 10 s
+    const from = P.map(x => x.raw.length), t0 = Date.now(), most = [0, 0]; let sent = 0; const say = (c, m) => { c.send(m); sent++; };
+    for (let i = 0; i < 4; i++) { P.forEach(c => say(c, { ...MV, x: 0, z: i / 2, a: 'run' })); if (i === 0) { say(P[0], { t: 'tl', do: 'whistle', coach: 4 }); say(P[0], { t: 'tl', do: 'check', seat: 8 }); for (const c of P.slice(1)) for (const m of [{ do: 'bolt' }, { do: 'tip', seat: 2 }, { do: 'hic' }]) say(c, { t: 'tl', ...m }); } await sleep(250); }
+    await sleep(150); const took = Date.now() - t0, got = P.map((x, i) => x.raw.slice(from[i])), mvs = got.map(l => l.filter(q => q.includes('"mv"')).length), errs = got.flat().filter(q => q.includes('"err"')); got.forEach((l, i) => { most[0] = Math.max(most[0], l.length); most[1] = Math.max(most[1], l.reduce((n, q) => n + q.length, 0)); }); for (const x of P) await x.close();
+    note(`eight players in ${took} ms: ${sent} messages to the coach, at most 7 from one page (limits: 50 a second and a burst of 150 to the host, 5 and 10 to the engine, 5 and 8 of \`mv\`); at most ${most[0]} to one page, ${(most[1] / 1024).toFixed(1)} KB`);
+    return mvs.every(n => n === 28) && !errs.length && got.every(l => l.some(q => q.includes('"ring"')) && l.some(q => q.includes('"whistle"')) && l.filter(q => q.includes('"ev":"bolt"')).length === 7) || { mvs, errs: errs.slice(0, 3), got: got[0].slice(0, 9) }; });
 }
 
 async function ticks(S) {
@@ -495,7 +529,7 @@ try {
     await check('this run really has the stand-in engine (its welcome is the stand-in\'s, it takes `pace`)', async () => { const T = train(), a = await join(A, T.coach('c1')); a.send({ t: 'pace', every: 900 }); const quiet = await a.none('err', 500); await a.close(); return typeof a.welcome.phase === 'string' && quiet || a.welcome; });
     await api(A);
     const slow = [sleepAndWake(A), quick ? null : measure(A)]; // these mostly wait: they run beside the others
-    await hello(A); await relay(A); await walking(A); await limits(A); await ticks(A); await restart(A); await ending(A); await dispatcher(A);
+    await hello(A); await relay(A); await walking(A); await ticketless(A); await limits(A); await ticks(A); await restart(A); await ending(A); await dispatcher(A);
     await Promise.all(slow);
     A = await processRestart(A, hooks, stub); await A.stop();
   }
