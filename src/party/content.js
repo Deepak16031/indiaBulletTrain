@@ -751,8 +751,8 @@ export const TICKETLESS = freeze({
   you: 'You',
   join: { title: 'Ticketless starts. Join?', text: '{who} wears the TT cap. Some riders have no ticket, and they hiccup.', yes: 'Join', no: 'Not now', wait: 'You are in. It starts in {sec}.', with: 'You are in, with {n} more. It starts in {sec}.', late: 'Join the next round' },
   roles: {
-    tt: { title: 'You are the TT', line: 'Whoever hiccups twice has no ticket. Check them.', now: '{checks}, {whistles} left' },
-    wt: { title: 'You have NO ticket', line: 'Stamp in {n} coaches to be safe, or hide until time is up.', now: 'Stamps {have} of {n} coaches, or hide until time is up' },
+    tt: { title: 'You are the TT', line: 'Two hiccups = no ticket: check them.', now: '{checks}, {whistles} left' },
+    wt: { title: 'You have NO ticket', line: 'Stamp in {n} coaches, or hide until time is up.', now: 'Stamps {have} of {n} coaches, or hide till the end' },
     pakka: { title: 'You have a ticket', line: 'Help the riders who have none: fool the TT.', now: 'Stamps {have} of {n} coaches, +{pay} each' },
     safe: { title: 'Bach gaye!', line: 'You have {n} stamps. The TT cannot catch you now.', now: 'You are safe until the round ends' },
     caught: { title: 'You are caught', line: 'You serve chai now. Help a friend: block a door against the TT.', now: 'You serve chai. Block doors for a friend' },
@@ -762,9 +762,9 @@ export const TICKETLESS = freeze({
   away: { out: 'Ticketless is running: go Inside.', loading: 'Ticketless is running: you are on your way in.' },
   count: { check: '{n} check', checks: '{n} checks', whistle: '{n} whistle', whistles: '{n} whistles' },
   buttons: {
-    check: 'Check {who}', checksLeft: '{checks} left', near: 'Walk to {who}', nearIn: 'In the {coach}', coming: 'Walking to {who}', far: 'Nobody to walk to', early: 'First check in {sec}', earlyWhy: 'Tap a rider to walk up to them', checking: 'Checking {who}', checkingWhy: 'You stay close by yourself', none: 'No checks left',
+    check: 'Check {who}', checksLeft: '{checks} left', near: 'Walk to {who}', nearIn: 'In the {coach}', coming: 'Walking to {who}', far: 'Nobody to walk to', early: 'First check in {sec} s', earlyWhy: 'Tap a rider to walk to them', checking: 'Checking {who}', checkingWhy: 'You stay close by yourself', none: 'No checks left',
     fake: 'Fake a hiccup', fakeWhy: 'Only once. It fools the TT', stamp: 'Go and stamp', stampIn: 'In the {coach}, +{pay}', stampNext: 'Done here. Next: {coach}', stampShut: '{coach}: door shut for {sec} s', stamped: 'All {n} coaches stamped', stand: 'Stand still', standing: 'Stamping your card',
-    block: 'Block the door', blockTo: 'To the {coach}', blockSoon: 'Next block in {sec}',
+    block: 'Block the door', blockTo: 'To the {coach}', blockSoon: 'Next block in {sec} s',
     whistle: 'Whistle', whistleWhy: 'Shuts the doors of this coach', bolt: 'Bolt', tip: 'Snitch', tipWhy: 'Tell the TT who has no ticket', give: 'Give my ticket', giveTo: 'To {who}', run: 'Bolt now', runWhy: 'Run: no check can catch you for {sec} s', off: 'Run away', offWhy: 'Get away from the TT',
   },
   hints: [
@@ -805,7 +805,7 @@ export const TICKETLESS = freeze({
     passes: 'Tickets given', pass: '{who} gave a ticket to {whom}.',
     tips: 'Tips', informer: '{who} gave {whom} away with a secret tip. Informer!', decoy: '{who} pointed the TT at {whom}, who had a ticket. Decoy!', none: '{who} pointed the TT at {whom}, but it led to no catch.',
     excuses: 'Excuses', pay: 'Chillar, play money', total: 'The match so far', next: 'Next TT: {who}', nextSim: 'Next TT: a simulated passenger',
-    again: 'Again', more: 'Play another match', leave: 'Leave', in: 'You are in. Next round in {sec}.', wait: 'Next round in {sec}', alone: 'Press Again: the next round starts at once', waitLast: 'This closes in {sec}',
+    again: 'Again', more: 'Play another match', leave: 'Leave', in: 'You are in. Next round in {sec} s.', wait: 'Next round in {sec} s', alone: 'Press Again: the next round starts at once', waitLast: 'This closes in {sec} s',
     stamps: 'Stamps: {n}, +{pay} each', parts: { stamp: 'Stamps', team: 'A ticketless rider got away', samosa: 'Samosa for a tip', catch: 'Catches', all: 'All ticketless riders caught', wrong: 'Wrong checks' }, nothing: 'Nothing this time',
   },
   errors: { playing: 'Not during a round of Ticketless.', few: 'Ticketless needs at least two riders.', late: 'The train arrives soon. Play on the next trip.', far: 'Too far away. Walk closer.', early: 'Not yet. Give it a moment.', spent: 'You have used that up for this round.', phase: 'That does not work right now.', shared: 'Ticketless is for friends. Leave, tap Bring friends, send them the link.', shut: 'This door is shut. Wait until it opens.' },
