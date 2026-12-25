@@ -28,6 +28,7 @@ function sensibleActions(state, me) {
   const has = (id) => actions.some((a) => a.id === id);
   const count = (...reasons) => reasons.filter(Boolean).length;
   if (actions.length === 1) return 1;
+  if (state.params.holdersSit && me.ticket && !isTT(state, me)) return 1; // walking about changes nothing
   const ways = [['left', -1], ['right', 1]].filter(([side]) => has(side)).map(([, way]) => way);
 
   if (isTT(state, me)) {

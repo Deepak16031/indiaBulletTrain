@@ -6,7 +6,6 @@ import { callsRule, hintsFor, view } from './screens.mjs';
 import { roundsOf } from './variants.mjs';
 import { canStamp, freeRiders, humansOf, inTunnel, isAtRisk, isDue, isTT, label, LEFT, RIGHT, ridersOf, ticketless, ttGap, ttsOf } from './state.mjs';
 
-const EXCUSE_CHOICES = 3;
 const TWO_CAPS_FROM = 6; // humans; smaller groups always have one TT
 const SAMOSA_STEPS = 2; // a tip pays when the catch comes within this many steps
 
@@ -49,10 +48,13 @@ function startRound(state) {
   const riders = ridersOf(state);
   const count = params.coaches[riders.length];
   const names = [...rng.shuffle(COACH_NAMES), ...SPARE_COACH_NAMES].slice(0, count);
-  const bare = rng.shuffle(riders.map((p) => p.id)).slice(0, params.wt[riders.length]);
+  const dealt = rng.shuffle(riders.map((p) => p.id)).slice(0, params.wt[riders.length]);
+  const again = params.sameTickets && state.firstDeal?.every((id) => riders.some((p) => p.id === id));
+  const bare = again ? state.firstDeal : dealt;
+  state.firstDeal ??= bare;
   Object.assign(state, {
     phase: 'play', step: 0, coaches: names, recent: [], afterTunnel: false,
-    flashes: [], tipsForTT: [],
+    flashes: [], tipsForTT: [], swaps: [],
     passes: [], tips: [], excuses: [], summary: null,
     slots: bare.map((id) => ({ dealtTo: id, met: false, fate: null })),
     stats: { firstCheck: null, checks: 0, wrong: 0, bolts: 0, fakes: 0, blocks: 0, whistles: 0, ttAlone: 0, wtSteps: 0, wtNear: 0 },
@@ -65,8 +67,9 @@ function startRound(state) {
       coach: params.randomStart ? start : middle, chillar: 0, pending: 0, awards: {}, away: false, news: [], hint: null, hintsBefore: [],
       ticket: slot === -1, slot: slot === -1 ? null : slot, caught: false, excuses: null,
       nextHic: slot === -1 ? null : firstHic, stamps: [], lastStamp: null, bolted: false, tipped: false, blockedAt: null,
-      fakesLeft: params.fakes, passesMade: 0, heard: [], held: false, caughtBy: null,
+      fakesLeft: params.fakes, passesMade: 0, heard: [], held: false, caughtBy: null, sealedBy: null,
     });
+    award(person, 'gift', params.startChillar);
     if (slot !== -1 && params.hicMode === 'random') person.nextHic = 1; // from here on it can happen
     if (isTT(state, person)) {
       Object.assign(person, {
@@ -126,6 +129,7 @@ export function step(previous, moves, rng) {
   for (const person of Object.values(state.people)) {
     if (person.sim) all[person.id] = sims[state.params.simPolicy](view(state, person.id), person.memory, rng);
   }
+  const thrown = jolts(state, all, rng);
   const turn = { state, moves: all, rng, events: [], start: {}, checked: new Set(), shut: new Set() };
   for (const person of Object.values(state.people)) {
     turn.start[person.id] = person.coach;
@@ -133,7 +137,7 @@ export function step(previous, moves, rng) {
     person.held = false;
     person.away = Boolean(all[person.id].away);
   }
-  Object.assign(state, { flashes: [], tipsForTT: [], recent: [], afterTunnel: false });
+  Object.assign(state, { flashes: [], tipsForTT: [], swaps: [], recent: [], afterTunnel: false });
   for (const tt of ttsOf(state)) Object.assign(tt, noImpressions());
   measure(state);
 
@@ -146,6 +150,7 @@ export function step(previous, moves, rng) {
   stamps(turn);
   const blocked = blocks(turn);
   walk(turn, blocked);
+  land(turn, thrown);
   hiccups(turn);
   return endOfStep(turn);
 }
@@ -194,6 +199,30 @@ const byName = (state, name) => Object.values(state.people).find((p) => p.name =
 const witnesses = ({ state, start }, coach) => Object.values(state.people).filter((p) => start[p.id] === coach);
 const tellTrain = (state, kind, text, names) => Object.values(state.people).forEach((p) => tell(p, 'train', kind, text, names));
 
+/** Who loses the move of this step to a jolt. Choosing an excuse is spared. */
+function jolts({ params, people }, all, rng) {
+  if (!params.jolt) return [];
+  const thrown = Object.values(people).filter((p) => !p.excuses && rng.chance(params.jolt));
+  for (const { id } of thrown) all[id] = { ...all[id], action: 'stay', args: {} };
+  return thrown.map((p) => p.id);
+}
+
+function land(turn, thrown) {
+  const { state, rng, start } = turn;
+  for (const id of thrown) {
+    const person = state.people[id];
+    if (person.excuses) continue; // caught in this very step
+    person.coach = rng.pick(state.coaches.map((_, i) => i).filter((c) => c !== person.coach));
+    const place = state.coaches[person.coach];
+    for (const p of witnesses(turn, start[id])) {
+      tell(p, 'coach', 'jolt', p === person
+        ? `The train jolts! You are thrown into the ${place}, and the move you chose is lost.`
+        : `The jolt throws ${label(person)} into the ${place}.`, [label(person), place]);
+    }
+    log(turn, 'jolt', [id], `${label(person)} was thrown into the ${place}.`);
+  }
+}
+
 function measure(state) {
   const { stats } = state;
   const caps = ttsOf(state);
@@ -221,7 +250,7 @@ function listen(turn) {
 function excuses(turn) {
   const { state, moves } = turn;
   for (const person of ridersOf(state)) {
-    const [, n] = moves[person.id].action.match(/^excuse-(\d)$/) ?? [];
+    const [, n] = moves[person.id].action.match(/^excuse-(\d+)$/) ?? [];
     if (!n) continue;
     const text = EXCUSES[person.excuses[n - 1]];
     person.excuses = null;
@@ -267,6 +296,10 @@ function check(turn, tt) {
   turn.checked.add(target.id);
   tt.checksLeft -= 1;
   stats.checks += 1;
+  if (state.params.sealed) {
+    seal(turn, tt, target);
+    return;
+  }
   const savedNow = ridersOf(state).some((p) => p.ticket && !p.caught && moves[p.id].action === 'pass' && moves[p.id].args.name === target.name);
   if (target.ticket || savedNow) {
     stats.wrong += 1;
@@ -277,23 +310,53 @@ function check(turn, tt) {
     log(turn, 'valid', who, `${label(tt)} checked ${label(target)}: valid ticket.`);
     return;
   }
-  target.caught = true;
-  target.nextHic = null;
-  state.slots[target.slot].fate = 'caught';
-  if (!state.params.sitOut) target.excuses = rng.shuffle(EXCUSES.map((_, i) => i)).slice(0, EXCUSE_CHOICES);
-  award(tt, 'catch', points.catch);
-  target.caughtBy = tt.id;
+  markCaught(state, tt, target);
+  const lost = state.params.loseAll ? target.chillar : 0;
+  award(target, 'lost', -lost);
+  if (!state.params.sitOut) target.excuses = rng.shuffle(EXCUSES.map((_, i) => i)).slice(0, state.params.excuses);
   const line = rng.pick(CAUGHT_LINES);
   for (const p of Object.values(state.people)) {
     tell(p, 'train', 'caught', p === target
-      ? `CAUGHT! The TT checked you and you had no ticket. ${label(tt)}: "${line}"`
+      ? `CAUGHT! The TT checked you and you had no ticket. ${label(tt)}: "${line}"${lost ? ` You lose your ${lost} chillar of this round.` : ''}`
       : `CAUGHT! ${label(tt)} checked ${label(target)}, who had no ticket: "${line}"`, names);
   }
   log(turn, 'caught', who, `${label(tt)} caught ${label(target)}.`);
+  payTips(state, target);
+}
+
+function markCaught(state, tt, target) {
+  Object.assign(target, { caught: true, nextHic: null, caughtBy: tt.id });
+  state.slots[target.slot].fate = 'caught';
+  award(tt, 'catch', state.params.points.catch);
+}
+
+function payTips(state, target) {
   for (const tip of state.tips) {
     if (tip.to !== target.id || state.step - tip.step > SAMOSA_STEPS) continue;
     tip.paid = true;
-    award(state.people[tip.from], 'samosa', points.samosa, { later: true });
+    award(state.people[tip.from], 'samosa', state.params.points.samosa, { later: true });
+  }
+}
+
+/** The check counts now, but everybody (the TT too) learns the result when the round ends. */
+function seal(turn, tt, target) {
+  const { state, start } = turn;
+  target.sealedBy = tt.id;
+  if (target.ticket) {
+    state.stats.wrong += 1;
+    award(tt, 'wrong', state.params.points.wrong, { later: true });
+  } else payTips(state, target);
+  const text = `${label(tt)} to ${label(target)}: "${ASK_LINE}" The answer goes into an envelope until the round ends.`;
+  for (const p of witnesses(turn, start[tt.id])) tell(p, 'coach', 'sealed', text, [label(tt), label(target)]);
+  log(turn, 'sealed', [tt.id, target.id], `${label(tt)} checked ${label(target)} (${target.ticket ? 'valid' : 'no ticket'}), sealed.`);
+}
+
+function openEnvelopes(turn) {
+  const { state } = turn;
+  for (const person of ticketless(state).filter((p) => p.sealedBy)) {
+    const tt = state.people[person.sealedBy];
+    markCaught(state, tt, person);
+    log(turn, 'caught', [tt.id, person.id], `${label(tt)} caught ${label(person)}: the envelope is opened.`);
   }
 }
 
@@ -318,6 +381,12 @@ function passes(turn) {
     tell(giver, 'coach', 'pass', `You gave your ticket to ${label(target)}. Now YOU have none.`, names);
     tell(target, 'coach', 'pass', `${label(giver)} secretly gave you a ticket!`, names);
     log(turn, 'pass', who, `${label(giver)} gave a ticket to ${label(target)}.`);
+    if (!state.params.passSign) continue;
+    const place = state.coaches[giver.coach];
+    state.swaps.push(giver.coach);
+    for (const p of Object.values(state.people)) {
+      if (p.coach === giver.coach || isTT(state, p)) tell(p, 'train', 'pass-sign', `A ticket changed hands in the ${place}.`, [place]);
+    }
   }
 }
 
@@ -342,13 +411,14 @@ function stamps(turn) {
     // Somebody caught in this very step does not get to the machine.
     if (!isStamping(moves[person.id]) || !canStamp(person) || person.excuses || (turn.checked.has(person.id) && person.caught)) continue;
     const { coach } = person;
+    const design = moves[person.id].args?.design;
     person.lastStamp = coach;
     award(person, 'stamp', points.stamp);
     if (!person.stamps.includes(coach)) person.stamps.push(coach);
     if (!state.flashes.includes(coach)) state.flashes.push(coach);
-    for (const p of witnesses(turn, coach)) tell(p, 'coach', 'stamp', p === person ? 'THUNK! You stamped your card.' : `THUNK! ${label(person)} stamped.`, [label(person)]);
+    for (const p of witnesses(turn, coach)) tell(p, 'coach', 'stamp', p === person ? `THUNK! You stamped ${design ? `a ${design} on ` : ''}your card.` : `THUNK! ${label(person)} stamped.`, [label(person)]);
     log(turn, 'stamp', [person.id], `${label(person)} stamped.`);
-    if (person.ticket || person.caught || !stampsToSafe || person.stamps.length < stampsToSafe) continue;
+    if (person.ticket || person.caught || person.sealedBy || !stampsToSafe || person.stamps.length < stampsToSafe) continue;
     state.slots[person.slot].fate = 'safe';
     Object.assign(person, { ticket: true, slot: null, nextHic: null, earned: state.round });
     // Silent when riders may not know their own ticket.
@@ -457,6 +527,7 @@ function settle(turn, [reason, why]) {
   const { state } = turn;
   const { points, heroNeedsCheck } = state.params;
   const people = state.people;
+  openEnvelopes(turn);
   for (const person of ticketless(state)) {
     state.slots[person.slot].fate = 'survived';
     award(person, 'survive', points.survive, { later: true });

@@ -248,3 +248,38 @@ The `p-*` variants play round 1 and round 2 under different rules, with the same
 - `v2-m-wait` is not only boring: the TT hears half as many hiccups, so it also catches half as many riders.
 - `v2-m-cryptic` is the same game as `v2` for bots. For people the action ids (`stamp`, `check`) stay readable; only the labels are codes.
 - The x-ray round is much shorter (52 s), so a preference there may also be about length.
+
+## Third experiment: balanced tickets, faults with a source, a pass with a sign
+
+All `p-*` variants now deal round 2 the same tickets as round 1 (`sameTickets`), so the second rounds in the table above moved by a point or two; the first rounds are unchanged. Nobody is told. The six faults, their sources and the seats that meet them: `experiment/design/mutants-3.md`. 500 games per pair, 4 humans, `watcher2+sly2`; length and share of ticketless riders caught:
+
+| variant | rules of round 1, round 2 | round 1 | round 2 | games ended |
+|---|---|---|---|---|
+| p-pass2-1 | v2-pass2, v2 | 87 s, 47% | 84 s, 54% | 500 |
+| p-pass2-2 | v2, v2-pass2 | 84 s, 57% | 88 s, 46% | 500 |
+| p-m3-jolt-1 | v2-m3-jolt, v2 | 94 s, 41% | 85 s, 57% | 500 |
+| p-m3-jolt-2 | v2, v2-m3-jolt | 84 s, 57% | 93 s, 38% | 500 |
+| p-m3-idle-1 | v2-m3-idle, v2 | 84 s, 60% | 85 s, 55% | 500 |
+| p-m3-idle-2 | v2, v2-m3-idle | 84 s, 57% | 84 s, 60% | 500 |
+| p-m3-hopeless-1 | v2-m3-hopeless, v2 | 69 s, 99% | 84 s, 55% | 500 |
+| p-m3-hopeless-2 | v2, v2-m3-hopeless | 84 s, 57% | 69 s, 100% | 500 |
+| p-m3-sealed-1 | v2-m3-sealed, v2 | 87 s, 62% | 84 s, 56% | 500 |
+| p-m3-sealed-2 | v2, v2-m3-sealed | 84 s, 57% | 88 s, 61% | 500 |
+| p-m3-fine-1 | v2-m3-fine, v2 | 84 s, 57% | 85 s, 56% | 500 |
+| p-m3-fine-2 | v2, v2-m3-fine | 84 s, 57% | 85 s, 56% | 500 |
+| p-m3-options-1 | v2-m3-options, v2 | 84 s, 57% | 85 s, 56% | 500 |
+| p-m3-options-2 | v2, v2-m3-options | 84 s, 57% | 85 s, 56% | 500 |
+
+`v2-pass2` = `v2-pass`, and everybody in the coach and the TT read "A ticket changed hands in the ...". 2000 games per cell. "Matters": share of a ticket holder's steps with a move that can help or fool somebody (a pass to a ticketless rider in the coach, or a fake hiccup within the TT's hearing). By the lab's own measure (two or more sensible actions) all three stand at 100%, so it cannot tell them apart.
+
+| variant | humans | caught %: watcher2 | blind | gap | matters % | passes | checks (wrong) | round s |
+|---|---|---|---|---|---|---|---|---|
+| v2 | 4 | 56 | 35 | 20 | 47 | 0.00 | 1.6 (0.5) | 84 |
+| v2-pass | 4 | 46 | 36 | 10 | 83 | 0.96 | 1.8 (0.9) | 87 |
+| v2-pass2 | 4 | 46 | 36 | 10 | 83 | 0.97 | 1.8 (0.8) | 88 |
+| v2 | 6 | 56 | 25 | 31 | 45 | 0.00 | 1.6 (0.5) | 87 |
+| v2-pass | 6 | 37 | 27 | 10 | 84 | 1.34 | 1.8 (1.1) | 92 |
+| v2-pass2 | 6 | 36 | 27 | 9 | 83 | 1.34 | 1.8 (1.1) | 93 |
+
+- Passing gives the ticket holder nearly twice as many steps that matter, and costs the watching TT half or more of the lead over a blind one.
+- **The sign does not repair that for the bots.** `watcher2` discounts its old evidence about that coach after a sign; four strengths of the discount gave the same result. The sign may still make a wrong check feel fair, which bots cannot show. If the TT is to stay strong, passing needs a price or the TT another check.

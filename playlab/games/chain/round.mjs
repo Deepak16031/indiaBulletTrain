@@ -3,6 +3,8 @@ import { makeRng } from '../../lib/rng.mjs';
 import { ANNOUNCEMENTS, COACH_NAMES, SIM_NAMES } from './content.mjs';
 import { bots } from './bots.mjs';
 import { view } from './screens.mjs';
+import { drawTurns, rideShare, swapTurns } from './ride3.mjs';
+import { award, log, tell, tellAll } from './turn.mjs';
 import { roundsOf } from './variants.mjs';
 import { all, byName, coachesOfHalf, guardsOf, halfOf, humansOf, steps, investigates, label, matesOf } from './state.mjs';
 
@@ -12,13 +14,15 @@ const ANNOUNCEMENT_CHOICES = 3;
 
 export function setup({ players, seed, params }) {
   const taken = new Set(players.map((p) => p.name.toLowerCase()));
-  const rounds = roundsOf(params);
-  const state = { rounds, params: rounds[0], seed, round: 0, step: 0, phase: 'ride', humans: players.map((p) => p.id), people: {}, puller: null, speaker: null };
+  const rounds = roundsOf(params, players.length);
+  const state = { rounds, params: rounds[0], seed, round: 0, step: 0, phase: 'ride', humans: players.map((p) => p.id), people: {}, puller: null, speaker: null, order: null, told: [], hidden: false };
   const add = (id, name, sim) => { state.people[id] = { id, name, sim, total: 0, turns: 0, passed: false, memory: {} }; };
   for (const { id, name } of players) add(id, name, false);
   for (let i = 0; Object.keys(state.people).length < state.params.travellers; i++) {
     add(`sim-${i + 1}`, taken.has(SIM_NAMES[i].toLowerCase()) ? `${SIM_NAMES[i]} ji` : SIM_NAMES[i], true);
   }
+  // One round of v3 is enough: then the whole game has fixed turns.
+  if (rounds.some((r) => r.turns === 'once')) state.order = drawTurns(state, makeRng(`${seed}:turns`), rounds.length);
   startRound(state);
   return state;
 }
@@ -27,6 +31,7 @@ export function setup({ players, seed, params }) {
 export const lotOf = (params, person) => (person.sim ? params.simLot : params.humanLot) / 2 ** person.turns;
 
 function drawPuller(state, rng) {
+  if (state.order) return state.order[state.round - 1];
   if (state.humans.length === 1) { // alone there is nobody to keep the secret from: take turns
     const sims = all(state).filter((p) => p.sim).map((p) => p.id);
     return state.round % 2 ? rng.pick(sims) : state.humans[0];
@@ -54,13 +59,13 @@ function startRound(state) {
   const people = all(state);
   Object.assign(state, {
     phase: 'ride', step: 0, puller: drawPuller(state, rng), stop: null, asked: 0, says: [], summary: null, recent: [],
-    coaches: rng.shuffle(COACH_NAMES).slice(0, params.coaches),
+    coaches: (params.stableRow ? COACH_NAMES : rng.shuffle(COACH_NAMES)).slice(0, params.coaches),
     stats: { delivered: 0, watches: 0, vouches: 0, lies: 0, blames: 0, looks: 0 },
   });
   for (const person of people) {
     Object.assign(person, {
       lot: lotOf(params, person), coach: rng.int(state.coaches.length), oilUntil: -1, oily: false, watching: false, watched: false, guards: null, met: {},
-      chillar: 0, awards: {}, news: [], saw: {}, sawDeliver: [], away: false, choices: null,
+      chillar: 0, awards: {}, news: [], saw: {}, sawDeliver: [], away: false, choices: null, looked: false,
     });
     if (params.errands !== 'person') person.errand = newErrand(state, person, rng);
   }
@@ -75,23 +80,6 @@ function startRound(state) {
 /** Remembers, for the argument, who was with whom in how many steps. */
 function meet(state) {
   for (const p of all(state)) for (const mate of matesOf(state, p)) p.met[mate.name] = (p.met[mate.name] ?? 0) + 1;
-}
-
-const tell = (person, text) => person.news.push(text);
-const tellAll = (state, text) => all(state).forEach((p) => tell(p, text));
-
-function log(turn, kind, who, text, more = {}) {
-  turn.events.push({ kind, who, text, to: [], round: turn.state.round, ...more });
-  turn.state.recent.push(text);
-}
-
-/** Chillar with its reason, so that the summary can explain every point. */
-function award(person, kind, points) {
-  if (!points) return;
-  person.awards[kind] ??= { times: 0, points: 0 };
-  person.awards[kind].times += 1;
-  person.awards[kind].points += points;
-  person.chillar += points;
 }
 
 // ---------- one step ----------
@@ -119,8 +107,14 @@ function ride(turn) {
     if (p.watching) state.stats.watches += 1;
   }
   const puller = state.people[state.puller];
-  if (actionOf(puller) === 'pass') passLot(turn, puller);
+  if (actionOf(puller) === 'pass') (state.order ? swapTurns : passLot)(turn, puller);
   if (actionOf(puller) === 'pull') return pull(turn, puller);
+  if (state.params.ride === 'share') {
+    rideShare(turn);
+    meet(state);
+    if (state.step >= state.params.rideSteps) onTime(turn);
+    return;
+  }
 
   const before = Object.fromEntries(all(state).map((p) => [p.id, p.coach]));
   for (const p of all(state)) p.coach += { left: -1, right: 1 }[actionOf(p)] ?? 0;
@@ -229,6 +223,14 @@ function pull(turn, puller) {
     at: Object.fromEntries(all(state).map((p) => [p.id, p.coach])), seenBy: seenBy.map((p) => p.id), mates: mates.length,
   };
   state.phase = 'ask';
+  if (params.tellCoach) {
+    for (const p of all(state)) {
+      p.news = [];
+      tell(p, 'SCREECH! Somebody pulled the chain! The train stops.');
+    }
+    log(turn, 'pull', [puller.id], `${label(puller)} pulled the chain in the ${state.coaches[puller.coach]}, ${mates.length} others there.`);
+    return;
+  }
   const where = params.vagueGuard ? `in the ${halfOf(state, told)} half of the train` : `in the ${state.coaches[told]}`;
   tellAll(state, `SCREECH! Somebody pulled the chain ${where}! The train stops. All meet at the chai stall.`);
   for (const p of seenBy) tell(p, `You were watching the chain: it was ${label(puller)}!`);
@@ -241,6 +243,7 @@ function ask(turn) {
     const { action, args } = moves[p.id];
     const target = args?.name && byName(state, args.name);
     if (!target) continue;
+    if (action === 'look') p.looked = true;
     const said = { kind: action, from: p.name, to: target.name, step: state.asked };
     const who = [p.id, target.id];
     let text;
@@ -288,6 +291,7 @@ function vote(turn) {
     award(puller, 'lost', -puller.chillar);
     award(puller, 'caught', points.caught);
   }
+  if (caught) puller.caught = true;
   settle(turn, caught ? 'caught' : 'away', votes);
 }
 
@@ -307,17 +311,26 @@ function settle(turn, end, votes) {
   state.speaker = null;
   if (end === 'caught') puller.choices = turn.rng.shuffle(ANNOUNCEMENTS).slice(0, ANNOUNCEMENT_CHOICES);
   state.summary = { end, votes };
+  state.told.push({ round: state.round, puller: puller.id, end });
   for (const p of all(state)) p.total += p.chillar;
+  state.hidden = Boolean(params.secretAway && end !== 'caught');
+  if (state.hidden) for (const p of all(state)) p.secret = (p.secret ?? 0) + p.chillar;
   const fair = votes.filter((v) => v.from !== puller.id);
   log(turn, 'round-end', [], `Round ${state.round}: ${label(puller)} was the puller, ${end}.`, {
     stats: {
       ...state.stats, rules: params.rules, end, puller: puller.id, humanChillar: Object.fromEntries(humansOf(state).map((p) => [p.id, p.chillar])), length: steps * params.tick, pullStep: stop ? stop.step + 1 : null, mates: stop?.mates ?? null, seen: Boolean(stop?.seenBy.length),
-      humanPuller: !puller.sim, fingers: fair.length, right: fair.filter((v) => v.to === puller.id).length, nobody: fair.filter((v) => !v.to).length,
+      humanPuller: !puller.sim, friends: stop ? matesOf(state, puller).filter((p) => !p.sim).length : null, friendsOily: percentOily(state, puller), fingers: fair.length, right: fair.filter((v) => v.to === puller.id).length, nobody: fair.filter((v) => !v.to).length,
       oily: all(state).filter((p) => p.oily).length, travellers: all(state).length,
       pullerChillar: puller.chillar, passengerChillar: all(state).filter((p) => p !== puller).reduce((s, p) => s + p.chillar, 0) / (all(state).length - 1),
     },
   });
   state.phase = 'result';
+}
+
+/** Of the innocent humans, or alone of everybody else. */
+function percentOily(state, puller) {
+  const rest = (state.humans.length > 1 ? humansOf(state) : all(state)).filter((p) => p !== puller);
+  return (100 * rest.filter((p) => p.oily).length) / rest.length;
 }
 
 function afterResult(turn) {

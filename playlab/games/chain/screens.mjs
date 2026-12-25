@@ -1,13 +1,15 @@
 // What each player sees and may do. `facts` is the same knowledge in a form
 // that bots can read: it never holds more than the screen does.
 import { AWARD_WORDS, roleText } from './content.mjs';
-import { all, coachesOfHalf, coachExists, guardsOf, halfOf, steps, humansOf, investigates, label, matesOf, mayPull, others, roleOf } from './state.mjs';
+import { resultScreen3, view3 } from './screens3.mjs';
+import { all, coachesOfHalf, coachExists, guardsOf, halfOf, steps, humansOf, investigates, label, matesOf, mayPull, others, playing, roleOf } from './state.mjs';
 
 export function view(state, id) {
+  if (state.params.ride === 'share' && playing(state)) return view3(state, state.people[id]);
   const me = state.people[id];
   const over = state.phase === 'over';
   if (over || state.phase === 'result') {
-    return { over, screen: resultScreen(state, me, over), actions: over ? [] : resultActions(state, me), facts: { phase: 'result' } };
+    return { over, screen: (state.params.ride === 'share' || (over && state.order) ? resultScreen3 : resultScreen)(state, me, over), actions: over ? [] : resultActions(state, me), facts: { phase: 'result' } };
   }
   const actions = { ride: rideActions, ask: askActions, vote: voteActions }[state.phase](state, me);
   const clear = state.params.clear;
@@ -112,7 +114,7 @@ function rideLines(state, me) {
   ];
 }
 
-const purse = (me) => `Your hands are ${me.oily ? 'oily' : 'clean'}. You have ${me.total + me.chillar} chillar (points).`;
+const purse = (me) => `Your hands are ${me.oily ? 'oily' : 'clean'}. You have ${me.total - (me.secret ?? 0) + me.chillar} chillar (points).`;
 /** Everything said and seen since the stop, sorted by kind: eight people talk twice, and nobody reads a wall. */
 function spoken(state) {
   const gather = (kind, text) => [...new Set(state.says.filter((s) => s.kind === kind).map(text))].join(', ');

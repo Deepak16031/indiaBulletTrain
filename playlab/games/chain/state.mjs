@@ -11,7 +11,12 @@ export const mayPull = (state, p) => p.id === state.puller && state.step >= stat
 /** Who guards the chain of a coach in this step: they stood there in the last one. */
 export const guardsOf = (state, coach) => all(state).filter((p) => p.guards === coach);
 /** Simulated passengers search and point only when no human passenger could: otherwise friends do it themselves. */
-export const investigates = (state, p) => !p.sim || !humansOf(state).some((h) => h.id !== state.puller);
+export const investigates = (state, p) => !p.sim || !humansOf(state).some((h) => h.id !== state.puller) || jury(state);
+/** v3: with friends in the train the puller is one of them, never a simulated passenger. */
+export const suspectsOf = (state) => (state.params.turns === 'once' && state.humans.length > 1 ? humansOf(state) : all(state));
+/** v3: the friends can count who is left (two friends, or all others caught), so the simulated passengers point too. */
+export const jury = (state) => state.params.turns === 'once' && state.humans.length > 1
+  && (state.humans.length === 2 || humansOf(state).filter((p) => !p.caught).length < 2);
 export const steps = (n) => `${n} step${n === 1 ? '' : 's'}`;
 export const playing = (state) => ['ride', 'ask', 'vote'].includes(state.phase);
 /** 'front' or 'rear' half, for the guard who does not know better. */

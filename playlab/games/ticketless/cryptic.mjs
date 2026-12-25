@@ -9,7 +9,7 @@ const ACTIONS = [
 // A real and a faked hiccup are one kind already in the news: nobody can tell them apart.
 const EVENTS = [
   'stamp', 'hiccup-next-door', 'whistle', 'hiccup', 'caught', 'valid', 'bolt', 'excuse', 'stopped', 'tip', 'flash', 'check-bolted', 'caught-before',
-  'blocked', 'safe', 'pass', 'pass-useless', 'tunnel', 'say-dropped',
+  'blocked', 'safe', 'pass', 'pass-useless', 'tunnel', 'say-dropped', 'pass-sign', 'jolt', 'sealed',
 ];
 const STATUS = { tt: 'S1', wt: 'S2', pakka: 'S3', caught: 'S4' };
 

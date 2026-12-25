@@ -219,7 +219,7 @@ test('words that are not one of the five calls are heard in strangers by nobody'
 
 test('variants of the first pass differ from the baseline only in what the spec says', () => {
   const base = rules.variants.baseline.params;
-  const first = VARIANTS.filter((v) => !/^(v2|p-)/.test(v));
+  const first = VARIANTS.filter((v) => !/^(v2|p-|f-)/.test(v));
   const differences = Object.fromEntries(first.map((v) => [v, Object.fromEntries(
     Object.entries(paramsOf(rules, v)).filter(([key, value]) => key !== 'rules' && JSON.stringify(value) !== JSON.stringify(base[key])),
   )]));
@@ -301,6 +301,13 @@ test('the variants of v2 differ from v2 only in the same things', () => {
     'v2-m-slow-hic': { hicP: v2.hicP / 2 },
     'v2-m-wait': { tunnels: true },
     'v2-m-cryptic': { cryptic: true },
+    'v2-pass2': { passes: 1, passSign: true },
+    'v2-m3-jolt': { jolt: 0.5 },
+    'v2-m3-idle': { holdersSit: true, fakes: 0 },
+    'v2-m3-hopeless': { hicP: 1, stampsToSafe: 0, bolts: false, checks: { 4: 8, 5: 8, 6: 9, 7: 9 } },
+    'v2-m3-sealed': { sealed: true },
+    'v2-m3-fine': { startChillar: 20, loseAll: true },
+    'v2-m3-options': { designs: true, excuses: 12 },
   });
 });
 
@@ -474,18 +481,18 @@ test('the parts of the chillar add up, and hints name only what can be done now'
 const PAIRS = VARIANTS.filter((v) => v.startsWith('p-'));
 
 test('the pairs: v2 against each other rule set, in both orders', () => {
-  assert.equal(PAIRS.length, 13);
+  assert.equal(PAIRS.length, 27);
   for (const name of PAIRS) {
     const { mutant, params } = rules.variants[name];
     assert.equal(params.sameTT, true);
+    assert.equal(params.sameTickets, true);
     assert.equal(params.rounds.length, 2);
     assert.equal(mutant, params.rounds.some((r) => rules.variants[r].mutant));
     if (name.endsWith('-1')) assert.deepEqual([...params.rounds].reverse(), rules.variants[name.replace(/1$/, '2')].params.rounds);
   }
 });
 
-test('a pair plays each round under its own rules, with the same TT and new tickets', () => {
-  let freshDeals = 0;
+test('a pair plays each round under its own rules, with the same TT and the same tickets', () => {
   for (const variant of PAIRS) {
     for (let seed = 0; seed < 12; seed++) {
       const players = 1 + (seed % 8);
@@ -493,8 +500,8 @@ test('a pair plays each round under its own rules, with the same TT and new tick
       const deals = [];
       fuzz({ variant, players, seed, onState(state) {
         const own = rules.variants[variant].params.rounds[state.round - 1];
-        const { rounds, sameTT, ...now } = state.params;
-        const { rounds: _, sameTT: __, ...expected } = paramsOf(rules, own);
+        const { rounds, sameTT, sameTickets, ...now } = state.params;
+        const { rounds: _, sameTT: __, sameTickets: ___, ...expected } = paramsOf(rules, own);
         assert.deepEqual(now, expected);
         assert.equal(rules.tags(state).rules, own);
         caps.push(String(state.tts));
@@ -514,10 +521,10 @@ test('a pair plays each round under its own rules, with the same TT and new tick
         }
       } });
       assert.equal(new Set(caps).size, 1);
-      if (deals[0] !== deals[1]) freshDeals += 1;
+      assert.equal(deals.length, 2);
+      assert.equal(deals[0], deals[1], variant);
     }
   }
-  assert.ok(freshDeals > PAIRS.length * 6, `${freshDeals}`);
 });
 
 test('a tunnel step changes nothing but the time, and what happened before it is told', () => {
@@ -576,4 +583,130 @@ test('the x-ray TT reads every rider without a ticket, in plain words', () => {
       for (const name of rules.secrets(state).ticketless) assert.ok(line.includes(`${name} in the`) || line.includes(`${name} (sim) in the`), line);
     } });
   }
+});
+
+test('without sameTickets the second round is dealt afresh', () => {
+  let fresh = 0;
+  for (let seed = 0; seed < 30; seed++) {
+    const deals = {};
+    fuzz({ variant: 'p-same', players: 5, seed, more: { sameTickets: false }, onState: (s) => { deals[s.round] ??= String(s.slots.map((x) => x.dealtTo).sort()); } });
+    fresh += deals[1] !== deals[2];
+  }
+  assert.ok(fresh > 15, `${fresh}`);
+});
+
+test('nobody is told that the tickets are the same again', () => {
+  for (const variant of PAIRS) {
+    let state = rules.setup({ players: seatsOf(5), seed: 1, params: paramsOf(rules, variant) });
+    state = rules.step({ ...state, phase: 'summary' }, {}, makeRng('x')).state;
+    for (const id of state.humans) assert.doesNotMatch(rules.view(state, id).screen, /same ticket|ticket again|as before/i);
+  }
+});
+
+// ---------- the faults with a source ----------
+
+const FAULTS = VARIANTS.filter((v) => v.startsWith('v2-m3-'));
+
+test('six faults, each with a seat; two are subtle', () => {
+  assert.equal(FAULTS.length, 6);
+  assert.equal(FAULTS.filter((v) => rules.variants[v].subtle).length, 2);
+  assert.equal(new Set(FAULTS.map((v) => rules.variants[v].seat)).size, 6);
+  for (const v of FAULTS) {
+    for (const order of [1, 2]) {
+      const { seat, subtle } = rules.variants[`p-${v.slice(3)}-${order}`];
+      assert.deepEqual({ seat, subtle }, { seat: rules.variants[v].seat, subtle: rules.variants[v].subtle });
+    }
+  }
+});
+
+test('jolt: half of the moves are lost, and who loses one is told', () => {
+  let lost = 0;
+  let moves = 0;
+  for (let seed = 0; seed < 60; seed++) {
+    const state = scene({ variant: 'v2-m3-jolt' });
+    const wanted = Object.fromEntries(state.humans.map((id) => [id, { action: 'stamp', args: {} }]));
+    wanted.p1 = { action: 'check', args: { name: 'Guest4' } };
+    const { state: after } = rules.step(state, wanted, makeRng(seed));
+    for (const id of state.humans) {
+      const thrown = /You are thrown into the .*, and the move you chose is lost/.test(rules.view(after, id).screen);
+      moves += 1;
+      lost += thrown;
+      assert.equal(after.people[id].coach !== 1, thrown);
+      if (id === 'p1') assert.equal(after.people.p1.checksLeft, thrown ? 2 : 1);
+      else assert.equal(after.people[id].lastStamp === null, thrown);
+    }
+  }
+  assert.ok(Math.abs(lost / moves - 0.5) < 0.08, `${lost / moves}`);
+});
+
+test('idle: ticket holders can only walk; the others play on', () => {
+  fuzz({ variant: 'v2-m3-idle', players: 6, seed: 2, onState(state) {
+    if (state.phase !== 'play') return;
+    for (const id of state.humans.filter((h) => !state.tts.includes(h) && !state.people[h].caught)) {
+      const ids = rules.view(state, id).actions.map((a) => a.id);
+      if (state.people[id].ticket) assert.ok(ids.every((a) => ['stay', 'left', 'right'].includes(a)), `${ids}`);
+      else assert.ok(ids.includes('tip') || state.people[id].tipped);
+    }
+  } });
+});
+
+test('hopeless: no stamp saves, nobody bolts, the hiccup comes in every step', () => {
+  const start = scene({ variant: 'v2-m3-hopeless', setup: (s) => { for (const id of ['p2', 'p3']) Object.assign(s.people[id], { nextHic: 1, stamps: [0, 2], lastStamp: 0 }); } });
+  const { state, events } = act(start, { p2: 'stamp', p3: 'stamp' });
+  assert.equal(events.filter((e) => e.kind === 'hiccup').length, 2);
+  assert.equal(state.people.p2.ticket, false);
+  assert.ok(!rules.view(state, 'p2').actions.some((a) => a.id.startsWith('bolt-')));
+  assert.match(rules.view(state, 'p2').screen, /You hiccup by yourself, in every step after the first/);
+});
+
+test('sealed: a catch and a wrong check look the same to everybody until the round ends', () => {
+  const after = (bare) => act(scene({ variant: 'v2-m3-sealed', bare }), { p1: 'check:Guest2' }).state;
+  const [caught, valid] = [after(['p2', 'p3']), after(['p3', 'p4'])];
+  assert.deepEqual(linesOf(caught, 'p1'), linesOf(valid, 'p1'));
+  assert.deepEqual(rules.view(caught, 'p1').actions, rules.view(valid, 'p1').actions);
+  assert.equal(caught.people.p2.caught, false);
+  assert.ok(!rules.view(caught, 'p1').actions.find((a) => a.id === 'check').args.name.includes('Guest2'));
+  const end = act(caught, { p1: 'check:Guest4' }).state;
+  assert.notEqual(end.phase, 'play');
+  assert.equal(end.people.p1.chillar, 8);
+  assert.match(rules.view(end, 'p1').screen, /Guest2 \(was caught by Guest1\)/);
+});
+
+test('fine: the caught lose what they had in this round, and only that', () => {
+  const state = act(scene({ variant: 'v2-m3-fine', setup: (s) => { s.people.p2.total = 7; } }), { p2: 'stamp' }).state;
+  assert.equal(state.people.p2.chillar, 22);
+  const after = act(state, { p1: 'check:Guest2' }).state;
+  assert.equal(after.people.p2.chillar, 0);
+  assert.match(linesOf(after, 'p2')[0], /You lose your 22 chillar of this round/);
+  assert.match(rules.view(after, 'p2').screen, /You have 7 chillar/);
+});
+
+test('options: 24 designs for a stamp and 12 excuses, all worth the same', () => {
+  const state = scene({ variant: 'v2-m3-options' });
+  const { design } = rules.view(state, 'p4').actions.find((a) => a.id === 'stamp').args;
+  assert.equal(new Set(design).size, 24);
+  assert.deepEqual(rules.view(state, 'p4').actions.find((a) => a.id === 'hic-stamp').args, { design });
+  const moves = Object.fromEntries(state.humans.map((id) => [id, { action: 'stay', args: {} }]));
+  moves.p4 = { action: 'stamp', args: { design: design[5] } };
+  moves.p1 = { action: 'check', args: { name: 'Guest2' } };
+  const { state: after } = rules.step(state, moves, makeRng('x'));
+  assert.match(rules.view(after, 'p4').screen, new RegExp(`You stamped a ${design[5]}`));
+  assert.equal(after.people.p4.chillar, 2);
+  assert.equal(rules.view(after, 'p2').actions.length, 12);
+  const chosen = act(after, { p2: 'excuse-12' }).state;
+  assert.equal(chosen.excuses.length, 1);
+});
+
+test('pass2: the coach and the TT read that a ticket changed hands, not whose', () => {
+  const setup = (s) => { s.people.p1.coach = 0; s.people.p5.coach = 2; };
+  const sign = /A ticket changed hands in the ([^.]+)\./;
+  const { state } = act(scene({ variant: 'v2-pass2', setup }), { p4: 'pass:Guest2' });
+  for (const id of ['p1', 'p2', 'p3', 'p4']) assert.equal(rules.view(state, id).screen.match(sign)[1], state.coaches[1]);
+  assert.doesNotMatch(rules.view(state, 'p5').screen, sign);
+  assert.doesNotMatch(rules.view(state, 'p3').screen, /gave/);
+  // Whoever gave it, the TT reads the same.
+  const other = act(scene({ variant: 'v2-pass2', setup, bare: ['p4', 'p3'], more: { hicP: 0 } }), { p2: 'pass:Guest4' }).state;
+  const quiet = act(scene({ variant: 'v2-pass2', setup, more: { hicP: 0 } }), { p4: 'pass:Guest2' }).state;
+  assert.deepEqual(linesOf(other, 'p1'), linesOf(quiet, 'p1'));
+  assert.doesNotMatch(rules.view(act(scene({ variant: 'v2-pass', setup }), { p4: 'pass:Guest2' }).state, 'p1').screen, sign);
 });

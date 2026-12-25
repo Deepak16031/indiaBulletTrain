@@ -3,13 +3,17 @@
 import { makeRng } from '../../lib/rng.mjs';
 import { paramsOf } from '../../lib/rules.mjs';
 import { bots, group } from './bots.mjs';
+import { group3, persona3 } from './bots3.mjs';
 
 /** What somebody honest would tell about the moment of the stop: no more than is on their screen. */
 const report = ({ me, myPlace, mates, sawDeliver, guarded, watchedInVain, known, saw }) => ({ from: me, coach: myPlace, mates, sawDeliver, guarded: guarded || watchedInVain, known, saw });
 
-/** Plays games in which the passengers share everything. Returns {stops, away, right, fingers}. */
-export function playShared({ rules, variant, players, games }) {
-  const out = { stops: 0, away: 0, fingers: 0, right: 0 };
+/** v3: everybody tells a story, the puller too: the truth where a friend could object, else "it was not my coach". */
+const story = ({ me, ours, mates, ate, role }) => ({ from: me, ours: ours && (role !== 'puller' || mates.length > 0), mates, ate });
+
+/** Plays games in which the passengers share everything. Returns {stops, away, right, fingers, byRound}. */
+export function playShared({ rules, variant, players, games, accuser = 'group', puller = 'clue+careful' }) {
+  const out = { stops: 0, away: 0, fingers: 0, right: 0, byRound: {} };
   for (let seed = 1; seed <= games; seed++) {
     const seats = Array.from({ length: players }, (_, i) => ({ id: `p${i + 1}`, name: `Guest${i + 1}` }));
     const memory = Object.fromEntries(seats.map((s) => [s.id, {}]));
@@ -17,19 +21,26 @@ export function playShared({ rules, variant, players, games }) {
     let state = rules.setup({ players: seats, seed, params: paramsOf(rules, variant) });
     for (let n = 0; !rules.over(state); n++) {
       const views = seats.map(({ id }) => [id, rules.view(state, id)]);
-      const team = views.filter(([id, v]) => id !== state.puller && v.facts.places);
-      const reports = team.map(([, v]) => report(v.facts));
+      const three = state.params.ride === 'share';
+      const team = views.filter(([id, v]) => id !== state.puller && (three ? v.facts.says : v.facts.places));
+      const reports = three ? views.filter(([, v]) => v.facts.says).map(([, v]) => story(v.facts)) : team.map(([, v]) => report(v.facts));
       const moves = Object.fromEntries(views.map(([id, view]) => {
         const rank = team.findIndex(([other]) => other === id);
-        if (rank === -1) return [id, bots['clue+careful'](view, memory[id], rngs[id])];
-        return [id, group({ ...view, facts: { ...view.facts, shared: reports, rank } }, rngs[id])];
+        if (rank === -1) return [id, bots[puller](view, memory[id], rngs[id])];
+        const facts = { ...view.facts, shared: reports, rank };
+        if (three) return [id, (accuser === 'persona' ? persona3 : group3)(facts, rngs[id])];
+        return [id, group({ ...view, facts }, rngs[id])];
       }));
-      const { phase } = state;
+      const { phase, round } = state;
       state = rules.step(state, moves, makeRng(`${seed}:step:${n}`)).state;
       if (phase !== 'vote') continue;
       const votes = state.summary.votes.filter((v) => v.from !== state.puller);
+      const away = state.summary.end === 'away';
       out.stops += 1;
-      out.away += state.summary.end === 'away';
+      out.away += away;
+      const here = (out.byRound[round] ??= { stops: 0, away: 0 });
+      here.stops += 1;
+      here.away += away;
       out.fingers += votes.length;
       out.right += votes.filter((v) => v.to === state.puller).length;
     }

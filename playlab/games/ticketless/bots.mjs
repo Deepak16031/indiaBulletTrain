@@ -140,6 +140,7 @@ const HUNT = {
   threshold: 1.5, // ask when this sure
   fakeRate: 0.5, // how often a rider with a ticket and fakes left is thought to bluff
   ran: 0.7, tipped: 0.5, slippedOut: 0.4,
+  afterSwap: 0.3, // how much of the old evidence still counts
   impatientFrom: 4, // the step from which the first check is made on the best guess
 };
 const CLEARED = -4;
@@ -180,6 +181,14 @@ function prior({ public: known, caught }, memory) {
 function weigh(facts, memory) {
   const { evidence, spent, quiet } = memory;
   const add = (name, amount) => { evidence[name] = (evidence[name] ?? 0) + amount; };
+  // A ticket changed hands: what was known about the riders of that coach is worth less now.
+  const swapHere = facts.swaps.includes(memory.coach);
+  if (facts.swaps.length) {
+    for (const name of Object.keys(evidence)) {
+      const near = memory.before.includes(name);
+      if (near ? swapHere : facts.swaps.some((c) => c !== memory.coach)) evidence[name] *= HUNT.afterSwap;
+    }
+  }
   const { hicMode, hicP, hicEvery, fakes } = facts.public;
   for (const name of facts.here) {
     const loud = facts.hicsHere.includes(name);
@@ -199,7 +208,7 @@ function weigh(facts, memory) {
   if (memory.arrived) for (const name of memory.before) if (!facts.here.includes(name) && !facts.ran.includes(name)) add(name, HUNT.slippedOut);
   for (const name of facts.cleared) {
     // A strong suspect with a valid ticket: did somebody here pass it?
-    if ((evidence[name] ?? 0) > 1) for (const other of memory.before) if (other !== name) add(other, HUNT.tipped);
+    if (swapHere || (evidence[name] ?? 0) > 1) for (const other of memory.before) if (other !== name) add(other, HUNT.tipped);
     evidence[name] = CLEARED;
   }
   for (const name of facts.caught) delete evidence[name];

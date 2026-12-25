@@ -1,7 +1,7 @@
 // What each player sees and may do. `facts` is the same knowledge in a form
 // that bots can read: it never holds more than the screen does.
 import { crypticView } from './cryptic.mjs';
-import { AWARD_WORDS, CALLS, EXCUSES, roleText } from './content.mjs';
+import { AWARD_WORDS, CALLS, DESIGNS, EXCUSES, roleText } from './content.mjs';
 import {
   canStamp, coachExists, freeRiders, humansOf, inTunnel, isDue, isTT, label, LEFT, mayCheck, mayFake, RIGHT, ridersOf, roleOf, ticketless, ttGap, ttsOf,
 } from './state.mjs';
@@ -39,19 +39,20 @@ function riderActions(state, me) {
   const { params } = state;
   if (me.caught) return caughtActions(state, me);
   const actions = walkActions(state, me);
+  if (params.holdersSit && me.ticket) return actions;
   if (canStamp(me)) actions.push(stampAction(params));
   if (params.hiccups && me.ticket && mayFake(me)) {
     // The spec's modifier "hic=1", as actions of their own.
-    actions.push(...actions.map((a) => ({ id: `hic-${a.id}`, label: `${a.label}, and fake a hiccup` })));
+    actions.push(...actions.map((a) => ({ id: `hic-${a.id}`, label: `${a.label}, and fake a hiccup`, ...(a.args && { args: a.args }) })));
   }
-  if (!me.bolted) {
+  if (params.bolts && !me.bolted) {
     for (const [side, way] of doors(state, me)) {
       actions.push({ id: `bolt-${side}`, label: `run to the ${state.coaches[me.coach + way]}: no check can catch you in this step (once a round)` });
     }
   }
   const mates = freeRiders(state).filter((p) => p !== me && p.coach === me.coach);
   if (params.pass && me.ticket && mates.length && (params.passes === null || me.passesMade < params.passes)) {
-    actions.push({ id: 'pass', label: 'secretly give your ticket to somebody here', args: { name: mates.map((p) => p.name) } });
+    actions.push({ id: 'pass', label: params.passSign ? 'give your ticket to somebody here (the TT reads in which coach, not who)' : 'secretly give your ticket to somebody here', args: { name: mates.map((p) => p.name) } });
   }
   const others = freeRiders(state).filter((p) => p !== me);
   if (!me.tipped && others.length) {
@@ -62,7 +63,9 @@ function riderActions(state, me) {
 
 const tipLabel = ({ points }) => 'secretly point the TT at somebody (once a round; the summary shows it). '
   + `If the TT catches them soon: +${points.samosa}${points.team ? `, but no +${points.team} for you` : ''}`;
-const stampAction = (params) => ({ id: 'stamp', label: `stay and stamp your card, +${params.points.stamp} chillar` });
+const stampAction = (params) => ({
+  id: 'stamp', label: `stay and stamp your card, +${params.points.stamp} chillar`, ...(params.designs && { args: { design: DESIGNS } }),
+});
 
 function caughtActions(state, me) {
   if (state.params.sitOut) return [{ id: 'stay', label: 'wait', default: true }];
@@ -81,7 +84,7 @@ function caughtActions(state, me) {
 
 function ttActions(state, me) {
   const actions = walkActions(state, me);
-  const here = freeRiders(state).filter((p) => p.coach === me.coach);
+  const here = freeRiders(state).filter((p) => p.coach === me.coach && !p.sealedBy);
   if (here.length && mayCheck(state, me)) {
     actions.push({ id: 'check', label: `check the ticket of one rider here (wrong guess: ${state.params.points.wrong} chillar)`, args: { name: here.map((p) => p.name) } });
   }
@@ -107,8 +110,8 @@ export function hintsFor(state, me) {
     return [
       ['wrong', me.proven.length > 0 && me.checksLeft > 0, 'That check is gone. Watch a little longer before the next one.'],
       ['whistle', has(actions, 'whistle') && state.step > 0 && crowd > 1, 'Whistle = nobody walks out. Watch who hiccups, then check.'],
-      ['next-door', me.hicsNextDoor.length > 0, 'A hiccup next door: real or fake? Go and look.'],
-      ['flash', !params.ttBlind && state.flashes.some((c) => c !== me.coach), 'Riders stamp for a ticket or for chillar. Go and look.'],
+      ['next-door', me.hicsNextDoor.length > 0, params.fakes === 0 ? 'A hiccup next door. Go and look.' : 'A hiccup next door: real or fake? Go and look.'],
+      ['flash', !params.ttBlind && params.stampsToSafe > 0 && !params.holdersSit && state.flashes.some((c) => c !== me.coach), 'Riders stamp for a ticket or for chillar. Go and look.'],
     ];
   }
   const actions = riderActions(state, me);
@@ -204,9 +207,10 @@ function mateFacts(state, me, other) {
 function purseLine(state, me, role) {
   const { params } = state;
   const parts = [`You have ${me.total + me.chillar} chillar (points).`];
-  if (role === 'pakka' && params.hiccups && me.fakesLeft !== null) parts.push(`Fake hiccups left: ${me.fakesLeft}.`);
+  if (role === 'pakka' && params.hiccups && params.fakes) parts.push(`Fake hiccups left: ${me.fakesLeft}.`);
   if (role === 'wt' && params.stampsToSafe) parts.push(`Stamps: ${me.stamps.length} of ${params.stampsToSafe}${me.stamps.length ? ` (${me.stamps.map((c) => state.coaches[c]).join(', ')})` : ''}.`);
-  if (!me.excuses && !(role === 'caught' && params.sitOut) && !canStamp(me)) parts.push('Stamped here already. Next stamp: another coach.');
+  const sits = params.holdersSit && me.ticket;
+  if (!sits && !me.excuses && !(role === 'caught' && params.sitOut) && !canStamp(me)) parts.push('Stamped here already. Next stamp: another coach.');
   return parts.join(' ');
 }
 
@@ -235,7 +239,7 @@ function ttView(state, me) {
 
   const lines = [...newsLines(me), ...planLines(state)];
   lines.push(...headLines(state, me, 'tt'), trainLine(state, me));
-  lines.push(`Here with you: ${riders.map((p) => `${label(p)}${p.caught ? ' (caught, serves chai)' : hicNote(state, me, p)}`).join(', ') || 'nobody'}.`);
+  lines.push(`Here with you: ${riders.map((p) => `${label(p)}${p.caught ? ' (caught, serves chai)' : `${hicNote(state, me, p)}${p.sealedBy ? ' (checked)' : ''}`}`).join(', ') || 'nobody'}.`);
   lines.push(`Next door: ${next.map((n) => `${n.count} in the ${state.coaches[me.coach + n.way]}`).join(', ')}.`);
   const frozen = state.step > 0 && state.step <= me.frozenUntil;
   const whistles = params.whistle ? ` Whistles left: ${me.whistlesLeft}.` : '';
@@ -245,10 +249,10 @@ function ttView(state, me) {
     actions: ttActions(state, me),
     facts: {
       role: 'tt', round: state.round, step: state.step, coach: me.coach, coaches: state.coaches.length,
-      here: riders.filter((p) => !p.caught).map((p) => p.name),
+      here: riders.filter((p) => !p.caught && !p.sealedBy).map((p) => p.name),
       next: next.map(({ side, way, count }) => ({ side, coach: me.coach + way, count })),
       flashes: [...flashes], tips: tips.map(({ coach, name }) => ({ coach, name })),
-      hicsHere: [...me.hicsHere], hicsNextDoor: [...me.hicsNextDoor], cleared: [...me.proven],
+      hicsHere: [...me.hicsHere], hicsNextDoor: [...me.hicsNextDoor], swaps: [...state.swaps], cleared: [...me.proven],
       ran: [...me.sawRun], caught: ridersOf(state).filter((p) => p.caught).map((p) => p.name), checksLeft: me.checksLeft, otherTTs: ttsOf(state).filter((p) => p !== me).map((p) => p.coach), public: publicNumbers(state),
       xray: params.xray ? ticketless(state).map((p) => ({ name: p.name, coach: p.coach })) : null,
     },

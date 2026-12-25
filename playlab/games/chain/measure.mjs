@@ -2,6 +2,7 @@
 import { entries, playersOf } from '../../lib/log.mjs';
 import { mean } from '../../lib/util.mjs';
 import { suspicion } from './bots.mjs';
+import { suspicion3 } from './bots3.mjs';
 import { view } from './screens.mjs';
 import { all, matesOf, playing, roleOf } from './state.mjs';
 
@@ -25,6 +26,11 @@ function sensibleActions(state, me) {
   const count = (...reasons) => reasons.filter(Boolean).length;
   const puller = facts.role === 'puller';
   if (actions.length === 1) return 1;
+  if (facts.v3 && state.phase === 'ride') {
+    const people = facts.here.length;
+    const ways = ['left', 'right'].filter((side, i) => has(side) && (facts.next[i] > 0 || puller || !people)).length;
+    return (has('share') ? people : 0) + ways + count(has('pull'), has('share')); // or keep clean hands
+  }
   if (state.phase === 'ride') {
     const company = matesOf(state, me).length;
     const ways = [['left', -1, 0], ['right', 1, 1]].filter(([side]) => has(side));
@@ -34,8 +40,9 @@ function sensibleActions(state, me) {
     return good + count(company > 0, watch, has('pull'));
   }
   if (puller) return facts.others.length;
-  const suspects = Object.values(suspicion(facts)).filter((p) => p > 0).length;
+  const suspects = Object.values((facts.v3 ? suspicion3 : suspicion)(facts)).filter((p) => p > 0).length;
   if (state.phase === 'vote') return facts.saw ? 1 : suspects + 1; // or nobody
+  if (facts.v3) return (facts.ours ? 0 : facts.mates.length) + (facts.mayLook ? suspects : 0) + Math.max(1, suspects); // to vouch, to look at, to blame
   const friends = facts.places.includes(facts.myPlace) ? 0 : facts.mates.length;
   const looks = facts.saw ? 1 : suspects; // a look can also convince the others
   return friends + looks + count(suspects > 0);
@@ -110,6 +117,8 @@ export function metrics(log) {
     'vouches/round': each('vouches'),
     'looks/round': each('looks'),
     'blames/round': each('blames'),
+    'innocent friends oily %': mean(stopped.map((r) => r.friendsOily)),
+    'friends at the pull': mean(stopped.map((r) => r.friends)),
     'human puller %': percent(rounds.filter((r) => r.humanPuller).length, rounds.length),
     'chillar puller': each('pullerChillar'),
     'chillar passenger': each('passengerChillar'),
