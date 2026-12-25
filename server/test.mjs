@@ -169,6 +169,56 @@ async function limits(S) {
     for (let i = 0; i < 3000; i++) a.send('{"t":"say","line":"x"}'); const code = await Promise.race([a.closed, sleep(8000).then(() => 'still open')]); return e.code === 'rate' && code === 1008 || { e, code }; });
 }
 
+// Riders on the floor: the host passes `mv` and `em` on by itself
+const MV = { t: 'mv', x: 1, z: 2, r: .5, a: 'walk', s: -1 };
+const floor = m => ['mv', 'em', 'err'].includes(m.t);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+async function walking(S) {
+  const T = train(), p = party();
+  for (const [what, coach] of [['a public coach', 'c1'], ['a private party', p]]) await check(`walking about in ${what}: the others see each other move and gesture, under the true seat; the sender hears nothing back; nobody outside the coach hears`, async () => {
+    const a = await join(S, T.coach(coach)), aAt = await a.next('at'), b = await join(S, T.coach(coach)), bAt = await b.next('at'), c = await join(S, T.coach(coach)), other = await join(S, T.coach('c2'));
+    a.send({ ...MV, seat: 7, pid: await L.pidOf(b.key), junk: 'x' }); const m1 = await b.next('mv'), m2 = await c.next('mv');
+    b.send({ ...MV, x: -1.5, a: 'sit', s: 12 }); const m3 = await a.next('mv'); a.send({ t: 'em', k: 'wave', seat: 3 }); const e = await b.next('em'), quiet = await a.none(floor, 300), out = await other.none(floor, 100);
+    for (const x of [a, b, c, other]) await x.close();
+    return aAt.list.length === 0 && bAt.list.length === 0 && same(m1, { t: 'mv', seat: 1, x: 1, z: 2, r: .5, a: 'walk', s: -1 }) && same(m1, m2) && same(m3, { t: 'mv', seat: 2, x: -1.5, z: 2, r: .5, a: 'sit', s: 12 }) && same(e, { t: 'em', seat: 1, k: 'wave' }) && quiet && out || { aAt, bAt, m1, m3, e, quiet, out }; });
+  await check('walking about: a late joiner gets `at` after `welcome` with the last place of those who moved; leaving forgets it; a second tab keeps it', async () => {
+    const U = train(), ka = key(), a = await join(S, U.coach('c1'), ka), b = await join(S, U.coach('c1'));
+    a.send(MV); a.send({ ...MV, x: -2, z: 3, a: 'stand' }); await b.next(m => m.t === 'mv' && m.x === -2);
+    const c = await join(S, U.coach('c1')), at1 = await c.next('at'), order = c.raw.map(x => JSON.parse(x).t).filter(t => t === 'welcome' || t === 'at').join();
+    const a2 = await join(S, U.coach('c1'), ka), own = await a2.next('at'); await a.closed; const d = await join(S, U.coach('c1')), at2 = await d.next('at'); await d.close();
+    await a2.close(); await b.next(m => m.t === 'leave' && m.seat === 1); const a3 = await join(S, U.coach('c1'), ka), at3 = await a3.next('at'), e = await join(S, U.coach('c1')), at4 = await e.next('at');
+    for (const x of [a3, b, c, e]) await x.close();
+    const place = { seat: 1, x: -2, z: 3, r: .5, a: 'stand', s: -1 };
+    return same(at1.list, [place]) && order === 'welcome,at' && own.list.length === 0 && same(at2.list, [place]) && at3.list.length === 0 && at4.list.length === 0 || { at1, order, own, at2, at3, at4 }; });
+  await check('walking about: bad values are dropped, odd ones cut to the floor, with no `err` and no strike; before `hello` too', async () => {
+    const U = train(), a = await join(S, U.coach('c1')), b = await join(S, U.coach('c1'));
+    for (const x of [{ x: '1' }, { a: 'fly' }, { s: 64 }, { z: null }]) a.send({ ...MV, ...x });
+    a.send('{"t":"mv","x":1e999,"z":0,"r":0,"a":"walk","s":0}'); a.send({ t: 'em', k: 'kick' }); a.send({ t: 'em' }); await sleep(300);
+    a.send({ ...MV, x: 50, z: -50, r: 7 }); const m = await b.next('mv'), quiet = await b.none(floor, 300), mine = await a.none(floor, 0);
+    const n = new Client(S.base, U.coach('c1')); await n.opened; for (let i = 0; i < 7; i++) n.send(MV); n.send({ t: 'em', k: 'wave' }); const silent = await n.none('err', 400), unseen = await b.none(floor, 0); await n.hello(); for (const x of [a, b, n]) await x.close();
+    return same(m, { t: 'mv', seat: 1, x: 2.4, z: -12.2, r: .72, a: 'walk', s: -1 }) && quiet && mine && silent && unseen || { m, quiet, mine, silent, unseen, got: b.got }; });
+  await check('walking about: 30 `mv` at once pass as 8 (then 5 a second), 10 `em` as 3; the rest are dropped without `err`, and the rider stays', async () => {
+    const U = train(), a = await join(S, U.coach('c1')), b = await join(S, U.coach('c1'));
+    for (let i = 0; i < 30; i++) a.send({ ...MV, z: i / 10 }); for (let i = 0; i < 10; i++) a.send({ t: 'em', k: 'clap' }); await sleep(600);
+    const mv = b.got.filter(m => m.t === 'mv').length, em = b.got.filter(m => m.t === 'em').length; await sleep(1200); b.got.length = 0; a.send({ ...MV, z: 9 }); a.send({ t: 'em', k: 'yes' }); const m = await b.next('mv'), e = await b.next('em'), errs = a.got.filter(x => x.t === 'err').length;
+    const c = await join(S, U.coach('c1')), at = await c.next('at'); for (const x of [a, b, c]) await x.close();
+    return mv >= 8 && mv <= 11 && em >= 3 && em <= 4 && m.z === 9 && e.k === 'yes' && errs === 0 && at.list[0].z === 9 || { mv, em, m, e, errs, at }; });
+  await check('walking about costs no engine turn, no storage row and no alarm, and the state does not change', async () => {
+    const U = train(), a = await join(S, U.coach('c1')), b = await join(S, U.coach('c1')), name = `coach ${U.dep}/c1`; await sleep(500); const d0 = await U.debug(S, 'c1'), s0 = await stats(S, name);
+    for (let i = 0; i < 6; i++) a.send(MV); a.send({ t: 'em', k: 'dance' }); await b.next('em'); await sleep(300); const d1 = await U.debug(S, 'c1'), s1 = await stats(S, name); await a.close(); await b.close();
+    const f = s => ['rows', 'coldWrites', 'hotWrites', 'alarmsSet', 'trainCalls'].map(k => s[k] || 0);
+    return d1.rev === d0.rev && d1.alarm === d0.alarm && same(f(s0), f(s1)) && s1.messages === s0.messages + 7 || { d0, d1, s0, s1 }; });
+  await check('walking about and hibernation: after 13 quiet seconds the places are still there, for a late joiner and for a step', async () => {
+    const U = train(), a = await join(S, U.coach('c1')), b = await join(S, U.coach('c1')); a.send({ t: 'pace', every: 900 }); a.send(MV); await b.next('mv'); const d0 = await U.debug(S, 'c1'); await sleep(13000);
+    const c = await join(S, U.coach('c1')), at = await c.next('at'), d1 = await U.debug(S, 'c1'); await sleep(13000); b.send({ ...MV, x: -1 }); const m = await a.next('mv'), d2 = await U.debug(S, 'c1'); for (const x of [a, b, c]) await x.close();
+    return d1.born !== d0.born && d2.born !== d1.born && same(at.list, [{ seat: 1, x: 1, z: 2, r: .5, a: 'walk', s: -1 }]) && m.seat === 2 && m.x === -1 || { d0, d1, d2, at, m }; });
+  await check('walking about and a forced restart: the sockets are gone and the places with them; a step said again is seen again', async () => {
+    const U = train(600, 'save=0'), ka = key(), kb = key(), a = await join(S, U.coach('c1'), ka), b = await join(S, U.coach('c1'), kb); a.send(MV); await b.next('mv');
+    await get(S, `/api/coach/${U.dep}/c1?abort&${U.q}`).catch(() => 0); await Promise.race([Promise.all([a.closed, b.closed]), sleep(5000)]);
+    const a2 = await join(S, U.coach('c1'), ka), b2 = await join(S, U.coach('c1'), kb), at = await b2.next('at'); a2.send(MV); const m = await b2.next('mv'); await a2.close(); await b2.close();
+    return at.list.length === 0 && m.seat === 1 || { at, m }; });
+}
+
 async function ticks(S) {
   const T = train();
   await check('alarm-driven ticks: the coach wakes by itself when the engine asks, and stops asking when it is empty', async () => {
@@ -445,14 +495,14 @@ try {
     await check('this run really has the stand-in engine (its welcome is the stand-in\'s, it takes `pace`)', async () => { const T = train(), a = await join(A, T.coach('c1')); a.send({ t: 'pace', every: 900 }); const quiet = await a.none('err', 500); await a.close(); return typeof a.welcome.phase === 'string' && quiet || a.welcome; });
     await api(A);
     const slow = [sleepAndWake(A), quick ? null : measure(A)]; // these mostly wait: they run beside the others
-    await hello(A); await relay(A); await limits(A); await ticks(A); await restart(A); await ending(A); await dispatcher(A);
+    await hello(A); await relay(A); await walking(A); await limits(A); await ticks(A); await restart(A); await ending(A); await dispatcher(A);
     await Promise.all(slow);
     A = await processRestart(A, hooks, stub); await A.stop();
   }
   if (want(2)) {
     const E = await serve('real', { vars: hooks, args: config() });
     console.log(`\n— 2: the host with the real engine (the bundle of the site) and test hooks, on ${E.base} (pid ${E.pid}) —`);
-    const slow = [quick ? null : measureReal(E)]; await real(E); await Promise.all(slow); await E.stop();
+    const slow = [quick ? null : measureReal(E)]; await real(E); await walking(E); await Promise.all(slow); await E.stop();
   }
   if (want(3)) {
     const B = await serve('production'), P = await serve('plain', { cwd: fs.mkdtempSync(path.join(tmp, 'nocfg-')), args: ['--assets', path.join(root, 'dist'), '--name', 'indiabullettrain', '--compatibility-date', '2026-12-01'] });

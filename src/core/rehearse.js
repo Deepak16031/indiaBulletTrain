@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { progress, part, sizeOf, speed, isSlow, forget } from './net.js';
 import { PARTY, STEPS, stepsFor } from './soon.js';
-const LEAST = 2400 /* ms the picture stays at least */, CAP = 12000 /* then it opens, whatever is still on its way */, KNOWN = 5500 /* the same on a later visit, when all of it is in the browser's cache */, MOST = 19000 /* the same, when the map itself came late */, PEOPLE = Array.from({ length: 6 }, (_, i) => ({ seat: i + 1, hue: i * 47, role: i ? null : 'tt', sim: false, standing: !i }));
+const LEAST = 2400 /* ms the picture stays at least */, CAP = 12000 /* then it opens, whatever is still on its way */, KNOWN = 5500 /* the same on a later visit, when all of it is in the browser's cache */, MOST = 19000 /* the same, when the map itself came late */, PEOPLE = Array.from({ length: 6 }, (_, i) => ({ seat: i + 1, role: [null, 'tt', 'driver', 'pantry'][i] || null, sim: i > 3 }));
 const sleep = ms => new Promise(r => setTimeout(r, ms)), name = f => /([^/]+)\.glb$/.exec(f)?.[1], state = { done: new Set(), slow: false };
 
 // Party files: the code is fetched side by side (its imports would otherwise come one after the other), then run; the models go through ctx.fetchModel, so that the coach finds them there
@@ -41,7 +41,7 @@ export async function rehearse(ctx, { start, draw, fail }) {
       progress.label('Bringing in today’s train'); if (pose) await stand('train', .4, .8); if (over) return; ride(mode, !own); await less(() => stand('train', pose ? .8 : .4, 1, !pose || !ctx.mobile /* a phone keeps one of the two views; the ground around the train is the same */)); },
     async party() {
       progress.label('Setting the tables in the party coach'); const end = await need('party', PARTY, 0, .5); let c; try { const m = await import('../party/index.js'); [c] = await Promise.all([m.coachFor(ctx), import('../party/engine.js')]); } finally { end(); } progress.part('party', .6); if (over || !c || !ctx.train) return;
-      ride('window', true); c.enter(1); c.setPeople(PEOPLE); tick = c.update; try { await less(() => stand('party', .6, 1, false), .3); } finally { tick = null; c.setPeople([]); c.leave(); } },
+      ride('window', true); c.enter(1); c.setPeople(PEOPLE); tick = c.update; try { await less(() => stand('party', .6, 1, false), .3); } finally { tick = null; c.setPeople(PEOPLE.map(p => ({ ...p, role: null }))); /* hats off */ c.setPeople([]); c.leave(); } },
     async place() {
       const id = decodeURIComponent(location.hash.slice(1)), p = ui.places.by.get(id); if (!p) return steps.map(); const end = await need('train', STEPS.place.files, 0, 0); progress.label(`On the way to ${p.name}`); orbit(p.site?.pose ? { ...p.site.pose } : D.poseAt(p.s, { ...p.pose, free: true })); p.site?.enter();
       await Promise.all([start('track'), start('life')]).finally(end); progress.part('place', .4); await stand('place', .4, 1); p.site?.exit(); }

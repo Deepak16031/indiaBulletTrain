@@ -85,7 +85,7 @@ export async function create(ctx) {
   ctx.time = time;
   const tmp = new THREE.Vector3();
   // Hand-made exposure: full daylight sits at 1, dusk and night open up without ever looking like noon
-  function exposure() { const E = max(env.light ?? 2.6, 1e-5), alt = camera.position.y, orbit = ss(3e4, 2e5, alt), high = ss(8, 11.3, Math.log(max(alt, 1))); let e = pow(2.6 / E, E > 2.6 ? .5 : .74) * lerp(1.85, 1.5, orbit); e = min(e, lerp(13 + 27 * ss(-.14, -.03, env.sunDir.y), 2.2, high)); return e; }
+  function exposure() { const E = max(env.light ?? 2.6, 1e-5), alt = camera.position.y, orbit = ss(3e4, 2e5, alt), high = ss(8, 11.3, Math.log(max(alt, 1))); let e = pow(2.6 / E, E > 2.6 ? .5 : .74) * lerp(1.85 * (1 + .42 * ss(.25, 1.6, E)) /* near the ground a sunny day looks sunny */, 1.5, orbit); e = min(e, lerp(13 + 27 * ss(-.14, -.03, env.sunDir.y), 2.2, high)); return e; }
   return { gpu, main, passes: P, render(dt) {
     resize(); n++; const now = performance.now(), ms = now - last; last = now;
     autoScale(ms);

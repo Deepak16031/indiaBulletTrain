@@ -35,6 +35,7 @@ export function makeContext(canvas) {
   const cache = {}, file = name => `public/models/${name}.${window.LINE_PACKED ? 'json' : 'glb'}`, reader = () => import('./gltf.js'); guardContext(ctx, canvas);
   ctx.fetchModel = (name, priority, size = 0) => { if (!cache[name]) ahead(file(name), { priority, size: window.LINE_PACKED ? Math.ceil(size / 3) * 4 + 10 : size }); return file(name); }; // the download alone, ahead of loadModel
   const raw = async name => { const [data, { parse, unbase64 }] = await Promise.all([window.LINE_PACKED ? json(file(name)) : blob(file(name)).then(b => b.arrayBuffer()), reader()]); return parse(window.LINE_PACKED ? (await unbase64(data.glb)).buffer : data); };
+  ctx.loadRaw = raw; // the model as it is in the file, with its movements
   ctx.loadModel = name => cache[name] ||= raw(name).then(g => { g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh) { const n = o.geometry; if (!n.attributes.color) n.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n.attributes.position.count * 3).fill(1), 3)); o.material = ctx.mat(o.material.name.replace(/\.\d+$/, ''), o.material); o.castShadow = o.receiveShadow = true; } }); return g.scene; }).catch(e => { delete cache[name]; throw e; }); // asked again, it is fetched again
   return ctx;
 }

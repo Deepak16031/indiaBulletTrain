@@ -66,7 +66,7 @@ export async function create(ctx) {
   const TODAY = d => Math.abs(d - today) < .01, now = api.today = makeToday(ctx, places, api), cards = makeCards(ctx, api, now, puzzle);
   // ---- the party train (src/party): loaded when somebody opens it, never by the camera tools or the livestream page
   let party = null; const noParty = ctx.query.has('live') || ctx.query.has('shot');
-  Object.assign(api, { toast: t => toast('', t, '', 3600), sound: k => audio.play(k), duck: k => audio.duck(k), record: k => audio.record(k),
+  Object.assign(api, { toast: t => toast('', t, '', 3600), sound: k => audio.play(k), duck: k => audio.duck(k), dance: on => audio.dance(on), record: k => audio.record(k),
     partying(on) { root.classList.toggle('partying', on); if (on) { hero.stop(true); if (cur || open) api.close(); } else { hash(''); if (riding()) api.mode('orbit'); overview(1.4); } paint(); },
     party(code) { if (noParty) return; endFilm(); puzzle.stop(); if (open) api.close(); hash(code ? `party=${code}` : 'party'); import('../party/index.js').then(m => m.openParty(ctx, api, { table: now.table, code })).then(p => { party = p; }).catch(e => { console.error('party', e); toast('', 'Ride together could not load. Check the connection and try again.', '', 6000); }); },
   });
