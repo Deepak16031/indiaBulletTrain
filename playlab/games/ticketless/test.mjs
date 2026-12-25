@@ -1,0 +1,469 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { checkRules, paramsOf } from '../../lib/rules.mjs';
+import { createGame, MAX_SCREEN_LINES, playBotGame } from '../../lib/engine.mjs';
+import { makeRng } from '../../lib/rng.mjs';
+import * as rules from './rules.mjs';
+import { anything, bots } from './bots.mjs';
+import { roleText } from './content.mjs';
+import { hintsFor } from './screens.mjs';
+import { ridersOf } from './state.mjs';
+
+const VARIANTS = Object.keys(rules.variants);
+const seatsOf = (n) => Array.from({ length: n }, (_, i) => ({ id: `p${i + 1}`, name: `Guest${i + 1}` }));
+
+/** Plays a game with the rules alone; onState sees every state, moves come from a mix of policies. */
+function fuzz({ variant, players, seed, onState, more = {} }) {
+  const seats = seatsOf(players);
+  const params = { ...paramsOf(rules, variant), ...more };
+  let state = rules.setup({ players: seats, seed, params });
+  const rng = makeRng(`fuzz:${seed}`);
+  const memory = Object.fromEntries(seats.map((s) => [s.id, {}]));
+  for (let n = 0; ; n++) {
+    onState(state);
+    if (rules.over(state)) return state;
+    assert.ok(n < 40, 'the game must end');
+    const moves = {};
+    for (const { id } of seats) {
+      const name = rng.pick(['anything', 'watcher+sly', 'watcher2+sly2']);
+      moves[id] = (bots[name] ?? anything)(rules.view(state, id), memory[id][name] ??= {}, rng);
+    }
+    state = rules.step(state, moves, makeRng(`${seed}:step:${n}`)).state;
+  }
+}
+
+/** A hand-made situation: p1 is the TT, p2 to p5 ride, nobody is simulated. */
+function scene({ variant = 'baseline', more = {}, bare = ['p2', 'p3'], step = 3, coach = 1, setup = () => {} } = {}) {
+  const state = rules.setup({ players: seatsOf(5), seed: 'scene', params: { ...paramsOf(rules, variant), ...more } });
+  state.step = step;
+  ridersOf(state).forEach((p) => Object.assign(p, { ticket: !bare.includes(p.id), slot: null, nextHic: null, coach }));
+  bare.forEach((id, i) => Object.assign(state.people[id], { slot: i, nextHic: step + 1 }));
+  state.slots = bare.map((id) => ({ dealtTo: id, met: false, fate: null }));
+  state.people.p1.coach = coach;
+  setup(state);
+  return state;
+}
+
+function act(state, wanted) {
+  const moves = {};
+  for (const id of state.humans) {
+    const [action = 'stay', name] = (wanted[id] ?? 'stay').split(':');
+    const offered = rules.view(state, id).actions.find((a) => a.id === action);
+    assert.ok(offered, `${id} is not offered ${action}`);
+    if (name) assert.ok(offered.args.name.includes(name));
+    moves[id] = { action, args: name ? { name } : {} };
+  }
+  return rules.step(state, moves, makeRng('scene'));
+}
+
+test('the lab accepts the module', () => assert.ok(checkRules(rules)));
+
+test('the same seed gives the same game, another seed another one', () => {
+  for (const variant of VARIANTS) {
+    const play = (seed) => JSON.stringify(playBotGame({ rules, variant, seed, players: 4, policy: 'watcher+sly' }).slice(1));
+    assert.equal(play(7), play(7));
+    assert.notEqual(play(7), play(8));
+  }
+});
+
+test('300 games: nothing on the TT\'s screen tells who has no ticket', () => {
+  const variants = VARIANTS.filter((v) => !v.endsWith('m-xray'));
+  for (let seed = 0; seed < 300; seed++) {
+    fuzz({
+      variant: variants[seed % variants.length], players: 1 + (seed % 8), seed, more: seed % 3 ? {} : { tts: 2, whistle: 1 },
+      onState(state) {
+        if (state.phase !== 'play' || state.tts.some((id) => state.people[id].sim)) return;
+        for (const tt of state.tts) {
+        const { screen, actions } = rules.view(state, tt);
+        const { ticketless } = rules.secrets(state);
+        // The role text explains the rules, and a caught rider is public.
+        const told = screen.split('\n').filter((line) => !roleText('tt', state.params, state.people[tt]).includes(line) && !line.includes('CAUGHT!')).join('\n');
+        assert.doesNotMatch(told, /sweat|no ticket|bach gaye|secretly|gave|earned|faked/i);
+        // Stronger than words: another deal among the same riders looks the same.
+        const other = structuredClone(state);
+        for (const p of ridersOf(other)) if (!p.caught) p.ticket = !p.ticket;
+        assert.ok(ticketless.length || state.params.sitOut);
+        const same = rules.view(other, tt);
+        assert.deepEqual([same.screen, same.actions], [screen, actions]);
+        // The hint is made before the screen, so it is compared by itself.
+        assert.deepEqual(hintsFor(other, other.people[tt]), hintsFor(state, state.people[tt]));
+        }
+      },
+    });
+  }
+});
+
+test('300 games of forehead: no rider\'s screen tells their own ticket', () => {
+  for (let seed = 0; seed < 300; seed++) {
+    fuzz({
+      variant: seed % 2 ? 'forehead' : 'v2-forehead', players: 1 + (seed % 8), seed,
+      onState(state) {
+        if (state.phase !== 'play') return;
+        for (const id of state.humans) {
+          const me = state.people[id];
+          if (state.tts.includes(id) || me.caught) continue;
+          const mine = rules.view(state, id);
+          assert.ok(rules.secrets(state).ownTicketHidden.includes(me.name));
+          assert.ok(roleText('rider', state.params).every((line) => mine.screen.includes(line)));
+          assert.doesNotMatch(mine.screen, /bach gaye|you have none|hiccup|you earned/i);
+          const other = structuredClone(state);
+          other.people[id].ticket = !me.ticket;
+          const same = rules.view(other, id);
+          assert.deepEqual([same.screen, same.actions, same.facts], [mine.screen, mine.actions, mine.facts]);
+          assert.deepEqual(hintsFor(other, other.people[id]), hintsFor(state, me));
+        }
+      },
+    });
+  }
+});
+
+test('events in the log are addressed to nobody, and screens fit, in every variant', () => {
+  for (const variant of VARIANTS) {
+    for (let players = 1; players <= 8; players++) {
+      const log = playBotGame({ rules, variant, seed: players, players, policy: 'watcher+sly' });
+      for (const e of log) {
+        if (e.type === 'event') assert.deepEqual(e.to, []);
+        if (e.type !== 'screen') continue;
+        assert.ok(e.screen.split('\n').length <= Math.min(MAX_SCREEN_LINES, 16));
+        assert.ok(!e.screen.includes('undefined') && !e.screen.includes('null'), e.screen);
+        for (const v of VARIANTS) assert.ok(['strangers'].includes(v) || !e.screen.includes(v), v);
+      }
+    }
+  }
+});
+
+test('hints have at most 12 words', () => {
+  const words = (text) => text.split(/\s+/).filter((w) => /[a-z0-9]/i.test(w)).length;
+  for (const variant of VARIANTS) {
+    fuzz({ variant, players: 4, seed: 1, onState(state) {
+      if (state.phase !== 'play') return;
+      for (const id of state.humans) for (const [, , text] of hintsFor(state, state.people[id])) assert.ok(words(text) <= 12, text);
+    } });
+  }
+});
+
+test('a check catches a W.T. who walks away in the same step', () => {
+  const { state, events } = act(scene(), { p1: 'check:Guest2', p2: 'left' });
+  assert.ok(state.people.p2.caught);
+  assert.equal(state.people.p2.coach, 1, 'the caught do not get through the door');
+  assert.equal(state.people.p1.chillar, state.params.points.catch);
+  assert.ok(events.some((e) => e.kind === 'caught'));
+});
+
+test('a bolt beats a check, and the check is not used up', () => {
+  const before = scene();
+  const { state } = act(before, { p1: 'check:Guest2', p2: 'bolt-left' });
+  assert.ok(!state.people.p2.caught);
+  assert.equal(state.people.p2.coach, 0);
+  assert.equal(state.people.p1.checksLeft, before.people.p1.checksLeft);
+  assert.ok(rules.view(state, 'p1').actions.some((a) => a.id === 'check'), 'the TT may check again at once');
+  assert.ok(!rules.view(state, 'p2').actions.some((a) => a.id.startsWith('bolt')), 'once a round');
+});
+
+test('a pass beats a check: the target is valid, the giver has the trouble', () => {
+  const { state } = act(scene(), { p1: 'check:Guest2', p4: 'pass:Guest2' });
+  assert.ok(state.people.p2.ticket && !state.people.p2.caught);
+  assert.ok(!state.people.p4.ticket);
+  assert.equal(state.people.p4.nextHic, 5, 'first hiccup two steps later');
+  assert.equal(state.people.p1.chillar, state.params.points.wrong);
+  assert.ok(!rules.view(state, 'p1').actions.some((a) => a.id === 'check'), 'no check after a wrong guess');
+  assert.ok(state.passes[0].checked);
+});
+
+test('a pass to somebody with a ticket changes nothing', () => {
+  const { state } = act(scene(), { p4: 'pass:Guest5' });
+  assert.ok(state.people.p4.ticket && state.people.p5.ticket);
+  assert.match(rules.view(state, 'p4').screen, /already has a ticket/);
+  assert.doesNotMatch(rules.view(state, 'p5').screen, /already has a ticket/);
+});
+
+test('a tip reaches the TT on the next screen and pays when the catch follows', () => {
+  const tipped = act(scene(), { p4: 'tip:Guest2' }).state;
+  assert.match(rules.view(tipped, 'p1').screen, /somebody points at Guest2/);
+  assert.doesNotMatch(rules.view(tipped, 'p1').screen, /Guest4 pointed/);
+  const { state } = act(tipped, { p1: 'check:Guest2' });
+  assert.equal(state.people.p4.pending, state.params.points.samosa);
+});
+
+test('the last stamp comes too late against a check, and saves otherwise', () => {
+  const ready = (state) => { Object.assign(state.people.p2, { stamps: [0, 2].slice(0, state.params.stampsToSafe - 1), lastStamp: 0 }); };
+  assert.ok(act(scene({ setup: ready }), { p1: 'check:Guest2', p2: 'stamp' }).state.people.p2.caught);
+  const { state } = act(scene({ setup: ready }), { p2: 'stamp' });
+  assert.ok(state.people.p2.ticket);
+  assert.match(rules.view(state, 'p2').screen, /Bach gaye/);
+});
+
+test('the caught choose an excuse, then help with the chai', () => {
+  const caught = act(scene(), { p1: 'check:Guest2' }).state;
+  const ids = (state) => rules.view(state, 'p2').actions.map((a) => a.id);
+  assert.deepEqual(ids(caught), ['excuse-1', 'excuse-2', 'excuse-3']);
+  const helper = act(caught, { p2: 'excuse-2' }).state;
+  for (const id of ['p1', 'p3', 'p4', 'p5']) assert.match(rules.view(helper, id).screen, /Guest2 to the TT: "/);
+  assert.deepEqual(ids(helper), ['stay', 'left', 'right', 'stamp', 'block-left', 'block-right']);
+  const blocked = act(helper, { p1: 'left', p2: 'block-left' }).state;
+  assert.equal(blocked.people.p1.coach, 1, 'the TT is stopped');
+  assert.ok(!ids(blocked).some((id) => id.startsWith('block')), 'not twice in a row');
+});
+
+test('words that are not one of the five calls are heard in strangers by nobody', () => {
+  for (const [variant, expected] of [['strangers', 1], ['baseline', 0]]) {
+    const state = scene({ variant });
+    const moves = Object.fromEntries(state.humans.map((id) => [id, { action: 'stay', args: {} }]));
+    moves.p2.say = 'It is Guest3!';
+    moves.p3.say = 'Not me!';
+    const { events } = rules.step(state, moves, makeRng('x'));
+    assert.equal(events.filter((e) => e.kind === 'say-dropped').length, expected);
+    assert.equal(rules.hear(state, 'p2', moves.p2.say), expected ? null : moves.p2.say);
+    assert.equal(rules.hear(state, 'p3', moves.p3.say), moves.p3.say);
+  }
+});
+
+test('variants of the first pass differ from the baseline only in what the spec says', () => {
+  const base = rules.variants.baseline.params;
+  const first = VARIANTS.filter((v) => !v.startsWith('v2'));
+  const differences = Object.fromEntries(first.map((v) => [v, Object.fromEntries(
+    Object.entries(paramsOf(rules, v)).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(base[key])),
+  )]));
+  assert.deepEqual(differences, {
+    baseline: {},
+    forehead: { ownTicket: false, hiccups: false, pass: false },
+    'no-pass': { pass: false },
+    strangers: { freeSpeech: false },
+    base2: { heroNeedsCheck: true },
+    'm-sitout': { sitOut: true },
+    'm-blind-tt': { ttBlind: true },
+    'm-big-train': { coaches: { 4: 8, 5: 8, 6: 8, 7: 8 }, randomStart: true },
+    'm-xray': { xray: true },
+    'm-slow-hic': { hicEvery: 2 * base.hicEvery },
+  });
+  // The same seed deals the same tickets in all of them.
+  const dealt = (v) => rules.secrets(rules.setup({ players: seatsOf(4), seed: 3, params: paramsOf(rules, v) })).ticketless;
+  for (const v of VARIANTS) assert.deepEqual(dealt(v), dealt('baseline'));
+});
+
+test('a caught rider of m-sitout can only stay, for all ten steps', () => {
+  let state = act(scene({ variant: 'm-sitout' }), { p1: 'check:Guest2' }).state;
+  while (state.phase === 'play') {
+    assert.deepEqual(rules.view(state, 'p2').actions.map((a) => a.id), ['stay']);
+    state = act(state, {}).state;
+  }
+  assert.equal(state.step, 10);
+});
+
+test('a blind TT gets no hiccups, flashes or tips; an x-ray TT gets everything', () => {
+  fuzz({ variant: 'm-blind-tt', players: 4, seed: 5, onState(state) {
+    if (state.phase === 'play') assert.doesNotMatch(rules.view(state, state.tts[0]).screen, /HIC!|next door, in|A tip|plan flashes/);
+  } });
+  assert.match(rules.view(scene({ variant: 'm-xray' }), 'p1').screen, /No ticket: Guest2 in the/);
+});
+
+test('the cap passes on, a lone human rides first and then hunts', () => {
+  const caps = (players) => {
+    const seen = [];
+    fuzz({ variant: 'baseline', players, seed: 2, onState: (s) => { [seen[s.round - 1]] = s.tts; } });
+    return seen;
+  };
+  assert.deepEqual(caps(3), ['p1', 'p2']);
+  assert.deepEqual(caps(1), ['sim-tt', 'p1']);
+});
+
+test('between rounds there is a summary with one action, also for who does not answer', () => {
+  const seats = seatsOf(2).map((s) => ({ ...s, kind: 'player' }));
+  const game = createGame({ rules, seed: 1, seats });
+  let summaries = 0;
+  while (!game.over) {
+    if (game.viewOf('p1').actions[0].id === 'ok') {
+      summaries += 1;
+      assert.match(game.viewOf('p2').screen, /ROUND 1 IS OVER/);
+    }
+    game.play();
+  }
+  assert.equal(summaries, 1);
+});
+
+test('the intents about the diary pass when there is none', () => {
+  const end = playBotGame({ rules, variant: 'baseline', seed: 1, players: 3, policy: 'watcher+sly' }).at(-1);
+  assert.equal(end.intents.length, 9);
+  for (const n of [5, 6, 7]) assert.equal(end.intents[n].pass, true);
+  assert.ok(!end.intents.some((i) => i.detail.startsWith('the check itself failed')));
+});
+
+test('the variants of v2 differ from v2 only in the same things', () => {
+  const v2 = paramsOf(rules, 'v2');
+  const changes = (v) => Object.fromEntries(Object.entries(paramsOf(rules, v)).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(v2[key])));
+  assert.deepEqual(Object.fromEntries(VARIANTS.filter((v) => v.startsWith('v2-')).map((v) => [v, changes(v)])), {
+    'v2-pass': { passes: 1 },
+    'v2-forehead': { ownTicket: false, hiccups: false },
+    'v2-strangers': { freeSpeech: false },
+    'v2-m-sitout': { sitOut: true },
+    'v2-m-blind-tt': { ttBlind: true },
+    'v2-m-big-train': { coaches: { 4: 8, 5: 8, 6: 8, 7: 8 }, randomStart: true },
+    'v2-m-xray': { xray: true },
+    'v2-m-slow-hic': { hicP: v2.hicP / 2 },
+  });
+});
+
+test('random hiccups: the share is hicP, never before step 1, and nobody is told ahead', () => {
+  let chances = 0;
+  let heard = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    let last = null;
+    fuzz({ variant: 'v2', players: 4, seed, onState(state) {
+      if (state.phase === 'play') {
+        for (const id of state.humans) assert.doesNotMatch(rules.view(state, id).screen, /Hiccup next step/);
+      }
+      if (last?.phase === 'play' && state.round === last.round) {
+        const hics = state.recent.filter((text) => text.endsWith(' hiccuped.'));
+        if (last.step === 0) assert.equal(hics.length, 0);
+        else {
+          heard += hics.length;
+          chances += ridersOf(last).filter((p) => !p.ticket && !p.caught && !state.people[p.id].caught && !state.people[p.id].ticket).length;
+        }
+      }
+      last = state;
+    } });
+  }
+  assert.ok(Math.abs(heard / chances - 0.6) < 0.03, `${heard} of ${chances}`);
+});
+
+test('a limited fake is counted down, shown, and then gone', () => {
+  const ids = (state) => rules.view(state, 'p4').actions.map((a) => a.id);
+  const before = scene({ variant: 'v2' });
+  assert.match(rules.view(before, 'p4').screen, /Fake hiccups left: 1/);
+  assert.doesNotMatch(rules.view(before, 'p2').screen, /Fake hiccups left/);
+  const { state } = act(before, { p4: 'hic-stay' });
+  assert.match(rules.view(state, 'p4').screen, /Fake hiccups left: 0/);
+  assert.ok(!ids(state).some((id) => id.startsWith('hic-')));
+  assert.match(rules.view(state, 'p1').screen, /Guest4 \(1 hiccup\)/, 'the TT keeps count');
+});
+
+test('the whistle holds walkers, not bolters, and everybody hears it', () => {
+  const { state } = act(scene({ variant: 'v2' }), { p1: 'whistle', p2: 'left', p3: 'bolt-left', p4: 'hic-right' });
+  assert.deepEqual(['p2', 'p3', 'p4'].map((id) => state.people[id].coach), [1, 0, 1]);
+  assert.equal(state.people.p1.whistlesLeft, state.params.whistle - 1);
+  for (const id of state.humans) assert.match(rules.view(state, id).screen, /SEETI! Guest1 blows the whistle in the/);
+  // Somebody in another coach walks as usual.
+  const far = act(scene({ variant: 'v2', setup: (s) => { s.people.p2.coach = 0; } }), { p1: 'whistle', p2: 'right' }).state;
+  assert.equal(far.people.p2.coach, 1);
+});
+
+test('one pass per round in v2-pass, none in v2, HERO only for a rescue', () => {
+  const offers = (state) => rules.view(state, 'p4').actions.some((a) => a.id === 'pass');
+  assert.ok(!offers(scene({ variant: 'v2' })));
+  const { state } = act(scene({ variant: 'v2-pass' }), { p4: 'pass:Guest2' });
+  assert.equal(state.people.p4.passesMade, 1);
+  state.people.p4.ticket = true;
+  assert.ok(!offers(state), 'not a second time');
+});
+
+test('two TTs share the checks, see each other, and do not waste a check on the same rider', () => {
+  const state = rules.setup({ players: seatsOf(6), seed: 1, params: { ...paramsOf(rules, 'v2'), tts: 2 } });
+  assert.deepEqual(state.tts, ['p1', 'p2']);
+  assert.deepEqual(state.tts.map((id) => state.people[id].checksLeft), [1, 1]);
+  assert.match(rules.view(state, 'p1').screen, /YOU \(TT Guest2\)/);
+  state.step = 2;
+  const prey = ridersOf(state).find((p) => !p.ticket);
+  const moves = Object.fromEntries(state.humans.map((id) => [id, { action: 'stay', args: {} }]));
+  for (const id of state.tts) moves[id] = { action: 'check', args: { name: prey.name } };
+  const after = rules.step(state, moves, makeRng('x')).state;
+  assert.ok(after.people[prey.id].caught);
+  assert.deepEqual(state.tts.map((id) => after.people[id].checksLeft), [0, 1]);
+  assert.deepEqual(rules.setup({ players: seatsOf(5), seed: 1, params: { ...paramsOf(rules, 'v2'), tts: 2 } }).tts, ['p1']);
+});
+
+test('spectate has the agreed shape and shows every secret, in every phase', () => {
+  for (const variant of ['baseline', 'v2', 'v2-forehead', 'm-big-train']) {
+    fuzz({ variant, players: 2, seed: 4, onState(state) {
+      const seen = rules.spectate(state);
+      assert.deepEqual(Object.keys(seen), ['title', 'clock', 'places', 'people', 'lines']);
+      const places = seen.places.map((p) => p.id);
+      for (const p of seen.people) {
+        assert.deepEqual(Object.keys(p), ['name', 'place', 'role', 'badges', 'kind']);
+        assert.ok(places.includes(p.place) && ['human', 'sim'].includes(p.kind));
+      }
+      assert.deepEqual(seen.people.filter((p) => p.role === 'wt').map((p) => p.name).sort(), rules.secrets(state).ticketless.sort());
+      assert.ok(seen.lines.every((l) => typeof l === 'string'));
+    } });
+  }
+});
+
+const linesOf = (state, id) => rules.view(state, id).screen.split('\n');
+
+test('every screen of a round has the two role lines, with the numbers of the rules', () => {
+  const state = scene({ variant: 'v2' });
+  for (const [id, role] of [['p1', 'tt'], ['p2', 'wt'], ['p4', 'pakka']]) {
+    const text = roleText(role, state.params, state.people[id]);
+    assert.equal(text.length, 2);
+    for (const line of text) assert.ok(linesOf(state, id).includes(line), line);
+  }
+  assert.match(rules.view(state, 'p4').screen, /every rider gets \+10\. Help with your ONE fake hiccup/);
+  assert.match(rules.view(state, 'p2').screen, /collect 3 stamps in different coaches/);
+  assert.match(rules.view(state, 'p1').screen, /You have 2 checks; a wrong one is wasted/);
+});
+
+test('the first line of a round says who you are now', () => {
+  const state = rules.setup({ players: seatsOf(5), seed: 1, params: paramsOf(rules, 'v2') });
+  assert.match(linesOf(state, 'p1')[0], /^The first round\. YOU are the TT/);
+  const next = rules.step({ ...state, phase: 'summary' }, {}, makeRng('x')).state;
+  for (const id of next.humans) {
+    const expected = next.tts.includes(id) ? 'YOU are the TT' : next.people[id].ticket ? 'you have a ticket' : 'you have NO ticket';
+    assert.ok(linesOf(next, id)[0].startsWith(`New round. This time ${expected}`), linesOf(next, id)[0]);
+  }
+});
+
+test('the caught are told why, and a stamped coach is explained', () => {
+  const state = act(scene({ variant: 'v2' }), { p1: 'check:Guest2', p4: 'stamp' }).state;
+  assert.match(linesOf(state, 'p2')[0], /The TT checked you and you had no ticket\./);
+  assert.match(rules.view(state, 'p4').screen, /Stamped here already\. Next stamp: another coach\./);
+  assert.doesNotMatch(rules.view(state, 'p3').screen, /Stamped here already/);
+});
+
+test('who looked away is told what happened meanwhile', () => {
+  const state = scene({ variant: 'v2' });
+  const moves = Object.fromEntries(state.humans.map((id) => [id, { action: 'stay', args: {} }]));
+  moves.p1 = { action: 'whistle', args: {} };
+  moves.p4.away = true;
+  const { state: after } = rules.step(state, moves, makeRng('x'));
+  assert.match(linesOf(after, 'p4')[0], /^While you looked away: SEETI!/);
+  assert.match(linesOf(after, 'p5')[0], /^SEETI!/);
+});
+
+test('team bonus for every rider but the informer; the TT is paid for a clean sweep', () => {
+  const last = (state) => { state.people.p1.checksLeft = 1; };
+  const tipped = act(scene({ variant: 'v2', setup: last }), { p4: 'tip:Guest2' }).state;
+  const { state } = act(tipped, { p1: 'check:Guest2' }); // Guest3 gets away
+  assert.deepEqual(state.humans.map((id) => state.people[id].awards.team?.points ?? 0), [0, 10, 10, 0, 10]);
+  assert.equal(state.people.p4.chillar, 5);
+  assert.equal(state.people.p1.chillar, 10);
+  const text = rules.view(state, 'p5').screen;
+  assert.match(text, /The TT has no checks left\./);
+  assert.match(text, /Guest4 sold out Guest2 with a secret tip \(Informer\)/);
+  assert.match(text, /Guest4 \+5: samosa for a tip \(\+5\)/);
+
+  const one = act(scene({ variant: 'v2' }), { p1: 'check:Guest2' }).state;
+  const both = act(one, { p1: 'check:Guest3', p2: 'excuse-1' }).state;
+  assert.equal(both.people.p1.chillar, 25);
+  assert.match(rules.view(both, 'p1').screen, /Both ticketless riders were caught\./);
+  assert.match(rules.view(both, 'p1').screen, /Guest1 \+25: two catches \(\+20\), caught every ticketless rider \(\+5\)/);
+  assert.ok(both.humans.every((id) => !both.people[id].awards.team));
+});
+
+test('the parts of the chillar add up, and hints name only what can be done now', () => {
+  for (const variant of ['baseline', 'v2', 'v2-pass', 'v2-forehead']) {
+    for (let seed = 0; seed < 30; seed++) {
+      fuzz({ variant, players: 1 + (seed % 8), seed, onState(state) {
+        for (const id of state.humans) {
+          const me = state.people[id];
+          if (state.phase !== 'play') {
+            assert.equal(Object.values(me.awards).reduce((sum, a) => sum + a.points, 0), me.chillar);
+          } else if (me.hint) {
+            const ids = rules.view(state, id).actions.map((a) => a.id).join(' ');
+            for (const [word, action] of [['Whistle =', 'whistle'], ['olt', 'bolt-'], ['Pass', 'pass'], ['fake.', 'hic-'], ['stamp, the', 'stamp'], ['block', 'block-']]) {
+              if (me.hint.includes(word)) assert.ok(ids.includes(action), `${me.hint} / ${ids}`);
+            }
+          }
+        }
+      } });
+    }
+  }
+});

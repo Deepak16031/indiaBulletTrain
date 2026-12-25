@@ -1,0 +1,24 @@
+{
+  "name": "playlab",
+  "version": "0.1.0",
+  "description": "Feel tests for multiplayer game rules, before any graphics exist",
+  "type": "module",
+  "license": "MIT",
+  "author": "Deepak Malik",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": "./lib/index.mjs",
+  "bin": {
+    "playlab-serve": "bin/lab-serve.mjs",
+    "playlab-play": "bin/play.mjs",
+    "playlab-sweep": "bin/sweep.mjs",
+    "playlab-report": "bin/report.mjs",
+    "playlab-twin": "bin/twin.mjs",
+    "playlab-persona": "bin/persona-from-run.mjs",
+    "playlab-watch": "bin/watch.mjs"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\""
+  }
+}

@@ -66,3 +66,7 @@ A plain `/#surat` link always shows the home picture, because browsers never sen
 Not affiliated with NHSRCL or Indian Railways.
 # indiaBulletTrain
 # indiaBulletTrain
+
+## playlab
+
+`playlab/` is a separate small tool: feel tests for multiplayer game rules before any graphics exist. Bots play thousands of games for balance; AI players with personas play a text version and say how each moment feels; variants broken on purpose check whether those players can be trusted. The party-train game "Ticketless" is being designed with it (`playlab/games/ticketless/`). It is not part of the site and is not deployed. See `playlab/README.md`.

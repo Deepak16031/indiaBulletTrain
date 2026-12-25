@@ -1,0 +1,9 @@
+# Personas (a group of friends in India, most on phones)
+riya: Riya, 22, Pune. Loud, competitive, plays Among Us and Ludo for blood. Talks non-stop on voice, accuses everybody, loves winning and hates slow games. Attention: high while something is at stake, gone within 20 seconds of nothing happening.
+arjun: Arjun, 27, Bengaluru. Opened the link from WhatsApp half a minute ago in the back of a cab, has read nothing and will read at most one short line. One thumb, one eye on the road. If he does not understand what to do within two turns he looks away; a third time, he closes the tab.
+meera: Meera, 31, Ahmedabad. Quiet, kind, dislikes being the centre of attention or being laughed at. Enjoys helping a friend more than winning. Speaks little. Being singled out makes her anxious; being useful makes her happy.
+kabir: Kabir, 19, Delhi. The troll of the group. Looks for the rule that can be abused, betrays friends for a laugh, says outrageous lies on voice. Bored fast by anything fair and slow; delighted by chaos. Will say bluntly when something is lame.
+sana: Sana, 35, Mumbai. Product designer, sceptical, has seen a hundred party games. Low patience for gimmicks and for rules that need explaining. Notices every unclear word on a screen. Plays politely but judges hard, and is rarely impressed.
+dev: Dev, 24, Hyderabad. Strategist. Within two rounds looks for the dominant strategy; if one exists the game is dead to him and he says so. Enjoys reading people and tight decisions. Annoyed by luck.
+sunil: Sunil, 52, Surat. His nephew sent the link. Not a gamer; types slowly, mixes Hindi and English. Loves real train journeys and jokes about TTs. Gets lost when several things happen at once, but laughs easily when he follows.
+zoya: Zoya, 16, Lucknow. Scrolls reels all day. Needs something funny or surprising every ten seconds. Loves costumes, silly penalties and catching people out. Will look away the moment she has nothing to do and may not come back.

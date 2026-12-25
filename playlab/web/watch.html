@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>playlab: watch</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light dark;
+    font-size: clamp(16px, 1.27vw, 24px); /* read from two metres: it grows with the window */
+    --page: light-dark(#eeebe4, #131417); --card: light-dark(#fffefb, #24262b); --floor: light-dark(#dcd6ca, #1b1d21);
+    --ink: light-dark(#1b1c1e, #f3f1ec); --soft: light-dark(#53565c, #b1b5bd);
+    --line: light-dark(#a9a294, #555962); --accent: light-dark(#1d5fa8, #8dc1ff);
+    --positive: light-dark(#13693a, #7fd8a2); --neutral: light-dark(#6b5600, #e6cf6d); --negative: light-dark(#b3261e, #ff9d90);
+    --glide: 650ms cubic-bezier(.3, .7, .2, 1);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 1.3rem/1.35 system-ui, sans-serif; }
+  p { margin: 0; }
+  h2 { font-size: 1.1rem; margin: 0; }
+  .soft { color: var(--soft); }
+  .positive { color: var(--positive); } .neutral { color: var(--neutral); } .negative { color: var(--negative); }
+
+  /* The window is the page: panes scroll, the page does not, so nothing jumps. */
+  main { height: 100dvh; padding: .7rem 1.2rem 1rem; display: flex; flex-direction: column; gap: .7rem; }
+
+  header { display: flex; align-items: center; gap: 1.2rem; min-height: 3rem; flex: none; }
+  h1 { font-size: 1.9rem; line-height: 1.1; margin: 0; white-space: nowrap; }
+  #clock { font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #mode { font-size: 1rem; font-weight: 700; padding: .2rem .7rem; border-radius: .4rem; border: 2px solid currentColor; color: var(--soft); white-space: nowrap; }
+  #mode.live { color: var(--negative); }
+  #status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.1rem; }
+  #status:empty { display: none; }
+  #controls { flex: 1; display: flex; gap: .6rem; align-items: center; justify-content: flex-end; min-width: 0; }
+  #controls input { flex: 1; min-width: 5rem; max-width: 40rem; accent-color: var(--accent); }
+  #controls output { min-width: 3.2rem; text-align: right; font-variant-numeric: tabular-nums; }
+  #speeds { display: flex; gap: .3rem; }
+  button { font: inherit; font-size: 1.1rem; min-height: 2.6rem; min-width: 2.8rem; padding: 0 .7rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--card); color: inherit; cursor: pointer; }
+  #play { min-width: 5.2rem; font-weight: 700; }
+  button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); font-weight: 700; box-shadow: inset 0 0 0 1px var(--accent); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  /* The stage: boxes and people are placed by placeEverybody(). */
+  #stage { position: relative; flex: none; height: 47dvh; }
+  #stage.crowd { height: 56dvh; }
+  .place { position: absolute; background: var(--card); border: 3px solid var(--line); border-radius: .7rem; transition: left var(--glide), width var(--glide); }
+  .place.first { border-top-left-radius: 2rem; border-bottom-left-radius: 1.2rem; }
+  .place.last { border-top-right-radius: 2rem; border-bottom-right-radius: 1.2rem; }
+  .place h2 { height: 2rem; line-height: 2rem; text-align: center; padding: 0 .6rem; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .place.joined::after { content: ''; position: absolute; left: 100%; bottom: 1.6rem; width: calc(var(--gap) + 6px); margin-left: 0; height: 5rem; background: var(--floor); border: solid var(--line); border-width: 3px 0; z-index: 1; }
+  .person { position: absolute; left: 0; top: 0; transition: transform var(--glide); }
+  .chip { display: flex; align-items: center; gap: .5rem; }
+  .avatar { flex: none; width: 2.5rem; height: 2.5rem; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 1.25rem; line-height: 1; background: var(--who); color: light-dark(#fff, #15161a); }
+  .avatar.sim { background: transparent; border: 3px solid var(--who); color: var(--who); }
+  .avatar.small { width: 1.7rem; height: 1.7rem; font-size: .9rem; }
+  .who { min-width: 0; line-height: 1.15; }
+  .who strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .badges { display: flex; flex-wrap: wrap; gap: .15rem .4rem; font-size: .95rem; align-items: baseline; color: var(--soft); }
+  .badge { border-radius: .25rem; padding: 0 .35rem; font-weight: 700; }
+  .badge.state { background: var(--tone); color: light-dark(#fff, #15161a); }
+  .badge.count { box-shadow: inset 0 0 0 1.5px var(--line); color: var(--ink); }
+  .badge.minor { padding: 0; font-weight: 400; }
+  .person.absent .avatar { opacity: .45; }
+  .person .leave { font-size: 1rem; }
+
+  .said, .thought { position: relative; margin-top: .55rem; padding: .3rem .7rem; border-radius: .9rem; font-size: 1.2rem; line-height: 1.25; }
+  .said { background: var(--ink); color: var(--page); font-weight: 600; }
+  .said::before { content: ''; position: absolute; left: 1rem; bottom: 100%; border: .45rem solid transparent; border-top-width: 0; border-bottom-color: var(--ink); }
+  .said.unheard { opacity: .7; }
+  .said small { font-size: 1rem; font-weight: 400; }
+  .thought { border: 2px dashed var(--who); background: var(--page); }
+  .said + .thought { margin-top: .35rem; }
+  .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--rows, 9); overflow: hidden; }
+  .dots { letter-spacing: .06em; white-space: nowrap; font-weight: 400; }
+  [data-density="1"] { --rows: 5; } [data-density="2"] { --rows: 3; }
+  :is([data-density="3"], [data-density="4"]) { --rows: 2; } [data-density="5"] { --rows: 1; }
+  :is([data-density="4"], [data-density="5"]) :is(.said, .thought) { font-size: 1.05rem; padding-block: .1rem; }
+  :is([data-density="4"], [data-density="5"]) .badge.minor { display: none; }
+  .fresh { animation: appear .35s .15s backwards; }
+  @keyframes appear { from { opacity: 0; transform: translateY(.4rem); } }
+
+  #lines { flex: none; height: 3.5rem; margin: 0; padding: 0; list-style: none; overflow: hidden; display: flex; flex-wrap: wrap; gap: 0 1.6rem; align-content: center; justify-content: center; font-weight: 700; line-height: 1.75rem; }
+
+  #lower { flex: 1; min-height: 10rem; display: grid; grid-template-columns: minmax(0, 1fr) 24rem; gap: 1.2rem; }
+  #lower.many { grid-template-columns: minmax(0, 1fr) 38rem; }
+  #feed, #players, #ending { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  #feed { background: var(--card); border-radius: .8rem; padding: 0 1rem; }
+
+  #players { display: grid; gap: .4rem 1rem; align-content: start; }
+  .many #players { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .player { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 .6rem; align-items: center; min-height: 4rem; border-bottom: 1px solid var(--line); font-size: 1.15rem; line-height: 1.2; }
+  .player strong, .player .about, .player .mood { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .player .about { font-size: .95rem; color: var(--soft); }
+  .player .mood { font-weight: 700; font-size: 1.05rem; }
+  .fun { display: flex; align-items: center; gap: .4rem; }
+  .fun svg { width: 7rem; height: 3.2rem; display: block; }
+  .fun .mean { font-weight: 700; font-size: 1.3rem; text-align: center; min-width: 2.4rem; font-variant-numeric: tabular-nums; line-height: 1; }
+  .many #players { row-gap: 0; } .many .player { min-height: 2.75rem; column-gap: .45rem; } .many .fun { gap: .2rem; } .many .fun svg { width: 4.4rem; height: 2.5rem; }
+  .many .player strong { display: inline; } .many .player .about { display: inline; margin-left: .4rem; }
+  .many .player > div:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fun .mean small { display: block; font-size: .85rem; font-weight: 400; color: var(--soft); margin-top: .15rem; }
+  svg .grid { stroke: var(--line); stroke-width: .6; }
+  svg text { fill: var(--soft); font-size: 14px; }
+  svg polyline { fill: none; stroke: var(--who); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+  svg circle { fill: var(--who); }
+
+  .block { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr); gap: .8rem; padding: .7rem 0; }
+  .block + .block { border-top: 1px solid var(--line); }
+  .block h2 { color: var(--soft); font-variant-numeric: tabular-nums; line-height: 1.75rem; }
+  .script { display: grid; gap: .45rem; max-width: 62rem; overflow-wrap: anywhere; }
+  .event { font-weight: 800; }
+  .turn { display: grid; grid-template-columns: 1.7rem minmax(0, 1fr); gap: 0 .6rem; }
+  .turn .thinks { margin: .15rem 0 0 1rem; padding-left: .7rem; border-left: 3px dashed var(--who); }
+  .does { color: var(--soft); font-size: 1.1rem; }
+  .leave { color: var(--negative); font-weight: 800; }
+  .turn .leave, .script > .leave { justify-self: start; padding: 0 .5rem; border-radius: .3rem; box-shadow: inset 0 0 0 2px var(--negative); }
+
+  #ending { flex: none; max-height: 68dvh; }
+  #ending h2 { font-size: 1.6rem; }
+  .results { display: flex; flex-wrap: wrap; gap: .5rem 2.5rem; margin: .5rem 0 1rem; }
+  .results dt { color: var(--soft); font-size: 1.05rem; } .results dd { margin: 0; font-weight: 700; font-size: 1.4rem; }
+  .results ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 1.4rem; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: .8rem; }
+  .survey { background: var(--card); border-radius: .8rem; padding: .8rem 1rem; font-size: 1.15rem; max-width: 34rem; overflow-wrap: anywhere; }
+  .survey .chip { margin-bottom: .4rem; } .survey .chip .dots { margin-left: auto; }
+  .survey dl { margin: 0; } .survey dl div { margin-top: .3rem; line-height: 1.25; } .survey dt { display: inline; color: var(--soft); margin-right: .4rem; } .survey dd { display: inline; margin: 0; }
+  .survey .answer { display: flex; justify-content: space-between; gap: 1rem; }
+
+  @media (max-width: 60rem), (max-height: 34rem) { /* small windows scroll as a page */
+    main { height: auto; min-height: 100dvh; }
+    header { flex-wrap: wrap; }
+    #controls { flex-basis: 100%; }
+    #stage { height: 26rem; }
+    #lower, #lower.many { grid-template-columns: minmax(0, 1fr); }
+    #players { order: -1; } .many #players { grid-template-columns: minmax(0, 1fr); }
+    #ending { max-height: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="title">playlab</h1>
+    <div id="clock"></div>
+    <div id="mode" hidden></div>
+    <div id="status" class="soft" role="status">Loading…</div>
+    <nav id="controls" aria-label="Replay" hidden>
+      <button id="play" title="Space"></button>
+      <input id="slider" type="range" min="0" step="1" aria-label="Step" title="Left and right arrow keys">
+      <output id="position"></output>
+      <span id="speeds"></span>
+    </nav>
+  </header>
+  <section id="stage" aria-label="Places" hidden></section>
+  <ul id="lines" hidden></ul>
+  <section id="ending" aria-label="The end" tabindex="0" hidden></section>
+  <div id="lower" hidden>
+    <section id="feed" aria-label="What happened, newest first" tabindex="0"></section>
+    <section id="players" aria-label="Players"></section>
+  </div>
+</main>
+<script type="module">
+  const POLL_MS = 1200;
+  // A step of a replay at speed 1 lasts as long as its words take to read.
+  const STEP_MS = { base: 2500, word: 200, max: 14_000 };
+  const CURTAIN_MS = 9000; // how long the last scene stays before the results, live
+  const KINDS = { human: 'person', agent: 'AI', bot: 'bot', sim: 'sim' };
+  const HUES = [250, 45, 150, 335, 200, 300, 95, 15];
+  const TONES = [25, 255, 145, 310, 75, 195];
+  const DENSITIES = 6; // 0 shows most, 5 least; see the CSS
+  const $ = (id) => document.getElementById(id);
+  const stateUrl = `${location.pathname.replace(/\/$/, '')}/state`;
+
+  let entries = [];
+  let next = 0;
+  let live = true;
+  let shown = 0; // the step on the screen; one more than the last step is the curtain: the results
+  let curtain = false; // live only: whether the results have replaced the stage
+  let playing = false;
+  let speed = 1;
+  let timer = null;
+
+  // --- Small helpers. Text goes in as text, never as HTML: players wrote it. ---
+
+  function make(tag, className = '', ...children) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    element.append(...children.filter((c) => c || c === 0));
+    return element;
+  }
+  function draw2d(tag, attributes, text) {
+    const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+    if (text) element.textContent = text;
+    return element;
+  }
+  const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+  const start = () => entries.find((e) => e.type === 'start');
+  const end = () => entries.find((e) => e.type === 'end');
+  const nameOf = (id) => start().players.find((p) => p.id === id)?.name ?? id;
+  const lastStep = () => entries.reduce((last, e) => Math.max(last, ['event', 'spectate', 'end'].includes(e.type) ? e.step : e.type === 'move' ? e.step + 1 : 0), 0);
+  const finalStep = () => lastStep() + (end() ? 1 : 0);
+
+  function describe(value) {
+    if (Array.isArray(value)) return value.map(describe).join(', ');
+    if (value && typeof value === 'object') return Object.entries(value).map(([k, v]) => `${k} ${describe(v)}`).join(', ');
+    return typeof value === 'boolean' ? (value ? 'yes' : 'no') : String(value ?? '-');
+  }
+
+  /**
+   * Whether an entry has happened by the shown step. Moves made on it are still
+   * to come. Live, a thought arrives before its move does: it waits for the
+   * step to be played, so that words and thought appear together.
+   */
+  function hasHappened(entry) {
+    if (['event', 'spectate'].includes(entry.type)) return entry.step <= shown;
+    return entry.step < shown || Boolean(end() && shown >= lastStep());
+  }
+
+  function dots(n) {
+    const element = make('span', 'dots', '●'.repeat(n) + '○'.repeat(5 - n));
+    element.setAttribute('role', 'img');
+    element.setAttribute('aria-label', `${n} of 5`);
+    return element;
+  }
+
+  // --- Who is who: a colour and initials for each name, the same all game long ---
+
+  const looks = new Map(); // name -> {colour, initials}
+  const tones = new Map(); // badge -> colour, for the first two of a person unless they are counts such as "3 points"
+  const isCount = (badge) => /\d/.test(badge);
+
+  function meet(name) {
+    if (looks.has(name)) return;
+    const i = looks.size;
+    const [light, dark] = i % 16 < 8 ? [0.48, 0.8] : [0.36, 0.9];
+    const colour = `light-dark(oklch(${light} .15 ${HUES[i % 8]}), oklch(${dark} .11 ${HUES[i % 8]}))`;
+    looks.set(name, { colour, initials: [...name][0].toUpperCase() });
+    const same = [...looks].filter(([other]) => [...other][0].toUpperCase() === [...name][0].toUpperCase());
+    if (same.length > 1) for (const [other, look] of same) look.initials = [...other][0].toUpperCase() + ([...other].at(same.some(([o]) => o !== other && [...o][1] === [...other][1]) ? -1 : 1) ?? '');
+  }
+  /** In the order of the log, so that a replay gives everybody the colours they had live. */
+  function learn(news) {
+    for (const e of news) {
+      if (e.type === 'start') for (const p of e.players) meet(p.name);
+      if (e.type !== 'spectate') continue;
+      for (const { name, badges } of e.spectate.people ?? []) {
+        meet(name);
+        for (const badge of (badges ?? []).slice(0, 2)) {
+          if (isCount(badge) || tones.has(badge)) continue;
+          const hue = TONES[tones.size % TONES.length];
+          tones.set(badge, `light-dark(oklch(.45 .14 ${hue}), oklch(.82 .11 ${hue}))`);
+        }
+      }
+    }
+  }
+
+  function avatar(name, kind, size = '') {
+    const element = make('span', `avatar ${kind} ${size}`, looks.get(name).initials);
+    element.setAttribute('aria-hidden', 'true');
+    return element;
+  }
+  const paint = (element, name) => {
+    element.style.setProperty('--who', looks.get(name).colour);
+    return element;
+  };
+
+  // --- What somebody did in a step ---
+
+  function leaving(e) {
+    if (e.type === 'away') return `left the page for ${Math.round(e.ms / 1000)} s`;
+    if (e.type !== 'move') return null;
+    if (e.action === 'quit') return e.closed ? 'closed the page' : 'quit';
+    if (e.action === 'look-away') return 'looked away';
+    return e.by === 'timeout' ? 'made no move in time' : null;
+  }
+
+  /** The words others heard, and a remark if they were not what was said. */
+  function speech(move) {
+    if (!move?.say) return null;
+    const heard = move.heard === undefined ? move.say : move.heard;
+    if (heard === null) return { text: move.say, note: 'nobody heard', unheard: true };
+    return { text: heard, note: heard === move.say ? '' : `meant: “${move.say}”` };
+  }
+
+  // --- The stage ---
+
+  const rooms = new Map(); // place id -> element
+  const people = new Map(); // name -> element, kept so that it can move
+  let scene = null; // the places and people now on the stage
+
+  function drawStage(spectate, seen) {
+    const places = [...spectate?.places ?? []];
+    $('stage').hidden = !places.length;
+    if (!places.length) return;
+    const known = new Set(places.map((p) => p.id));
+    const here = spectate.people ?? [];
+    // By the first scene, so that the height stays the same all game long.
+    $('stage').classList.toggle('crowd', entries.find((e) => e.type === 'spectate').spectate.people?.length > 4);
+    if (here.some((p) => !known.has(p.place))) places.push({ id: null, name: 'Elsewhere' });
+    scene = places.map((place) => ({ ...place, people: here.filter((p) => (known.has(p.place) ? p.place : null) === place.id).map((p) => p.name) }));
+
+    for (const [id, room] of rooms) if (!places.some((p) => p.id === id)) { room.remove(); rooms.delete(id); }
+    for (const [name, person] of people) if (!here.some((p) => p.name === name)) { person.remove(); people.delete(name); }
+    for (const { id, name } of places) {
+      if (!rooms.has(id)) rooms.set(id, $('stage').appendChild(make('div', '', make('h2'))));
+      rooms.get(id).firstChild.textContent = name;
+      rooms.get(id).firstChild.title = name;
+    }
+    for (const person of here) drawPerson(person, seen);
+    placeEverybody();
+  }
+
+  function drawPerson({ name, role, badges = [], kind }, seen) {
+    const isNew = !people.has(name);
+    if (isNew) people.set(name, $('stage').appendChild(paint(make('div', 'person'), name)));
+    const element = people.get(name);
+    const player = start().players.find((p) => p.name === name);
+    const mine = player ? seen.filter((e) => e.player === player.id) : [];
+    const now = mine.filter((e) => e.step === Math.min(shown, lastStep()) - 1);
+    const move = now.find((e) => e.type === 'move');
+    const diary = now.findLast((e) => e.type === 'diary');
+    const left = mine.some((e) => e.type === 'move' && e.action === 'quit');
+    const absence = left ? 'left the game' : move && leaving(move);
+    const said = speech(move);
+
+    // Nothing new, nothing to do: a redraw must not make the bubbles blink.
+    const key = JSON.stringify([shown, name, role, badges, move, diary, left]);
+    if (element.dataset.key === key) return;
+    element.dataset.key = key;
+    element.classList.toggle('absent', Boolean(absence));
+
+    const labels = badges.map((badge, i) => {
+      const label = make('span', `badge ${i > 1 ? 'minor' : isCount(badge) ? 'count' : 'state'}`, String(badge));
+      label.style.setProperty('--tone', tones.get(badge) ?? '');
+      return label;
+    });
+    const showRole = role && !badges.some((b) => String(b).toLowerCase() === String(role).toLowerCase());
+    const bubble = said && make('div', `said fresh ${said.unheard ? 'unheard' : ''}`, make('span', 'clamp', `“${said.text}”`), said.note && make('small', 'clamp', said.note));
+    const thought = diary && make('div', 'thought fresh', make('div', 'clamp', make('strong', diary.valence, diary.mood), ' ', dots(diary.fun), diary.feel && make('i', '', ` ${diary.feel}`)));
+    element.replaceChildren(...[
+      make('div', 'chip', avatar(name, player?.source ?? kind ?? 'sim'),
+        make('div', 'who', make('strong', '', name),
+          make('div', 'badges', showRole && make('span', '', role), ...labels, absence && make('span', 'leave', absence)))),
+      bubble, thought,
+    ].filter(Boolean));
+  }
+
+  /** Gives each box its width (more where more people are) and each person a spot in it. */
+  function placeEverybody() {
+    const stage = $('stage');
+    if (stage.hidden || !scene) return;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const gap = 0.9 * rem;
+    const pad = 0.7 * rem;
+    const label = 2.3 * rem;
+    stage.style.setProperty('--gap', `${gap}px`);
+    stage.style.height = '';
+    const width = stage.clientWidth;
+    const perRow = Math.max(1, Math.floor(width / (6.5 * rem)));
+    const rows = Array.from({ length: Math.ceil(scene.length / perRow) }, (_, i) => scene.slice(i * perRow, (i + 1) * perRow));
+    const height = (stage.clientHeight - gap * (rows.length - 1)) / rows.length;
+
+    const spots = new Map();
+    let deepest = 0;
+    const boxes = rows.flatMap((row, r) => {
+      const share = (width - gap * (row.length - 1)) / row.length;
+      const crowd = row.reduce((sum, p) => sum + p.people.length, 0);
+      const least = Math.min(share, Math.max(share * 0.35, Math.min(share * 0.55, 9.5 * rem)));
+      let x = 0;
+      return row.map((place, i) => {
+        const w = crowd ? least + ((share - least) * row.length * place.people.length) / crowd : share;
+        const box = { place, x, y: r * (height + gap), w, first: i === 0, last: i === row.length - 1, joined: i < row.length - 1 && row[i + 1].id !== null };
+        x += w + gap;
+        return box;
+      });
+    });
+
+    /** Puts the people of a box into columns, the next one always where most room is left. Returns the depth. */
+    function fill(box) {
+      box.depths.fill(label);
+      for (const name of box.place.people) {
+        const c = box.depths.indexOf(Math.min(...box.depths));
+        spots.set(name, [box.x + 3 + pad + c * (box.column + pad), box.y + box.depths[c]]);
+        box.depths[c] += people.get(name).offsetHeight + pad;
+      }
+      return Math.max(...box.depths);
+    }
+    for (const box of boxes) {
+      const here = box.place.people.map((name) => people.get(name));
+      const inner = box.w - 2 * pad - 6;
+      const columns = Math.max(1, Math.min(here.length, Math.floor((inner + pad) / (12.5 * rem + pad))));
+      box.column = (inner - pad * (columns - 1)) / columns;
+      box.depths = Array(columns);
+      for (const person of here) person.style.width = `${Math.min(box.column, 26 * rem)}px`;
+      let density = -1;
+      do {
+        density += 1;
+        for (const person of here) person.dataset.density = density;
+      } while (fill(box) > height && density < DENSITIES - 1);
+      // Room left over goes to those who still have more to say.
+      for (const person of here) {
+        while (Number(person.dataset.density) > 0) {
+          const before = person.dataset.density;
+          person.dataset.density = before - 1;
+          if (fill(box) <= height) continue;
+          person.dataset.density = before;
+          break;
+        }
+      }
+      deepest = Math.max(deepest, fill(box));
+    }
+    // Still too full at the last density: a higher stage is better than cut-off people.
+    const tall = Math.max(height, deepest);
+    if (tall > height) stage.style.height = `${tall * rows.length + gap * (rows.length - 1)}px`;
+
+    for (const box of boxes) {
+      const room = rooms.get(box.place.id);
+      room.className = `place${box.first ? ' first' : ''}${box.last ? ' last' : ''}${box.joined ? ' joined' : ''}`;
+      Object.assign(room.style, { left: `${box.x}px`, width: `${box.w}px`, top: `${(box.y * (tall + gap)) / (height + gap)}px`, height: `${tall}px` });
+    }
+    for (const [name, [x, y]] of spots) {
+      const person = people.get(name);
+      const row = Math.floor(y / (height + gap));
+      const isNew = !person.style.transform;
+      if (isNew) person.style.transition = 'none';
+      person.style.transform = `translate(${x}px, ${y + (tall > height ? row * (tall - height) : 0)}px)`;
+      if (isNew) {
+        person.getBoundingClientRect(); // take the place at once, glide from the next move on
+        person.style.transition = '';
+      }
+    }
+  }
+  addEventListener('resize', placeEverybody);
+
+  function drawLines(lines = []) {
+    const list = $('lines');
+    list.replaceChildren(...lines.slice(-4).map((line) => make('li', '', line)));
+    while (list.children.length > 1 && list.scrollHeight > list.clientHeight) list.firstChild.remove();
+  }
+
+  // --- The players' panel ---
+
+  function drawPlayers(seen, spectate) {
+    const { players } = start();
+    $('lower').classList.toggle('many', players.length > 4);
+    $('players').replaceChildren(...players.map(({ id, name, source }) => {
+      const diaries = seen.filter((e) => e.type === 'diary' && e.player === id).sort((a, b) => a.step - b.step);
+      const last = diaries.at(-1);
+      const left = seen.some((e) => e.type === 'move' && e.player === id && e.action === 'quit');
+      const role = spectate?.people?.find((p) => p.name === name)?.role;
+      const mood = left ? make('span', 'mood leave', 'left the game') : last && make('span', `mood ${last.valence}`, last.mood);
+      const mean = diaries.length ? (diaries.reduce((sum, d) => sum + d.fun, 0) / diaries.length).toFixed(1) : null;
+      return paint(make('div', 'player', avatar(name, source),
+        make('div', '', make('strong', '', name), make('span', 'about', [KINDS[source] ?? source, role].filter(Boolean).join(', ')), mood),
+        mean && make('div', 'fun', sparkline(name, diaries), make('div', 'mean', mean, make('small', '', 'mean')))), name);
+    }));
+  }
+
+  function sparkline(name, diaries) {
+    const svg = draw2d('svg', { viewBox: '0 0 112 52', role: 'img', 'aria-label': `Fun of ${name}, 1 to 5: ${diaries.map((d) => d.fun).join(' ')}` });
+    const y = (fun) => 46 - (fun - 1) * 10;
+    const x = (step) => 14 + (92 * step) / Math.max(1, lastStep() - 1);
+    for (const fun of [1, 3, 5]) svg.append(draw2d('line', { class: 'grid', x1: 12, x2: 110, y1: y(fun), y2: y(fun) }));
+    for (const fun of [1, 5]) svg.append(draw2d('text', { x: 0, y: y(fun) + 5 }, String(fun)));
+    svg.append(draw2d('polyline', { points: diaries.map((d) => `${x(d.step)},${y(d.fun)}`).join(' ') }));
+    const last = diaries.at(-1);
+    svg.append(draw2d('circle', { cx: x(last.step), cy: y(last.fun), r: 3.6 }));
+    return svg;
+  }
+
+  // --- The feed: a script, newest step on top ---
+
+  const blocks = new Map(); // step -> element, kept while it says the same, so that reading further down is not disturbed
+
+  function drawFeed(seen) {
+    const steps = new Map(); // step in which the moves were made -> entries
+    for (const e of seen) {
+      if (!['event', 'move', 'diary', 'away'].includes(e.type)) continue;
+      const step = e.type === 'event' ? e.step - 1 : e.step;
+      if (!steps.has(step)) steps.set(step, []);
+      steps.get(step).push(e);
+    }
+    for (const [step, block] of blocks) if (!steps.has(step)) { block.remove(); blocks.delete(step); }
+    let below = null;
+    for (const [step, list] of [...steps].sort((a, b) => a[0] - b[0])) {
+      const key = String(list.length); // entries are only ever added
+      if (blocks.get(step)?.dataset.key !== key) {
+        const block = drawBlock(step, list);
+        block.dataset.key = key;
+        blocks.get(step)?.remove();
+        blocks.set(step, block);
+        $('feed').insertBefore(block, below);
+      }
+      below = blocks.get(step);
+    }
+  }
+
+  function drawBlock(step, list) {
+    const events = list.filter((e) => e.type === 'event').map((e) => e.text).join(' ');
+    const script = make('div', 'script', events && make('p', 'event', events));
+    const quiet = [];
+    for (const { id, name, source } of start().players) {
+      const mine = list.filter((e) => e.player === id && e.type !== 'event');
+      for (const e of mine.filter((m) => m.type === 'away')) script.append(make('p', 'leave', `${name} ${leaving(e)}`));
+      const move = mine.find((e) => e.type === 'move');
+      const diaries = mine.filter((e) => e.type === 'diary');
+      const gone = move && leaving(move);
+      const does = move && !gone ? [move.action, ...Object.values(move.args ?? {})].join(' ') : '';
+      const said = speech(move);
+      if (!said && !gone && !diaries.length) {
+        if (does) quiet.push(`${name}: ${does}`);
+        continue;
+      }
+      script.append(paint(make('div', 'turn', avatar(name, source, 'small'), make('div', '',
+        make('p', gone ? 'line leave' : 'line', make('strong', '', name), gone ? ` ${gone}` : '', does && make('span', 'does', ` (${does})`)),
+        said && make('p', said.unheard ? 'soft' : '', `“${said.text}”`, said.note && make('span', 'does', ` (${said.note})`)),
+        ...diaries.map((d) => make('p', 'thinks', make('strong', d.valence, d.mood), ' ', dots(d.fun), d.feel && make('i', '', ` ${d.feel}`), d.wish && make('span', 'does', ` Wish: ${d.wish}`))))), name));
+    }
+    if (quiet.length) script.append(make('p', 'does', quiet.join(', ')));
+    return make('div', 'block', make('h2', '', clock(step * start().tick)), script);
+  }
+
+  // --- The end ---
+
+  function drawResult(value) {
+    const isTable = value && typeof value === 'object' && !Array.isArray(value) && Object.values(value).every((v) => typeof v === 'number');
+    if (!isTable) return make('dd', '', describe(value));
+    return make('dd', '', make('ol', '', ...Object.entries(value).sort((a, b) => b[1] - a[1]).map(([key, n]) => make('li', '', `${key} ${n}`))));
+  }
+
+  function drawEnding() {
+    const { reason, result } = end();
+    const fields = result && typeof result === 'object' && !Array.isArray(result) ? Object.entries(result) : [['result', result]];
+    const answer = (question, yes) => make('div', 'answer', make('span', '', question), make('strong', yes ? 'positive' : 'negative', yes ? 'yes' : 'no'));
+    const cards = entries.filter((e) => e.type === 'survey').map((s) => {
+      const name = nameOf(s.player);
+      const words = [['Best', s.best], ['Worst', s.worst], ['Confusing', s.confusing], ['Nearly quit', s.nearlyQuit]].filter(([, text]) => text);
+      return paint(make('article', 'survey',
+        make('div', 'chip', avatar(name, '', 'small'), make('strong', '', name), dots(s.overall)),
+        answer('Would play again', s.again), answer('Would tell a friend', s.tellFriend),
+        make('dl', '', ...words.map(([key, text]) => make('div', '', make('dt', '', key), make('dd', '', text))))), name);
+    });
+    $('ending').replaceChildren(
+      make('h2', '', 'The end ', make('span', 'does', reason)),
+      make('dl', 'results', ...fields.map(([key, value]) => make('div', '', make('dt', '', key), drawResult(value)))),
+      make('div', 'cards', ...cards));
+  }
+
+  // --- Everything ---
+
+  /** Live: who still has to choose. Bots answer at once and write no thoughts. */
+  function waitingFor() {
+    if (end()) return curtain ? '' : 'The game is over';
+    const step = lastStep();
+    const names = start().players.filter(({ id, source }) => source !== 'bot'
+      && !entries.some((e) => e.player === id && ((e.type === 'move' && e.action === 'quit') || (e.type === 'diary' && e.step === step))))
+      .map((p) => p.name);
+    return names.length ? `Still choosing: ${names.join(', ')}` : '';
+  }
+
+  function draw() {
+    if (!start()) {
+      $('status').textContent = 'Waiting for the players to join…';
+      return;
+    }
+    if (live) shown = curtain ? finalStep() : lastStep();
+    const seen = entries.filter((e) => e.step !== undefined && !['end', 'survey'].includes(e.type) && hasHappened(e));
+    const spectate = seen.findLast((e) => e.type === 'spectate')?.spectate;
+    const over = Boolean(end()) && shown >= finalStep();
+    const title = spectate?.title ?? start().rules;
+
+    $('title').textContent = title;
+    document.title = `${title}: watch`;
+    $('clock').textContent = spectate?.clock ?? clock(Math.min(shown, lastStep()) * start().tick);
+    $('mode').hidden = false;
+    $('mode').className = live ? 'live' : '';
+    $('mode').textContent = `${live ? 'LIVE' : 'REPLAY'}${start().variant ? `: ${start().variant}` : ''}`;
+    $('status').textContent = live ? waitingFor() : '';
+    $('lower').hidden = false;
+
+    $('ending').hidden = !over;
+    $('lines').hidden = over || !spectate;
+    if (over) {
+      drawEnding();
+      $('stage').hidden = true;
+    } else {
+      drawStage(spectate, seen);
+      if (spectate) drawLines(spectate.lines);
+    }
+    drawPlayers(seen, spectate);
+    drawFeed(seen);
+
+    $('controls').hidden = live;
+    $('slider').max = finalStep();
+    $('slider').value = shown;
+    $('position').textContent = over ? 'End' : clock(shown * start().tick);
+    $('play').textContent = playing ? 'Pause' : 'Play';
+  }
+
+  // --- Replay ---
+
+  function readingTime() {
+    const words = entries.filter((e) => e.step === shown - 1 && ['move', 'diary'].includes(e.type))
+      .flatMap((e) => `${e.say ?? ''} ${e.feel ?? ''}`.split(/\s+/).filter(Boolean)).length;
+    return Math.min(STEP_MS.max, STEP_MS.base + words * STEP_MS.word);
+  }
+  function schedule() {
+    clearTimeout(timer);
+    if (playing) timer = setTimeout(() => goTo(shown + 1), readingTime() / speed);
+  }
+  function goTo(step) {
+    shown = Math.max(0, Math.min(step, finalStep()));
+    if (shown >= finalStep()) playing = false;
+    draw();
+    schedule();
+  }
+  function togglePlay() {
+    playing = !playing;
+    goTo(playing && shown >= finalStep() ? 0 : shown);
+  }
+  $('play').addEventListener('click', togglePlay);
+  $('slider').addEventListener('input', () => goTo(Number($('slider').value)));
+  $('speeds').append(...[1, 2, 4].map((n) => {
+    const button = make('button', '', `${n}x`);
+    button.setAttribute('aria-pressed', n === speed);
+    button.addEventListener('click', () => {
+      speed = n;
+      for (const other of $('speeds').children) other.setAttribute('aria-pressed', other === button);
+      schedule();
+    });
+    return button;
+  }));
+
+  const KEYS = {
+    ' ': togglePlay,
+    ArrowLeft: () => { playing = false; goTo(shown - 1); },
+    ArrowRight: () => { playing = false; goTo(shown + 1); },
+  };
+  for (const type of ['keydown', 'keyup']) {
+    addEventListener(type, (event) => {
+      if (live || !start() || !Object.hasOwn(KEYS, event.key) || event.ctrlKey || event.metaKey || event.altKey) return;
+      event.preventDefault(); // also on keyup, or a focused button would be pressed as well
+      if (type === 'keydown' && !(event.repeat && event.key === ' ')) KEYS[event.key]();
+    });
+  }
+
+  // --- Data ---
+
+  async function poll() {
+    const first = next === 0;
+    try {
+      const response = await fetch(`${stateUrl}?from=${next}`);
+      if (!response.ok) throw new Error(`${response.status}`);
+      const state = await response.json();
+      const wasOver = Boolean(end());
+      entries.push(...state.entries);
+      learn(state.entries);
+      live = state.live;
+      const changed = state.next !== next;
+      next = state.next;
+      if (first && !live) {
+        playing = true;
+        return goTo(0);
+      }
+      if (live && end() && !wasOver) setTimeout(() => { curtain = true; if (live) draw(); }, CURTAIN_MS);
+      if (changed || first || !live) draw();
+    } catch (error) {
+      if (!start()) {
+        $('status').textContent = 'The game does not answer.';
+        return;
+      }
+      // The server is gone, but everything is here: go on as a replay, from the results if there are any.
+      console.info('playlab: no more news, replaying', error);
+      live = false;
+      shown = finalStep();
+      draw();
+    }
+    if (live) setTimeout(poll, POLL_MS);
+  }
+  poll();
+</script>
+</body>
+</html>
