@@ -110,7 +110,7 @@ export async function create(ctx) {
   ctx.bus.on('egg', e => { toast(e.text, 5200, e.title); if (/horn/i.test(e.id)) audio.horn(); else if (audio.on && e.isNew) audio.ting(); }); // the things in the driver's cab answer a tap
   // ---- keys, taps, links
   const bare = v => { root.classList.toggle('bare', v); insets(); };
-  addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return; if (e.key === 'h' || e.key === 'H') bare(!root.classList.contains('bare')); else if (e.key === 'Escape' && settled) over || view !== 'line' ? route.back() : atHome() || go('line'); });
+  addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return; if (e.key === 'h' || e.key === 'H') bare(!root.classList.contains('bare')); else if (e.key === 'Escape' && settled && !aboard() /* in the coach it closes sheets, and never throws anybody off */) over || view !== 'line' ? route.back() : atHome() || go('line'); });
   let tap = null; const el = ctx.renderer.domElement; el.addEventListener('pointerdown', e => { tap = e.isPrimary ? [e.clientX, e.clientY, performance.now()] : null; if (!settled && page.classList.contains('drawing')) { hero.never(); finish(); } });
   el.addEventListener('pointerup', e => { if (!tap || Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) > 9 || performance.now() - tap[2] > 600) return; tap = null; if (root.classList.contains('bare')) return bare(false); if (D.mode === 'cab') ctx.pickEgg?.(e.clientX, e.clientY); });
   const arrive = id => { settled || finish(); follow(id); };
