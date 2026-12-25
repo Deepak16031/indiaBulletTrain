@@ -64,7 +64,7 @@ Then, with the world on screen: track kit, train, life, one after another. `?sho
 
 ## Time and sound
 
-- The sky follows the clock in India (`ctx.skyLive`, `indiaHour()` in `src/core/world.js`) until somebody picks a time; the film sets its own light and gives it back. `?shot` always starts at 15.6.
+- The sky follows the clock in India (`ctx.skyLive`, `indiaHour()` in `src/core/world.js`) and is the same for everybody. `?shot` always starts at 15.6.
 - Sound is on by default. Browsers allow it only after the first tap, click or key; turning it off is remembered on that device.
 
 ## Things that are the same for everybody
@@ -72,26 +72,32 @@ Then, with the world on screen: track kit, train, life, one after another. `?sho
 Nothing here needs a server: every device works it out from the clock.
 
 - **Today's train** (`src/core/timetable.js`): one simulated train, a pure function of the time in India. Leaves Mumbai at 12 and 6, Sabarmati at 3 and 9, morning and evening. `train.join()` puts the train of the page on it, `train.leave()` takes it off; driving or stopping also leaves. Link: `#today`.
-- **Countdown** (`src/ui/today.js`): to the target date, with every statement about it and its source. It is a target, and the page says so. When a new date is announced, change it there. Link: `#first`.
-- **Daily puzzle** (`src/ui/puzzle.js`): five spots that follow from the date. Puzzle 1 is 24 December 2026. Changing `spots()`, the list of places or the line changes the spots of the day for people who load the new version. Guesses stay on the device. Link: `#puzzle`.
+- **The first trains** (`src/ui/today.js`): the days to the target date and what has been said about it, with sources, at the end of the progress panel. It is a target, and the page says so. When a new date is announced, change it there. Link: `#first`.
 - **Stream picture** (`src/ui/live.js`, `?live`): no controls, cameras that change by themselves. It loads itself afresh in the pause between two trips. See `LIVESTREAM.md`.
 - **Film clips** (`tools/clip.mjs`): draws clips for social media frame by frame, so they are smooth on any computer. They always say "3D model".
 
 ## Cab and ride cameras
 
-- `director.VIEWS`: chase, cab, window, nose, track, drone. `src/world/cockpit_cams.js` has the last three. Every view also works as a link (`#cab`, `#drone`).
+- `director.VIEWS`: chase, cab, window, nose, track, drone. `src/world/cockpit_cams.js` has the last three. The interface offers two, outside (`#today`) and the cab (`#cab`), always on today's train; the others serve the party coach, the stream (`?live`) and the clips.
 - `src/world/cockpit.js` builds the cab from `cockpit.glb` (`assets/src/cockpit.py`), loaded on first use or when the browser is idle; until then a plain cab stands in. `cockpit_art.js` draws the screens, `cockpit_mat.js` the materials.
 - Surprises: `cockpit_list.js` holds the texts, `cockpit_eggs.js` what they do. `ctx.eggs = { list, found, total }`, `ctx.pickEgg(x, y)`; `egg` and `eggs-all` are sent on the bus. Figures come from `ctx.data` when the page runs. Rules for the texts: laugh with, not at; no real people, parties or brands, nothing against a nation or a faith.
 - Stations bring 207.8 m of deck either way. `structures.js` cuts the bay beside a station to length (`besideStation`).
 
 ## Interface
 
-Phone first. Four destinations (Places, Ride, Timeline, Progress), one panel, one bar at the bottom. The world is never squeezed: it is re-centred.
+Phone first, and being together first: the biggest thing on every screen is getting on the one train that everybody shares.
 
-- `src/ui/ui.js` decides everything that depends on the mode, the open panel or the window size in one function, `paint()`. Classes on `#ui`: `narrow` (under 760 px), `wide`, `short` (a phone on its side), `riding`, `open`, `film`, `bare`.
+**The bar never moves.** Map, Ride together, Places, Progress: the same four in the same order and the same place in every state, at the bottom on a phone and at the top on a wide screen, with the place where you are marked. Map is always the way back to the whole line. Only the inside of the coach has its own controls. Everything is at most two taps from everything else, and `tools/nav-check.mjs` proves it. Something new belongs inside one of the four, not beside them.
+
+The world is never squeezed: it is re-centred.
+
+- `src/ui/route.js` is the history: every step of the visitor is an entry, and Back, Escape and every cross go one step back. The address names what is open (`#surat`, `#places`, `#progress`, `#about`, `#today`, `#cab`, `#party`, `#party=friends`, `#party=CODE`; the map has none). Pages inside the boarding card use `step()`. Links to removed things are sent on by `GONE` in `ui.js`.
+- `ui.js` keeps two halves of "where": `view`, what the camera shows (the map, a place, the train), and `over`, what lies on top (a panel, the boarding card). `show(id)` is the only way between them.
+
+- `src/ui/ui.js` decides everything that depends on the mode, the open panel or the window size in one function, `paint()`. Classes on `#ui`: `narrow` (under 760 px), `wide`, `short` (a phone on its side), `riding`, `open`, `boarding` (the card before getting on), `partying` (aboard), `bare`.
 - `insets()` measures what the interface covers and writes `director.inset`. The director shifts the picture with `camera.setViewOffset`, so any pose has its subject in the middle of the free area. `fit()` moves the camera back when that area is small. New poses need no phone version.
-- `src/ui/sheet.js` is the only panel: a sheet with a handle on a phone (first height, full height, flick to close, swipe sideways between places), a column on the left on wide screens. A panel is `{ id, title, el, update(), open?, head?, sign?, half? }`; mark the part that must show at the first height with `data-peek`.
-- Rows in `.dock` stand in the normal flow, and messages stack in `.tops`. Keep it that way: absolute positioning is what made parts overlap before.
+- `src/ui/sheet.js` is the only panel: a sheet with a handle on a phone (first height, full height, flick to close, swipe sideways between places), a column on the left on wide screens. A panel is `{ id, title, el, update(), open?, sign?, half? }`; mark the part that must show at the first height with `data-peek`.
+- Rows in `.dock` stand in the normal flow, and there is one message at a time (`.toast`). Keep it that way: absolute positioning is what made parts overlap before.
 - `tools/ui-check.mjs` opens every screen size and state and reports overlaps, cut text and small tap targets. Run it after any change here.
 
 ### The first screen
@@ -99,8 +105,8 @@ Phone first. Four destinations (Places, Ride, Timeline, Progress), one panel, on
 What a visitor sees before touching anything decides whether they stay, so it shows the world and not a menu.
 
 - **The opening shot** (`src/ui/hero.js`): once the opening has settled on the map, the camera goes down to today's train as it runs and stays beside it. When the train is in a tunnel, has less than 11 km of open line in front of it or waits at the end of the line, it goes to Surat station instead. States: waiting for the train, on the way down, beside it, letting it run on (the camera stops and the train goes into the tunnel by itself).
-  - It never takes the view from anybody. It starts only if nothing on the page was touched, and it ends when a panel, place, ride, film or puzzle opens; `busy()` in `ui.js` is the list. Dragging and zooming look around the train without ending it.
+  - It never takes the view from anybody. It starts only if nothing on the page was touched, and it ends when a panel, a place or a ride opens; `busy()` in `ui.js` is the list. Dragging and zooming look around the train without ending it.
   - It is left out with reduced motion, data saver, a 2G or 3G connection, `?calm`, `?shot`, `?live` and any link to a place. Safari and Firefox do not tell the connection, so there it always runs. It loads what a first tap on a place loads, 15 to 25 MB of map, and goes back up after two minutes untouched so that an open tab does not load the whole line.
   - The words beside it always say the train is simulated.
-- **The row of pictures** (`src/ui/cards.js`): one door for each thing there is to do. The pictures in `public/home/` come from the world itself: `CARDS` in `tools/share.mjs` says what each shows, `node tools/share-pictures.mjs --cards` makes them.
+- **Under it**: where today's train is, and the ways to be with it. No menu of features: what there is to do is in the bar.
 - `tools/hero-check.mjs` plays every way to interrupt the opening shot. Run it after a change to `hero.js`, to the director or to anything that opens.
