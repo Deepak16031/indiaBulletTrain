@@ -1,5 +1,74 @@
 # Chain pulling: sweep and findings
 
+# v3
+
+2,000 bot games per cell. **All shared**: friends tell each other everything they saw; the puller tells a story too, and lies when alone. **Persona**: what the people of the pilots did (hands of the non-eaters first; else whoever was accused first and is not clean), also with everything shared.
+
+| intent (2 / 3 / 4 / 5 / 6 / 8 humans) | v3 | |
+| --- | --- | --- |
+| right fingers, clue minus blind, at least 20 | +4 / 24 / 45 / 49 / 47 / 47 | not with 2 |
+| away 40 to 60%, clue | 66 / 36 / 37 / 32 / 40 / 44 | too low with 3 to 5 |
+| away 30 to 50%, all shared | 66 / 30 / 39 / 31 / 41 / 40 | not with 2 |
+| away 40 to 50%, persona | 31 / 47 / 52 / 52 / 58 / 58 | near |
+| real choice in 80% of steps, every player | 97 to 100% of games | holds |
+| nobody waits more than 2 steps | 96 to 98% | holds |
+| round 60 to 120 s | mean 67 to 76 s | holds |
+| a caught puller beats all who were not caught | 0% | holds |
+| getting away is the best result of the round | 100% | holds |
+
+## What the sweeps changed
+
+1. **"Everybody pulls once" can be solved by counting.** With every puller named after the round, the last one is known. So who got away stays secret until the end. A caught friend is still out: with 4 humans and all shared, 52 / 44 / 36 / 22% get away in rounds 1 to 4.
+2. **Two friends who picked each other can swear.** Without it (`swear: false`, 400 games) big groups cannot find the puller: 76% away with 8 humans, against 44%.
+3. **Oil until the stop**, not for one step: simpler, and a few points better for the puller.
+4. **A tie is not enough** to be caught: 4 humans, 30 against 16% away.
+5. **Two humans**: the other one is always the puller, so the sims judge.
+
+## How to pull
+
+- Speaking matters most: a puller who says nothing gets away in 0 to 8% (persona 0 to 28%). The screen says: blame at once.
+- When to pull matters less: 4 humans, all shared, 29% (first chance) to 43% (last step).
+- Eating first helps against the persona: 52 against 40% with 4 humans.
+
+## Still weak in v3
+
+- **The last rounds** are the easiest, by counting. A sure cure would be one extra round in which somebody pulls a second time; not built, as it breaks "exactly once".
+- **Two humans** play for the votes of sims. Clues hardly change those (gap 4).
+- **The persona bot does not explain 5 of 5 caught** in the pilots: even a careless puller escapes it in 32 to 40%. A nervous voice is not modelled.
+- With friends around, sharing nearly always beats the window: 80 to 95% of the innocent are oily, so a look seldom clears anybody.
+
+## Mutants of v3
+
+`v3-m-idle`: 46 to 50% of passenger steps without a choice. `v3-m-oil`: the puller gets away in 0% with 2 or more humans.
+
+## Table: v3
+
+| variant | humans | away %: clue, careful | clue, careless | blind, careful | away %, all shared | persona: careful/careless puller | away % by round, all shared | right fingers %: clue | blind | gap | nobody % | never pulled % | round s | pull in step | pulled alone/one/more % | away % alone/one/more | seen % | oily % | innocent friends oily % | delivered, watches | vouches, looks, blames | chillar puller/passenger | one sensible action %: puller/passenger | winner was caught % | away is best of the round % | intents 1-4 met % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| v3 | 1 | 46 | 46 | 83 | 52 | 49/50 | 35 80 40 | 42 | 30 | 12 | 3 | 0 | 73 | 3.3 | 10/26/64 | 11/36/57 | 0 | 34 | 24 | 1.7, 0.0 | 5.5, 0.9, 8.1 | 4.1/0.8 | 1/2 | - | 100 | 100 100 100 100 |
+| v3 | 2 | 66 | 69 | 66 | 66 | 31/32 | 66 66 | 52 | 48 | 4 | 0 | 0 | 76 | 3.6 | 1/29/70 | 70/75/62 | 0 | 49 | 95 | 4.6, 0.0 | 0.0, 1.0, 5.0 | 8.8/2.3 | 14/1 | 0 | 100 | 97 98 100 100 |
+| v3 | 3 | 36 | 39 | 74 | 30 | 47/38 | 32 22 37 | 74 | 49 | 24 | 0 | 0 | 73 | 3.3 | 1/25/74 | 17/31/38 | 0 | 60 | 90 | 5.8, 0.0 | 0.0, 1.4, 6.1 | 2.3/2.3 | 1/2 | 0 | 100 | 99 96 100 100 |
+| v3 | 4 | 37 | 37 | 82 | 39 | 52/40 | 52 44 36 22 | 78 | 33 | 45 | 0 | 0 | 71 | 3.1 | 1/22/76 | 6/23/41 | 0 | 67 | 87 | 6.7, 0.0 | 0.6, 2.3, 7.4 | 2.6/3.0 | 1/2 | 0 | 100 | 100 96 100 100 |
+| v3 | 5 | 32 | 26 | 86 | 31 | 52/39 | 48 39 33 22 14 | 74 | 25 | 49 | 0 | 0 | 69 | 2.9 | 1/20/78 | 12/17/36 | 0 | 73 | 85 | 7.4, 0.0 | 1.5, 3.1, 8.6 | 1.6/3.5 | 1/2 | 0 | 100 | 100 96 100 100 |
+| v3 | 6 | 40 | 30 | 91 | 41 | 58/40 | 53 47 43 35 29 | 67 | 20 | 47 | 0 | 0 | 68 | 2.8 | 2/18/80 | 4/31/43 | 0 | 78 | 84 | 8.1, 0.0 | 2.9, 4.3, 8.7 | 3.2/3.8 | 1/2 | 0 | 100 | 100 97 100 100 |
+| v3 | 8 | 44 | 27 | 93 | 40 | 58/36 | 50 44 42 35 31 | 61 | 14 | 47 | 0 | 0 | 67 | 2.7 | 2/13/85 | 2/43/45 | 0 | 83 | 80 | 9.4, 0.0 | 5.7, 6.5, 8.9 | 4.0/4.8 | 1/2 | 0 | 100 | 100 98 100 100 |
+| v3-m-idle | 1 | 59 | 58 | 82 | 59 | 65/64 | 53 72 53 | 43 | 35 | 7 | 2 | 0 | 73 | 3.3 | 13/31/56 | 24/48/72 | 0 | 66 | 61 | 0.0, 0.0 | 5.7, 0.9, 7.6 | 6.2/0.7 | 44/46 | - | 100 | 0 2 100 100 |
+| v3-m-idle | 2 | 52 | 36 | 52 | 52 | 19/13 | 52 51 | 64 | 63 | 1 | 0 | 0 | 78 | 3.8 | 13/30/57 | 59/58/47 | 0 | 73 | 70 | 0.0, 0.0 | 0.0, 1.0, 5.0 | 4.3/2.8 | 61/48 | 0 | 100 | 0 1 100 100 |
+| v3-m-idle | 3 | 30 | 21 | 75 | 22 | 27/16 | 18 16 33 | 78 | 49 | 29 | 0 | 0 | 77 | 3.7 | 13/31/55 | 28/31/30 | 0 | 72 | 67 | 0.0, 0.0 | 0.0, 1.6, 5.9 | 0.4/1.8 | 48/50 | 0 | 100 | 0 0 100 100 |
+| v3-m-idle | 4 | 23 | 15 | 82 | 21 | 31/16 | 35 25 16 8 | 85 | 33 | 52 | 0 | 0 | 76 | 3.6 | 13/31/56 | 13/21/27 | 0 | 70 | 66 | 0.0, 0.0 | 0.5, 2.5, 7.2 | -0.8/2.3 | 47/49 | 0 | 100 | 0 0 100 100 |
+| v3-m-idle | 5 | 23 | 14 | 87 | 17 | 32/17 | 31 23 15 10 4 | 82 | 25 | 58 | 0 | 0 | 75 | 3.5 | 14/31/56 | 12/20/27 | 0 | 69 | 65 | 0.0, 0.0 | 1.2, 3.4, 8.4 | -0.9/2.6 | 47/48 | 0 | 100 | 0 0 100 100 |
+| v3-m-idle | 6 | 29 | 19 | 90 | 25 | 36/20 | 38 32 25 19 13 | 78 | 20 | 57 | 0 | 0 | 75 | 3.5 | 13/31/56 | 13/23/35 | 0 | 68 | 64 | 0.0, 0.0 | 2.4, 4.6, 8.6 | 0.2/2.8 | 46/48 | 0 | 100 | 0 0 100 100 |
+| v3-m-idle | 8 | 39 | 27 | 93 | 34 | 43/26 | 41 39 34 31 25 | 68 | 14 | 53 | 0 | 0 | 73 | 3.3 | 13/31/55 | 11/33/48 | 0 | 66 | 61 | 0.0, 0.0 | 4.9, 6.8, 9.2 | 1.9/3.0 | 45/47 | 0 | 100 | 0 0 100 100 |
+| v3-m-oil | 1 | 40 | 42 | 80 | 45 | 46/48 | 28 72 34 | 49 | 36 | 12 | 3 | 0 | 66 | 2.6 | 10/25/65 | 10/35/47 | 0 | 13 | 0 | 1.2, 0.0 | 5.3, 0.8, 9.0 | 2.8/0.9 | 1/4 | - | 100 | 100 100 100 100 |
+| v3-m-oil | 2 | 0 | 0 | 0 | 0 | 0/0 | 0 0 | 100 | 100 | 0 | 0 | 0 | 76 | 3.6 | 1/29/70 | 0/0/0 | 0 | 13 | 0 | 4.6, 0.0 | 0.0, 1.0, 5.0 | -5.0/5.7 | 14/1 | - | - | 97 98 100 100 |
+| v3-m-oil | 3 | 0 | 0 | 73 | 0 | 13/11 | 0 0 0 | 100 | 51 | 49 | 0 | 0 | 73 | 3.3 | 1/25/74 | 0/0/0 | 0 | 13 | 0 | 5.7, 0.0 | 0.0, 1.3, 6.6 | -5.0/3.6 | 1/6 | - | - | 98 96 100 100 |
+| v3-m-oil | 4 | 0 | 0 | 82 | 0 | 5/5 | 0 0 0 0 | 100 | 33 | 67 | 0 | 0 | 70 | 3.0 | 1/22/76 | 1/0/0 | 0 | 13 | 0 | 6.4, 0.0 | 0.2, 1.8, 8.8 | -5.0/4.1 | 1/6 | 0 | 100 | 98 97 100 100 |
+| v3-m-oil | 5 | 0 | 0 | 86 | 0 | 3/3 | 0 0 0 0 0 | 100 | 25 | 75 | 0 | 0 | 68 | 2.8 | 1/20/79 | 0/0/0 | 0 | 13 | 0 | 6.9, 0.0 | 0.6, 2.3, 10.9 | -5.0/4.8 | 1/5 | 0 | 100 | 99 97 100 100 |
+| v3-m-oil | 6 | 0 | 0 | 91 | 0 | 3/2 | 0 0 0 0 0 | 100 | 20 | 80 | 0 | 0 | 66 | 2.6 | 2/17/81 | 0/0/0 | 0 | 13 | 0 | 7.3, 0.0 | 1.2, 3.2, 12.1 | -5.0/5.3 | 1/5 | 0 | 100 | 98 98 100 100 |
+| v3-m-oil | 8 | 0 | 0 | 94 | 0 | 1/1 | 0 0 0 0 0 | 100 | 14 | 86 | 0 | 0 | 64 | 2.4 | 2/12/87 | 0/0/0 | 0 | 13 | 0 | 7.9, 0.0 | 2.6, 4.8, 15.2 | -5.0/7.1 | 1/4 | 0 | 100 | 99 99 100 100 |
+
+# v2
+
 2,000 bot games per cell (`node table.mjs`). `clue` weighs alibis and hands; `blind` points at anybody. **All shared**: every human passenger knows what all the others saw, believes it, and they search and point together (`sharing.mjs`).
 
 ## v2 against the intents (2 / 3 / 4 / 6 / 8 humans)

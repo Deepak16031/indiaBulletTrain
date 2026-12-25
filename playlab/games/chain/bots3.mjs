@@ -22,14 +22,14 @@ function agreed(facts, friends) {
   return null;
 }
 
-export function roam(view, rng, { eats = 0 } = {}) {
+export function roam(view, rng, { eats = view.facts.sim ? 0 : 0.6 } = {}) {
   const { facts } = view;
   const friends = facts.here.filter((p) => !p.sim);
   const sims = facts.here.filter((p) => p.sim);
   const options = [{ move: { action: 'stay' }, score: facts.sim ? 1.6 : 0.4 }];
   if (has(view, 'share')) {
     const partner = facts.friendly && !facts.sim && agreed(facts, friends.map((p) => p.name));
-    if (partner) options.push({ move: at('share', partner), score: 1.5 + eats });
+    if (partner) options.push({ move: at('share', partner), score: (facts.eatenWith.includes(partner) ? 1 : 1.5) + eats });
     if (sims.length) options.push({ move: at('share', rng.pick(sims).name), score: (facts.sim ? 0.9 : 0.9 + eats) });
   }
   for (const [i, side] of ['left', 'right'].entries()) if (has(view, side)) options.push({ move: { action: side }, score: facts.sim ? 0.6 : 0.4 + 0.5 * Math.min(facts.next[i], 2) });
@@ -43,11 +43,15 @@ export function roam(view, rng, { eats = 0 } = {}) {
 export function suspicion3(facts) {
   const list = names(facts);
   const weight = Object.fromEntries(facts.others.map((o) => [o.name, o.lot]));
-  const mine = { from: facts.me, ours: facts.ours, mates: facts.mates, ate: facts.ate };
+  const mine = { from: facts.me, ours: facts.ours, mates: facts.mates, ate: facts.ate, sure: facts.sure };
   const stories = [mine, ...(facts.shared ?? []).filter((r) => r.from !== facts.me)];
   const scene = stories.find((r) => r.ours && r.mates.length + (r === mine ? 0 : 1) > 0 && (r === mine || r.mates.length));
   if (scene) for (const n of list) if (!scene.mates.includes(n) && n !== scene.from) weight[n] = 0;
   for (const r of stories) {
+    if (r.sure) {
+      if (r.sure in weight) weight[r.sure] = 0;
+      if (r.from in weight) weight[r.from] = 0; // the other one says so too
+    }
     if (r.ours) continue;
     for (const n of r.mates) if (n in weight) weight[n] = 0;
     if (r !== mine && !r.mates.length && r.from in weight) weight[r.from] *= ALONE;
@@ -66,7 +70,7 @@ export function suspicion3(facts) {
     if (s.from === facts.me || heard.has(key)) continue;
     heard.add(key);
     if (s.kind === 'vouch' && s.to in weight) weight[s.to] *= 0.3;
-    if (s.kind === 'vouch' && facts.ours && facts.mates.includes(s.from) && s.from in weight) weight[s.from] *= 8; // it WAS our chain
+    if (s.kind === 'vouch' && facts.ours && facts.mates.includes(s.from) && s.from in weight && !facts.says.some((t) => t.kind === 'vouch' && t.from === s.to && t.to === s.from)) weight[s.from] *= 1.5; // or a liar
     if (s.kind === 'blame') {
       if (s.to === facts.me && s.from in weight) weight[s.from] *= 2;
       else if (s.to in weight) weight[s.to] *= 1.8;
@@ -88,7 +92,7 @@ function ask(facts, rng) {
   const first = top(odds, rng);
   if (first.odds > 0.7) return at('blame', first.name);
   const vouched = facts.says.filter((s) => s.kind === 'vouch').map((s) => s.to);
-  const friends = facts.ours ? [] : facts.mates.filter((n) => !vouched.includes(n));
+  const friends = (facts.ours ? [facts.sure].filter(Boolean) : facts.mates).filter((n) => !vouched.includes(n));
   const open = Object.fromEntries(Object.entries(odds).filter(([n, p]) => p > 0 && !lookedAt(facts).includes(n)));
   if (friends.length && rng.chance(0.5)) return at('vouch', rng.pick(friends));
   if (facts.mayLook && Object.keys(open).length) return at('look', top(open, rng).name);
@@ -110,7 +114,9 @@ export function group3(facts, rng) {
   const odds = suspicion3(facts);
   if (facts.phase === 'vote') return worthIt(top(odds, rng), facts.points);
   const open = Object.keys(odds).filter((n) => odds[n] > 0 && !lookedAt(facts).includes(n)).sort((a, b) => odds[b] - odds[a] || (a < b ? -1 : 1));
-  return facts.mayLook && open.length ? at('look', open[facts.rank % open.length]) : { action: 'quiet' };
+  const sure = top(odds, rng);
+  if (facts.mayLook && open.length && sure.odds < 0.95) return at('look', open[facts.rank % open.length]);
+  return sure.odds > 0.6 ? at('blame', sure.name) : { action: 'quiet' };
 }
 
 /** What the people of the pilots did: hands of the non-eaters first; else whoever was accused first and is not clean. */
@@ -141,6 +147,8 @@ export function persona3(facts, rng) {
 export const pullWhen = (chance, eats = 1.2) => ({
   ride: (view, rng) => (has(view, 'pull') && (view.facts.stepsLeft <= 1 || rng.chance(chance(view.facts))) ? { action: 'pull' } : roam(view, rng, { eats })),
   ask(facts, rng) {
+    // Before a jury there is only one other friend to blame, and their hands to show.
+    if (facts.jury) return facts.mayLook && facts.asked === 1 ? at('look', names(facts)[0]) : at('blame', names(facts)[0]);
     const ate = facts.mates.filter((n) => facts.ate.includes(n));
     if (facts.asked === 0 && facts.ours && facts.mates.length) return at('blame', rng.pick(ate.length ? ate : facts.mates));
     const open = names(facts).filter((n) => !lookedAt(facts).includes(n) && !facts.mates.some((m) => m === n && !facts.ate.includes(n)));
@@ -160,6 +168,6 @@ export const pullWhen = (chance, eats = 1.2) => ({
 
 const friendsHere = (facts) => facts.here.filter((p) => !facts.friendly || !p.sim).length;
 export const pullers3 = {
-  careful: pullWhen((facts) => (facts.oily || facts.oilTells ? [0.3, 0.5, 0.95][Math.min(friendsHere(facts), 2)] : 0.05)),
+  careful: pullWhen((facts) => (facts.oily || facts.oilTells ? [0.1, 0.2, 0.95][Math.min(friendsHere(facts), 2)] : 0.05)),
   careless: pullWhen(() => 0.6, 0),
 };

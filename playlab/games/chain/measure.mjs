@@ -39,10 +39,11 @@ function sensibleActions(state, me) {
     const watch = has('watch') && !puller && company > (state.params.vagueGuard ? 0 : 1) && me.guards === null;
     return good + count(company > 0, watch, has('pull'));
   }
+  if (puller && facts.v3 && state.phase === 'ask') return facts.others.length + count(facts.mayLook, true); // to blame, to look at, or keep quiet
   if (puller) return facts.others.length;
   const suspects = Object.values((facts.v3 ? suspicion3 : suspicion)(facts)).filter((p) => p > 0).length;
   if (state.phase === 'vote') return facts.saw ? 1 : suspects + 1; // or nobody
-  if (facts.v3) return (facts.ours ? 0 : facts.mates.length) + (facts.mayLook ? suspects : 0) + Math.max(1, suspects); // to vouch, to look at, to blame
+  if (facts.v3) return (facts.ours ? count(facts.sure) : facts.mates.length) + (facts.mayLook ? suspects : 0) + Math.max(1, suspects); // to vouch, to look at, to blame
   const friends = facts.places.includes(facts.myPlace) ? 0 : facts.mates.length;
   const looks = facts.saw ? 1 : suspects; // a look can also convince the others
   return friends + looks + count(suspects > 0);

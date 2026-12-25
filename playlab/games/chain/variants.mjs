@@ -43,6 +43,7 @@ const v2 = {
 const v3 = {
   ride: 'share', // share plates with people, or walk; no errands, no chain duty
   turns: 'once', // every human pulls once, no sim does
+  oilStays: true, // who ate has oily hands until the stop
   secretAway: true, // who got away is told only at the end of the game, else the last rounds would be known by counting
   tellCoach: true, // people in the coach of the pull learn that it was there; the others only the half
   stableRow: true,
@@ -55,6 +56,8 @@ const v3 = {
   watch: false,
   snackP: 0,
   clear: true,
+  swear: true, // two who had just picked each other when the chain was pulled know that it was neither
+  net: 'strict', // caught only with more fingers than anybody else
   passLot: true, // swaps the turn with a later one
   points: { friend: 2, sim: 1, right: 5, wrong: -2, away: 15, onTime: 2, caught: -5, oneChai: true },
 };
@@ -78,7 +81,7 @@ const all = {
   'v2-m-eye': mutant('the puller feels doomed: one watcher anywhere sees everything', { ...v2, watch: 'all' }),
 
   v3: candidate('friends eat together, one of them pulls the chain, and everybody shouts at a friend', v3),
-  'v3-m-idle': mutant('everybody is bored on the ride: there is only waiting', { ...v3, idle: true, snackP: 0.5 }),
+  'v3-m-idle': mutant('everybody is bored on the ride: there is only waiting', { ...v3, idle: true, snackP: 0.35 }),
   'v3-m-oil': mutant('the puller feels doomed: one look at the hands settles it', { ...v3, oilTells: true }),
 
   'p-v3-v2': pair(['v3', 'v2'], false, 'round 1 is better: a choice of people on the ride, clues to argue with'),
@@ -106,5 +109,7 @@ export function roundsOf(params, humans) {
     return Array.from({ length: rounds }, () => ({ ...params, rounds }));
   }
   if (!Array.isArray(params.rounds)) return Array.from({ length: params.rounds }, () => params);
-  return params.rounds.map((name) => ({ ...base, ...variants[name].params, rounds: params.rounds.length }));
+  // Next to a round of v3 the other one has a human puller too, and says so.
+  const friends = humans > 1 && params.rounds.some((name) => variants[name].params.turns === 'once') ? { friendsPull: true, simLot: 0 } : {};
+  return params.rounds.map((name) => ({ ...base, ...variants[name].params, rounds: params.rounds.length, ...friends }));
 }

@@ -8,7 +8,7 @@ import { anything, bots } from './bots.mjs';
 import { playShared } from './sharing.mjs';
 
 const VARIANTS = Object.keys(rules.variants);
-const FIRST = VARIANTS.filter((v) => !v.startsWith('v2') && !v.startsWith('p-'));
+const FIRST = VARIANTS.filter((v) => !/^v[23]/.test(v) && !v.startsWith('p-'));
 const NAMES = Array.from({ length: 8 }, (_, i) => `Guest${i + 1}`);
 const seatsOf = (n) => NAMES.slice(0, n).map((name, i) => ({ id: `p${i + 1}`, name }));
 
@@ -107,7 +107,7 @@ test('events are addressed to nobody; screens have at most 16 lines and one hint
           if (e.type === 'event') assert.deepEqual(e.to, []);
           if (e.type !== 'screen') continue;
           const lines = e.screen.split('\n');
-          assert.ok(lines.length <= 16, e.screen);
+          assert.ok(lines.length <= (/^v3/.test(variant) ? 12 : 16), e.screen);
           assert.doesNotMatch(e.screen, /undefined|null|NaN|\[object/);
           const hints = lines.filter((l) => l.startsWith('Hint: '));
           assert.ok(hints.length <= 1);
@@ -257,7 +257,11 @@ test('variants differ from the baseline only in what the spec says, and get the 
     return [puller, coaches, Object.values(people).map((p) => [p.name, p.coach, p.errand])];
   };
   for (const v of FIRST) assert.deepEqual(deal(v), deal('baseline'));
-  for (const v of VARIANTS) assert.equal(deal(v)[0], deal('baseline')[0], 'the same puller everywhere');
+  for (const v of VARIANTS) if (!v.includes('v3')) assert.equal(deal(v)[0], deal('baseline')[0], 'the same puller everywhere');
+  const v3 = paramsOf(rules, 'v3');
+  const fromV3 = (v) => Object.fromEntries(Object.entries(paramsOf(rules, v)).filter(([key, value]) => key !== 'rules' && JSON.stringify(value) !== JSON.stringify(v3[key])));
+  assert.deepEqual(fromV3('v3-m-idle'), { idle: true, snackP: 0.35 });
+  assert.deepEqual(fromV3('v3-m-oil'), { oilTells: true });
 });
 
 test('the mutants are broken in the way they should be', () => {
@@ -378,7 +382,7 @@ test('v2: the screens say from which step, who is where, that sims can pull, and
 
 test('a pair plays each round under its own rules and says so only in the tags', () => {
   const pairs = VARIANTS.filter((v) => v.startsWith('p-'));
-  assert.equal(pairs.length, 6);
+  assert.equal(pairs.length, 12);
   for (const v of pairs) {
     const seen = [];
     const { rounds } = rules.variants[v].params;
@@ -394,4 +398,138 @@ test('a pair plays each round under its own rules and says so only in the tags',
 test('full sharing uses the screens of passengers only, and is played to the end', () => {
   const { stops, away } = playShared({ rules, variant: 'v2', players: 4, games: 30 });
   assert.ok(stops > 80 && away > 10 && away < 70, `${away} of ${stops}`);
+});
+
+// ---------- v3 ----------
+
+/** Eight friends in four coaches: p1 to p4 in the first, p5 and p6 in the second, p7 and p8 in the last. */
+const scene3 = (more = {}) => {
+  const state = scene({ variant: 'v3', coaches: [0, 0, 0, 0, 1, 1, 3, 3], step: 1, ...more });
+  state.order[0] = 'p1';
+  return state;
+};
+
+test('v3: every human pulls exactly once, never a sim; as many rounds as humans, at most 5; alone in round 2 of 3', () => {
+  const orders = new Set();
+  for (let players = 1; players <= 8; players++) {
+    for (let seed = 1; seed <= 12; seed++) {
+      const pullers = [];
+      const end = fuzz({ variant: 'v3', players, seed, onState: (s) => { if (s.phase === 'result') pullers.push(s.puller); } });
+      assert.equal(pullers.length, players === 1 ? 3 : Math.min(players, 5));
+      if (players === 1) assert.deepEqual(pullers.map((id) => id === 'p1'), [false, true, false]);
+      else {
+        assert.equal(new Set(pullers).size, pullers.length);
+        assert.ok(pullers.every((id) => end.humans.includes(id)));
+      }
+      if (players === 4) orders.add(pullers.join());
+    }
+  }
+  assert.ok(orders.size > 6);
+});
+
+test('v3: friends must pick each other, sims always say yes; new company pays more; who ate is oily until the stop', () => {
+  let state = act(scene3(), { p2: 'share:Guest3', p3: 'share:Guest2', p4: 'share:Guest2' }).state;
+  assert.deepEqual(['p2', 'p3', 'p4'].map((id) => [state.people[id].chillar, state.people[id].oily]), [[2, true], [2, true], [0, false]]);
+  assert.match(rules.view(state, 'p4').screen, /Guest2 did not share with you/);
+  assert.match(rules.view(state, 'p1').screen, /Eating here: Guest2, Guest3/);
+  state = act(state, { p2: 'share:Guest3', p3: 'share:Guest2' }).state;
+  assert.equal(state.people.p2.chillar, 3, 'the same friend again');
+  state = act(state).state;
+  assert.ok(state.people.p2.oily);
+  const small = rules.setup({ players: seatsOf(2), seed: 1, params: paramsOf(rules, 'v3') });
+  Object.assign(small.people.p2, { coach: 0 });
+  small.people['sim-1'].coach = 0;
+  small.people.p1.coach = 3;
+  const { state: after } = act(small, { p2: `share:${small.people['sim-1'].name}` });
+  assert.equal(after.people.p2.chillar, 1);
+  assert.equal(after.people['sim-1'].coach, 0);
+});
+
+test('v3: the coach of the pull is told there, the others know the half and that it was not theirs', () => {
+  const state = act(scene3(), { p1: 'pull', p2: 'share:Guest3', p3: 'share:Guest2', p4: 'share:Guest1' }).state;
+  const [first, second] = state.coaches;
+  const screen = (id) => rules.view(state, id).screen;
+  assert.match(screen('p4'), new RegExp(`HERE in the ${first} was pulled! 4 of you were here`));
+  assert.match(screen('p4'), /so it was Guest1 or Guest2 or Guest3!/);
+  assert.match(screen('p2'), /just sharing a plate with Guest3: innocent/);
+  assert.match(screen('p2'), /so it was Guest1 or Guest4!/);
+  assert.match(screen('p5'), new RegExp(`FRONT HALF \\(${first}, ${second}\\), but NOT in your coach`));
+  assert.match(screen('p5'), /with Guest6: innocent/);
+  assert.doesNotMatch(screen('p7'), /HERE/);
+});
+
+test('v3: one look per person and stop; a tie is not enough to be caught', () => {
+  let state = act(scene3(), { p1: 'pull' }).state;
+  state = act(state, { p2: 'look:Guest1' }).state;
+  assert.ok(!ids(state, 'p2').includes('look'));
+  assert.ok(ids(state, 'p3').includes('look'));
+  assert.match(rules.view(state, 'p7').screen, /OILY: Guest1/);
+  state = run(state, {}, {});
+  assert.equal(state.phase, 'vote');
+  assert.equal(act(state, { p1: 'point:Guest4', p2: 'point:Guest1' }).state.summary.end, 'away');
+  assert.equal(act(state, { p2: 'point:Guest1' }).state.summary.end, 'caught');
+});
+
+test('v3: who got away stays secret until the end of the game, points included', () => {
+  const vote = run(scene3(), { p1: 'pull' }, {}, {}, {});
+  const away = act(vote, { p1: 'point:Guest4', p2: 'point:Guest1' }).state;
+  const { points } = paramsOf(rules, 'v3');
+  assert.ok(points.away > 2 * 3 + points.right + 2, 'getting away is the best of a round');
+  for (const id of away.humans.slice(1)) {
+    const { screen } = rules.view(away, id);
+    assert.match(screen, /GOT AWAY/);
+    assert.doesNotMatch(screen, /[+-]\d|It was/);
+  }
+  const next = act(away).state;
+  assert.doesNotMatch(rules.view(next, 'p2').screen, /Guest1 (did|was|got)/);
+  let last = null;
+  fuzz({ variant: 'v3', players: 4, seed: 2, onState: (s) => { last = s; } });
+  const { screen } = rules.view(last, 'p1');
+  for (let round = 1; round <= 4; round++) assert.match(screen, new RegExp(`Round ${round}: Guest\\d `));
+});
+
+test('v3: a caught friend is no suspect any more; when nobody is left to guess, the sims judge', () => {
+  const state = rules.setup({ players: seatsOf(4), seed: 5, params: paramsOf(rules, 'v3') });
+  state.puller = 'p1';
+  for (const id of ['p2', 'p3']) state.people[id].caught = true;
+  const votes = (s) => {
+    let now = { ...structuredClone(s), step: 1 };
+    now = run(now, { p1: 'pull' }, {}, {}, {});
+    return act(now).state.summary.votes.map((v) => v.from);
+  };
+  assert.match(rules.view(state, 'p2').screen, /one of your friends: Guest1 or Guest4\./);
+  assert.equal(votes(state).length, 4);
+  state.people.p4.caught = true;
+  assert.equal(votes(state).length, 8);
+});
+
+test('v3: swapping the turn keeps one turn for each, once a game, and tells nobody else', () => {
+  const start = rules.setup({ players: seatsOf(4), seed: 6, params: paramsOf(rules, 'v3') });
+  const first = start.puller;
+  const swapped = act(start, { [first]: 'pass' }).state;
+  const kept = act(start).state;
+  assert.notEqual(swapped.puller, first);
+  assert.deepEqual([...swapped.order].sort(), ['p1', 'p2', 'p3', 'p4']);
+  assert.ok(swapped.order.indexOf(first) > 0);
+  for (const id of start.humans) if (id !== first && id !== swapped.puller) assert.deepEqual(rules.view(swapped, id), rules.view(kept, id));
+  assert.match(rules.view(swapped, swapped.puller).screen, /YOU are the chain puller now/);
+  const lastRound = { ...structuredClone(start), round: 4 };
+  assert.ok(!ids(lastRound, first).includes('pass'));
+});
+
+test('pairs with v3 have two different human pullers, in the round of v2 too', () => {
+  for (const variant of VARIANTS.filter((v) => /^p-.*v3/.test(v))) {
+    for (let seed = 1; seed <= 10; seed++) {
+      const pullers = [];
+      const end = fuzz({ variant, players: 4, seed, onState: (s) => { if (s.phase === 'result') pullers.push(s.puller); } });
+      assert.equal(new Set(pullers).size, 2);
+      assert.ok(pullers.every((id) => end.humans.includes(id)));
+    }
+  }
+});
+
+test('v3: the row of coaches is the same in every round and game', () => {
+  const rows = new Set();
+  for (const seed of [1, 2, 3]) fuzz({ variant: 'v3', players: 3, seed, onState: (s) => rows.add(s.coaches.join()) });
+  assert.equal(rows.size, 1);
 });

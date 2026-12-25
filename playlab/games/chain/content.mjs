@@ -46,7 +46,7 @@ export function roleText(role, phase, params) {
 }
 
 /** The words of v2. */
-function clearRoleText(role, phase, { points, watch, errands }) {
+function clearRoleText(role, phase, { points, watch, errands, friendsPull }) {
   const deal = `Right finger: +${points.right}. Wrong finger: ${points.wrong}, and that person gets a chai.`;
   if (role === 'puller') {
     return ['YOU are the secret CHAIN PULLER. You want a samosa from a field with no station.', {
@@ -55,7 +55,7 @@ function clearRoleText(role, phase, { points, watch, errands }) {
       vote: 'Goal: you are caught if nobody else gets more fingers than you.',
     }[phase]];
   }
-  return ['You are a PASSENGER. The secret chain puller is one of the other 7: a friend, or a simulated passenger (sim).', {
+  return [`You are a PASSENGER. The secret chain puller is one of ${friendsPull ? 'your friends, never a simulated passenger (sim)' : 'the other 7: a friend, or a simulated passenger (sim)'}.`, {
     ride: `Goal: ${errands ? 'take your pakoras to people, and ' : ''}know who is with you${watch === 'all' ? ', or watch for the hand' : ''}. Soon somebody stops the train: find out who.`,
     ask: 'Goal: find out who pulled the chain. The puller may lie.',
     vote: `Goal: point at the puller. ${deal}`,

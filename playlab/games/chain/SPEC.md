@@ -1,6 +1,33 @@
 # Chain pulling: spec
 
-## v2 (after the pilot): what differs from the rules below
+## v3 (after the second pilot): the whole game
+
+**To learn:** "Share plates with people. One of your friends pulls the chain. Shout until you know who."
+
+**Turns.** Every human pulls exactly once, in a secret random order; no sim ever does. As many rounds as humans, at most 5 (6 to 8 humans: 5 of them are drawn). Alone: you pull in round 2 of 3. Before the ride the puller may swap turns with a later one, once a game; only the two of them know.
+
+**Ride, at most 4 steps of 10 s.** 8 travellers, 4 coaches, always the same row (front half 2, rear half 2). Each step choose one:
+- **share a plate** with one person in your coach. A friend must pick you too: +2 each, the same friend again +1. A sim always says yes: +1. Who eats has oily hands until the stop, and everybody in the coach sees it;
+- **walk** next door (the screen says how many friends and sims are there);
+- **look out of the window**: no plate, clean hands.
+
+**Pull.** From step 2, where the puller stands, instead of their choice. Nobody walks or eats in that step.
+- In that coach all are told: "The chain HERE was pulled", and who was there.
+- The others are told the half, and that it was not their coach.
+- Two friends who had just picked each other know that it was neither of them.
+
+**Stop, 3 steps.** Talk. One button per step: look at one person's hands (once per stop, all see the answer), "this person was with me: innocent", "it was this person". Clean = innocent.
+
+**Pointing, 1 step.** Caught only with more fingers than anybody else. Right +5, wrong -2 (that person gets a chai, one at most). Got away: +15. Caught: the points of the round are lost, and 5 more; the puller picks an announcement.
+
+**Secret.** Who got away, and the points of that round, are told at the end of the game. Otherwise the last rounds could be solved by counting who has had a turn.
+
+**Sims** share, walk and can be blamed, but say nothing. They point only when the friends can count who it is (two humans, or everybody else already caught): then the friends must convince them.
+
+**Mutants.** `v3-m-idle` (boring): on the ride there is only waiting. `v3-m-oil` (unfair): eating leaves no oil, so one look settles it.
+**Pairs.** `p-v3-v2`, `p-v3-idle`, `p-v3-oil` and the reverse orders: 2 rounds with two different human pullers.
+
+## v2 (after the pilot): what differs from the first rules
 
 **One new sentence to learn:** "Your pakoras are for a person: catch them." The rest is less to know, or on the screen.
 

@@ -10,12 +10,14 @@ export function drawTurns(state, rng, rounds) {
   return Array.from({ length: rounds }, (_, i) => order[i % order.length]);
 }
 
+/** The later rounds in which another human pulls. */
+export const laterTurns = (state, puller) => state.order.map((_, i) => i).filter((i) => i >= state.round && state.order[i] !== puller.id && !state.people[state.order[i]].sim);
+
 /** The puller swaps with somebody whose turn is later. Only the two of them ever know. */
 export function swapTurns(turn, puller) {
   const { state, rng } = turn;
   const now = state.round - 1;
-  const later = state.order.map((_, i) => i).filter((i) => i > now && state.order[i] !== puller.id);
-  const then = rng.pick(later);
+  const then = rng.pick(laterTurns(state, puller));
   [state.order[now], state.order[then]] = [state.order[then], state.order[now]];
   state.puller = state.order[now];
   puller.passed = true;
@@ -47,19 +49,21 @@ export function rideShare(turn) {
   for (const p of all(state)) {
     if (!asked.has(p.id)) p.coach += { left: -1, right: 1 }[moves[p.id].action] ?? 0;
     p.ate = Boolean(partners[p.id]) || turn.rng.chance(state.params.snackP);
-    p.oily = p.ate && !state.params.oilTells;
+    p.oily = (p.ate || (state.params.oilStays && p.oily)) && !state.params.oilTells;
   }
   for (const p of all(state)) {
     const q = state.people[wish[p.id]];
     const shared = q && partners[p.id]?.has(q.id);
     if (shared) {
-      award(p, q.sim ? 'withSim' : 'withFriend', q.sim ? points.sim : points.friend);
+      const pay = q.sim || p.shared.includes(q.id) ? points.sim : points.friend; // new company pays more
+      if (!p.shared.includes(q.id)) p.shared.push(q.id);
+      award(p, q.sim ? 'withSim' : 'withFriend', pay);
       state.stats.delivered += 1;
-      tell(p, `You and ${label(q)} shared a plate: +${q.sim ? points.sim : points.friend}${state.params.oilTells ? '.' : ', and oily hands for you both.'}`);
+      tell(p, `You and ${label(q)} shared a plate: +${pay}${state.params.oilTells ? '.' : ', and oily hands for you both.'}`);
       if (!p.sim) log(turn, 'share', [p.id, q.id], `${label(p)} shared a plate with ${label(q)}.`);
     } else if (q) tell(p, `${label(q)} did not share with you just now.`);
     else if (state.params.snackP && p.oily) tell(p, 'Somebody passed you a pakora: your hands are oily.');
-    p.sawDeliver = matesOf(state, p).filter((m) => m.ate).map((m) => m.name);
+    p.sawDeliver = [...new Set([...(state.params.oilStays ? p.sawDeliver : []), ...matesOf(state, p).filter((m) => m.ate).map((m) => m.name)])];
     seePeople(state, p, before);
   }
   state.step += 1;

@@ -65,7 +65,7 @@ function startRound(state) {
   for (const person of people) {
     Object.assign(person, {
       lot: lotOf(params, person), coach: rng.int(state.coaches.length), oilUntil: -1, oily: false, watching: false, watched: false, guards: null, met: {},
-      chillar: 0, awards: {}, news: [], saw: {}, sawDeliver: [], away: false, choices: null, looked: false,
+      chillar: 0, awards: {}, news: [], saw: {}, sawDeliver: [], away: false, choices: null, looked: false, shared: [],
     });
     if (params.errands !== 'person') person.errand = newErrand(state, person, rng);
   }
@@ -211,6 +211,12 @@ function snack({ state }, person) {
   tell(person, 'Somebody passes you a pakora. Your hands are oily for a while.');
 }
 
+/** Who had just picked each other when the chain was pulled: they can swear for each other. */
+function pairsOf({ state, moves }) {
+  const wish = (id) => (moves[id].action === 'share' ? byName(state, moves[id].args.name).id : null);
+  return Object.fromEntries(state.humans.filter((id) => wish(id) && !state.people[wish(id)].sim && wish(wish(id)) === id).map((id) => [id, wish(id)]));
+}
+
 function pull(turn, puller) {
   const { state, rng } = turn;
   const { params } = state;
@@ -224,6 +230,7 @@ function pull(turn, puller) {
   };
   state.phase = 'ask';
   if (params.tellCoach) {
+    state.stop.pairs = params.swear ? pairsOf(turn) : {};
     for (const p of all(state)) {
       p.news = [];
       tell(p, 'SCREECH! Somebody pulled the chain! The train stops.');
@@ -267,6 +274,13 @@ function ask(turn) {
   if (state.asked >= state.params.askSteps) state.phase = 'vote';
 }
 
+/** Nobody else has more fingers; when strict, nobody has as many either. */
+function isCaught({ params, puller }, fingers) {
+  const mine = fingers[puller] ?? 0;
+  const most = Math.max(0, ...Object.entries(fingers).filter(([id]) => id !== puller).map(([, n]) => n));
+  return mine > 0 && (params.net === 'strict' ? mine > most : mine >= most);
+}
+
 function vote(turn) {
   const { state, moves } = turn;
   const { points } = state.params;
@@ -285,7 +299,7 @@ function vote(turn) {
       if (!points.oneChai || !target.awards.chai) award(target, 'chai', -points.wrong);
     }
   }
-  const caught = (fingers[puller.id] ?? 0) > 0 && fingers[puller.id] >= Math.max(...Object.values(fingers));
+  const caught = isCaught(state, fingers);
   if (!caught) award(puller, 'away', points.away);
   else if (points.caught) {
     award(puller, 'lost', -puller.chillar);

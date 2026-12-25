@@ -1,6 +1,7 @@
 // What each player sees and may do. `facts` is the same knowledge in a form
 // that bots can read: it never holds more than the screen does.
 import { AWARD_WORDS, roleText } from './content.mjs';
+import { laterTurns } from './ride3.mjs';
 import { resultScreen3, view3 } from './screens3.mjs';
 import { all, coachesOfHalf, coachExists, guardsOf, halfOf, steps, humansOf, investigates, label, matesOf, mayPull, others, playing, roleOf } from './state.mjs';
 
@@ -39,7 +40,7 @@ function rideActions(state, me) {
     if (state.params.watch) actions.push({ id: 'watch', label: WATCH_LABELS[state.params.watch] });
   }
   if (mayPull(state, me)) actions.push({ id: 'pull', label: 'PULL THE CHAIN here, now' });
-  if (state.params.passLot && me.id === state.puller && state.step === 0 && !me.passed) {
+  if (state.params.passLot && me.id === state.puller && state.step === 0 && !me.passed && (!state.order || laterTurns(state, me).length)) {
     actions.push({ id: 'pass', label: 'pass the secret lot on (once a game): stay here, and somebody else becomes the puller. Nobody is told' });
   }
   return actions;

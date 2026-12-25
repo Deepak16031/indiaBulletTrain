@@ -1,5 +1,6 @@
 // The screens of v3: at most 12 lines, and nothing that does not matter in this step.
 import { AWARD_WORDS } from './content.mjs';
+import { laterTurns } from './ride3.mjs';
 import { all, coachesOfHalf, coachExists, halfOf, humansOf, investigates, jury, label, matesOf, mayPull, others, roleOf, suspectsOf } from './state.mjs';
 
 const listed = (people) => people.map(label).join(', ');
@@ -21,19 +22,19 @@ export function view3(state, me) {
 // ---------- actions ----------
 
 function rideActions(state, me) {
-  const { points, idle, passLot, rideSteps } = state.params;
-  const actions = [{ id: 'stay', label: idle ? 'wait' : 'look out of the window: no plate, clean hands', default: true }];
+  const { points, idle, passLot } = state.params;
+  const actions = [{ id: 'stay', label: idle ? 'wait' : me.oily ? 'look out of the window: no plate' : 'look out of the window: no plate, your hands stay clean', default: true }];
   if (!idle) {
     const mates = matesOf(state, me).sort((a, b) => a.sim - b.sim);
-    const deal = friendsOnly(state) ? `a friend must pick you too: +${points.friend} each; a sim always says yes: +${points.sim}` : `+${points.sim}`;
-    if (mates.length) actions.push({ id: 'share', label: `share a plate of pakoras with one person here (${deal})${state.params.oilTells ? '' : '. Both get oily hands'}`, args: { name: mates.map((p) => p.name) } });
+    const deal = friendsOnly(state) ? `a friend must pick you too: +${points.friend} each, the same friend again +${points.sim}; a sim always says yes: +${points.sim}` : `+${points.sim}`;
+    if (mates.length) actions.push({ id: 'share', label: `share a plate of pakoras with one person here (${deal})${state.params.oilTells ? '' : '. Both have oily hands until the stop'}`, args: { name: mates.map((p) => p.name) } });
     for (const [id, way] of [['left', -1], ['right', 1]]) {
       const to = me.coach + way;
       if (coachExists(state, to)) actions.push({ id, label: `walk to the ${state.coaches[to]} (${crowd(state, to)})` });
     }
   }
   if (mayPull(state, me)) actions.push({ id: 'pull', label: 'PULL THE CHAIN here, now' });
-  if (passLot && me.id === state.puller && state.step === 0 && !me.passed && rideSteps && state.order.slice(state.round).some((id) => id !== me.id && !state.people[id].sim)) {
+  if (passLot && me.id === state.puller && state.step === 0 && !me.passed && laterTurns(state, me).length) {
     actions.push({ id: 'pass', label: 'not now: swap your turn as the puller with a later one (once a game; nobody is told)' });
   }
   return actions;
@@ -44,7 +45,7 @@ const names = (people) => people.map((p) => p.name);
 const askActions = (state, me) => [
   { id: 'quiet', label: 'press nothing, just talk', default: true },
   ...(investigates(state, me) && !me.sim && !me.looked ? [{ id: 'look', label: 'look at the hands of one person (once per stop); everybody sees the answer', args: { name: names(suspectsOf(state).filter((p) => p !== me)) } }] : []),
-  { id: 'vouch', label: 'tell all: "This person was with me, and it was not our chain"', args: { name: names(others(state, me)) } },
+  { id: 'vouch', label: 'tell all: "This person was with me: innocent!"', args: { name: names(others(state, me)) } },
   { id: 'blame', label: 'tell all: "It was this person!"', args: { name: names(others(state, me)) } },
 ];
 
@@ -72,8 +73,8 @@ function roleLines(state, me) {
   if (me.id === state.puller) {
     return ['YOU are the secret CHAIN PULLER. You want a samosa from a field with no station.', {
       ride: `Goal: pull the chain in time and get away (+${points.away}). Caught: you lose this round's points and ${-points.caught} more.`,
-      ask: 'Goal: look innocent. You may lie. Your hands are oily: say with whom you ate!',
-      vote: 'Goal: you are caught if nobody else gets more fingers than you.',
+      ask: `Goal: look innocent. You may lie. Your hands are oily${state.params.oilTells ? '.' : ': say with whom you ate!'}`,
+      vote: 'Goal: you are caught only if you get more fingers than anybody else.',
     }[state.phase]];
   }
   const who = candidates(state, me);
@@ -93,11 +94,11 @@ function hintFor(state, me) {
     if (puller) {
       if (state.params.oilTells) return state.step === 0 && 'Pull where many friends are.';
       if (!me.oily) return 'Pull right after you eat: then oily hands prove nothing.';
-      return mayPull(state, me) && 'You just ate: oily hands prove nothing now.';
+      return mayPull(state, me) && 'You ate, people saw it: oily hands prove nothing now.';
     }
-    return state.step === 0 && 'Ask a friend on the call: "Share with me!"';
+    return state.step === 0 && friendsOnly(state) && 'Ask a friend on the call: "Share with me!"';
   }
-  if (state.phase === 'ask' && state.asked === 0) return puller ? 'Blame somebody who ate too.' : 'Ask first: in whose coach was the chain pulled?';
+  if (state.phase === 'ask' && state.asked === 0 && (puller || friendsOnly(state))) return puller ? state.params.oilTells ? 'Blame somebody at once.' : 'Blame somebody who ate too, at once.' : 'Ask first: in whose coach was the chain pulled?';
   return null;
 }
 
@@ -124,7 +125,7 @@ function stopLines(state, me) {
   const lines = [];
   if (ours && !mates.length) lines.push(`The chain was pulled HERE, in the ${here}, and you were alone. The others know only: ${halfOf(state, stop.coach)} half.`);
   else if (ours) {
-    const pool = mates.filter((p) => suspectsOf(state).includes(p) && !p.caught);
+    const pool = mates.filter((p) => suspectsOf(state).includes(p) && !p.caught && p.id !== stop.pairs[me.id]);
     lines.push(`The chain HERE in the ${here} was pulled! ${mates.length + 1} of you were here: you, ${listed(mates)}.`);
     if (me.id === state.puller) lines.push(`The others know only: ${halfOf(state, stop.coach)} half. They will soon hear it was here.`);
     else lines.push(`You did not do it, so it was ${either(pool)}! Tell the others: they know only the ${halfOf(state, stop.coach)} half.`);
@@ -133,7 +134,9 @@ function stopLines(state, me) {
     lines.push(`The chain was pulled in the ${halfOf(state, stop.coach).toUpperCase()} HALF (${coachesOfHalf(state, halfOf(state, stop.coach)).map((i) => state.coaches[i]).join(', ')}), but NOT in your coach.`);
     lines.push(`You were in the ${here} with ${mates.length ? `${listed(mates)}: innocent, you can swear` : 'nobody: no one can swear for you'}.`);
   }
-  if (mates.length && !params.oilTells) lines.push(`Ate in your coach just before: ${[...(me.oily && me.id !== state.puller ? ['you'] : []), ...me.sawDeliver].join(', ') || 'nobody'}.`);
+  const partner = state.people[stop.pairs[me.id]];
+  if (partner && ours) lines.push(`You were just sharing a plate with ${label(partner)}: innocent, you can swear.`);
+  if (!params.oilTells) lines.push(`You saw eat on this ride: ${me.sawDeliver.join(', ') || 'nobody'}.`);
   return [...lines, ...said(state)];
 }
 
@@ -144,8 +147,8 @@ function said(state) {
   const blamed = gather('blame', (s) => `${s.from} blames ${s.to}`);
   return [
     clean || oily ? `Hands: ${[clean && `CLEAN, so innocent: ${clean}.`, oily && `OILY: ${oily}.`].filter(Boolean).join(' ')}`
-      : state.params.oilTells ? 'Only the chain makes hands oily.' : 'Oily hands: the puller, and who ate just before. Clean hands = innocent.',
-    vouched && `"With me, not our chain": ${vouched}.`, blamed && `"It was you!": ${blamed}.`,
+      : state.params.oilTells ? 'Only the chain makes hands oily.' : 'Oily hands: the puller, and everybody who ate. Clean hands = innocent.',
+    vouched && `"With me, innocent": ${vouched}.`, blamed && `"It was you!": ${blamed}.`,
   ].filter(Boolean);
 }
 
@@ -159,13 +162,13 @@ function factsFor(state, me) {
     others: pool.map((p) => ({ name: p.name, lot: me.sim ? 1 : Number(!p.caught) })), points: params.points, oilTells: Boolean(params.oilTells), friendly: friendsOnly(state),
     here: matesOf(state, me).map((p) => ({ name: p.name, sim: p.sim })),
     next: [-1, 1].map((way) => (coachExists(state, me.coach + way) ? all(state).filter((p) => p.coach === me.coach + way && pool.includes(p)).length : null)),
-    ate: me.sawDeliver,
+    ate: me.sawDeliver, eatenWith: me.shared.map((id) => state.people[id].name),
   };
   if (stop) {
     const mates = others(state, me).filter((p) => stop.at[p.id] === stop.at[me.id]);
     Object.assign(facts, {
       asked: state.asked, askSteps: params.askSteps, mayLook: investigates(state, me) && !me.sim && !me.looked, jury: jury(state),
-      ours: stop.at[me.id] === stop.coach, mates: inPool(mates), coach: stop.at[me.id], half: halfOf(state, stop.coach) === halfOf(state, stop.at[me.id]),
+      ours: stop.at[me.id] === stop.coach, mates: inPool(mates), sure: stop.pairs[me.id] ? state.people[stop.pairs[me.id]].name : null, coach: stop.at[me.id], half: halfOf(state, stop.coach) === halfOf(state, stop.at[me.id]),
       says: state.says.map(({ kind, from, to, step, oily }) => ({ kind, from, to, step, oily })),
     });
   }
@@ -191,7 +194,7 @@ export function resultScreen3(state, me, over) {
     lines.push(me === puller ? 'Penalty: pick your announcement.' : `${label(puller)} is choosing an announcement for the whole train.`);
     lines.push(`Points of this round: ${humansOf(state).map((p) => `${p.name} ${signed(p.chillar)}`).join(', ')}.`);
   } else {
-    lines.push(summary.end === 'away' ? 'GOT AWAY, with a warm samosa! The most fingers were not on the puller.' : 'Nobody pulled the chain: the puller did not dare.');
+    lines.push(summary.end === 'away' ? 'GOT AWAY, with a warm samosa! The puller did not get the most fingers.' : 'Nobody pulled the chain: the puller did not dare.');
     if (summary.end === 'away') lines.push(fingers);
     lines.push(state.hidden ? (me === puller ? `It was YOU (${signed(me.chillar)}), and nobody knows. Keep a straight face until the game ends.` : 'Who was it? That and the points are told when the game ends.')
       : `It was ${label(puller)}.`);
