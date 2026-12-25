@@ -80,7 +80,7 @@ def basketlamp(p, x, y, z, r):
 
 def tiles(p):
     """The kitchen's floor takes the place of the boards."""
-    a, b, z0 = .575, (11.9 - 2.7045)/16, -2.7045; clear_floor(p, -11.9, -2.70)
+    a, b, z0 = .575, (11.9 - 2.7045)/16, -2.7045; clear_floor(p, -11.9, z0)
     for i in range(8):
         for j in range(16): quad(p, (-2.3 + a*i, F, z0 - b*(j + 1)), (0, 0, b), (a, 0, 0), 'tile_b' if (i + j) % 2 else 'tile_a')
 def kitchen(p, d):

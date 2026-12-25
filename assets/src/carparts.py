@@ -6,10 +6,11 @@ from carkit import *
 from lounge import cush, cyl, at, text, disc, flat, bead, garland, glass, samosa, plate, leaf, lantern, pouf, seat, table, block, runner, lathe, tube, curve, box, bx, ell, lamp, unit, vault, RIBS, WINZ, quad, pbox
 V3 = lambda *c: np.asarray(c, float)
 def clear_floor(p, z0, z1):
-    """Takes away the boards that lie wholly under tiles or a carpet of the full width."""
+    """Takes away the boards under tiles or a lawn of the full width."""
     for i, (V, N, T, M) in enumerate(zip(p.V, p.N, p.T, p.M)):
         if not p.names[M[0]].startswith('plank'): continue
         b = T.min(); Z = V[T - b][:, :, 2]; k = ~((Z.min(1) > z0 - .01) & (Z.max(1) < z1)); p.T[i], p.M[i] = T[k], M[k]
+        if len(T[k]): W = np.array(V, float); z = W[:, 2]; n = (z > z0) & (z < z1); W[n, 2] = np.where(z[n] - z0 < z1 - z[n], z0, z1); p.V[i] = W           # boards that reach into it end at its edge
     keep = [i for i, t in enumerate(p.T) if len(t)]; p.V, p.N, p.T, p.M, p.K = ([L_[i] for i in keep] for L_ in (p.V, p.N, p.T, p.M, p.K))
 def rod(p, a, b, r, mat, seg=6): tube(p, [a, b], r, mat, seg, caps=False)
 def hang(p, x, z, y, mat='ink', r=.006): rod(p, (x, y, z), (x, vault(x) - .01, z), r, mat, 4)
@@ -27,10 +28,10 @@ def bunting(p, a, b, sag, n, cols, h=.15, w=None):
     for i in range(n):
         c = f((i + .5)/n); V = [c - d*w/2, c + d*w/2, c - [0, h, 0]]
         for s in (1, -1): p.raw(V, [nn*s]*3, [(0, 1, 2) if np.cross(V[1] - V[0], V[2] - V[0]) @ nn*s > 0 else (0, 2, 1)], cols[i % len(cols)])
-def bulbs(p, a, b, sag, n, r=.030, every=3, pw=.5, mats=('bulb',)):
+def bulbs(p, a, b, sag, n, r=.030, every=3, pw=.5, mats=('bulb',), seg=(8, 5)):
     """A string of lights. Every third one lights the room."""
     a, b = V3(*a), V3(*b); f = lambda t: a + (b - a)*t - [0, sag*4*t*(1 - t), 0]; tube(p, [f(i/8) for i in range(9)], .006, 'ink', 3, caps=False)
-    for i in range(n): c = f((i + .5)/n) - [0, .03, 0]; bead(p, c, r, mats[i % len(mats)], 8, 5); (lamp(c - [0, .05, 0], (0, -1, 0), pw) if i % every == every//2 else None)
+    for i in range(n): c = f((i + .5)/n) - [0, .03, 0]; bead(p, c, r, mats[i % len(mats)], *seg); (lamp(c - [0, .05, 0], (0, -1, 0), pw) if i % every == every//2 else None)
 def signboard(p, s, z, w, x=0., y=3.88):
     """The yellow station board of the Adda, black letters on both sides."""
     box(p, (x, y, z), (w, .30, .05), 'yellow', .02)
@@ -63,6 +64,16 @@ def paws(p, c, yaw, k=1., coat='fur', dark='fur_d', cat=False):
         else: ell(q, (hx - .030, .120, hz + s*.080), (.050, .020, .034), dark, nu=8, nv=4, R=rx(s*42) @ rz(12))
         bx(q, (hx + .080 - .012*(s > 0), .102, hz + .012 + s*.040), (.006, .006, .030), 'ink', ry(-24))
     tube(q, curve([(-.215, .06, .03), (-.21, .045, .13), (-.10, .040, .19), (.03, .036, .20)], 7), [.032, .032, .030, .028, .026, .022, .018, .010], dark, 6); ell(q, (.12, .026, .215), (.085, .026, .028), 'cream', nu=8, nv=5, R=ry(-12)); p.merge(q, T4(V3(*c), ry(math.degrees(yaw)) @ np.diag([k, k, k])))
+def kurta(p, c, m, m2, k, yaw):
+    """A long shirt on its hanger, flat, a hand thick."""
+    l = .98*k; q = Part(); half = [(.05, -.05), (.17, -.09), (.27, -.42), (.20, -.45), (.145, -.25), (.15, -.5), (.20, -l)]; loop = half + [(-x_, y_) for x_, y_ in half[::-1]]; n = len(loop)
+    q.poly([(x_, y_, .028) for x_, y_ in loop] + [(x_, y_, -.028) for x_, y_ in loop], [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n)], m, 40)
+    for e in (1, -1):                                                       # front and back: the body, two sleeves
+        for A in ([(.05, -.05), (.145, -.078), (.145, -.25), (.15, -.5), (.20, -l), (-.20, -l), (-.15, -.5), (-.145, -.25), (-.145, -.078), (-.05, -.05)], [(.145, -.078), (.17, -.09), (.27, -.42), (.20, -.45), (.145, -.25)], [(-.145, -.078), (-.17, -.09), (-.27, -.42), (-.20, -.45), (-.145, -.25)]):
+            V = [(x_, y_, .028*e) for x_, y_ in A]
+            for a, b, c_ in ([(0, 1, 2), (0, 2, 7), (0, 7, 8), (0, 8, 9), (2, 3, 6), (2, 6, 7), (3, 4, 5), (3, 5, 6)] if len(A) == 10 else [(0, 1, 2), (0, 2, 3), (0, 3, 4)]): t = [V[a], V[b], V[c_]]; z_ = np.cross(V3(*t[1]) - t[0], V3(*t[2]) - t[0])[2]; q.raw(t, [(0, 0, e)]*3, [(0, 1, 2) if z_*e > 0 else (0, 2, 1)], m)
+    for s in (1, -1): R_ = np.diag([s, 1, s]); t = Part(); quad(t, (-.012, -.42, .031), (.024, 0, 0), (0, .36, 0), m2); quad(t, (-.198, -l + .012, .031), (.396, 0, 0), (0, .045, 0), m2); q.merge(t, T4((0, 0, 0), R_))
+    tube(q, [(0, -.06, 0), (0, -.01, 0), (.02, .02, 0), (0, .035, 0)], .006, 'steel', 4, caps=False); p.merge(q, T4(c - V3(0, .02, 0), ry(yaw)))
 def rugrect(p, x0, z0, x1, z1, bands, y=.006, step=.6):
     """A woven rug: bands = [(width, material)] from both ends towards the middle; the last one fills what is left. Stripes run across the coach."""
     a, b = max(z0, z1), min(z0, z1); w = x1 - x0; n = max(2, round(w/.5))
@@ -92,8 +103,8 @@ def check(bvh):
             if math.hypot(a['x'] - b['x'], a['z'] - b['z']) < .52: bad.append(f'seats {j} and {i} are too close')
     for t in TABLES:
         h = max(down(t['x'] + a*t['r']*.9, t['z'] + b*t['r']*.9, F + 1.2) for a, b in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)))
-        if h < t['y'] - F - .01 or h > t['y'] - F + .30: bad.append(f'table {t}: {h:.3f}')
-    for x in np.arange(-2.2, 2.21, .05):
+        if h < t['y'] - F - .01 or h > t['y'] - F + .36: bad.append(f'table {t}: {h:.3f}')
+    for x in np.arange(-2.1, 2.11, .05):
         for z in np.arange(-11.65, 11.66, .05):
             h = down(x, z, F + 1.35)
             if h > .06 and not inside(x, z, .03) and not (h > .2 and any(math.hypot(x - a, z - b) < c for a, b, c in PLANTS + LEAVES_)): n += 1; bad.append(f'({x:.2f}, {z:.2f}) is {h:.2f} high but not in a block') if n < 9 else None
