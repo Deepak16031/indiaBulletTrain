@@ -1,7 +1,7 @@
-// Beside today's train: three ways to see it, how fast it is, where it stops next, who is on it, and the way out. Nothing to set: it is one train for everybody.
+// Beside today's train: four ways to see it, how fast it is, where it stops next, who is on it, and the way out. Nothing to set: it is one train for everybody.
 import { h, icon, setText, num, clamp } from './dom.js';
 import { NAMES } from './names.js';
-const VIEWS = [['in', 'Inside'], ['chase', 'Outside'], ['cab', 'Driver']];
+const VIEWS = [['in', 'Inside'], ['chase', 'Outside'], ['cab', 'Driver'], ['drone', 'Drone']];
 export function makeRide(ctx, today, { inside, view, leave }) {
   const D = ctx.director, kmh = h('b', { class: 'kmh', text: '0' }), name = h('b'), alt = h('span', { class: 'alt', 'aria-hidden': true }), dist = h('span', { class: 'dist' }), state = h('p', { class: 'state' }), way = h('i');
   const seg = h('div', { class: 'seg views', role: 'group', 'aria-label': 'View' }, VIEWS.map(([id, t]) => h('button', { type: 'button', 'data-v': id, onclick: () => id === 'in' ? inside() : view(id) }, t)));

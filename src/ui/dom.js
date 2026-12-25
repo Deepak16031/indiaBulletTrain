@@ -13,6 +13,7 @@ const PATHS = {
   map: '<path d="M2.500 5l5-2 5 2 5-2v12l-5 2-5-2-5 2zM7.500 3v12M12.500 5v12"/>', people: '<circle cx="10" cy="6.500" r="2.700"/><path d="M4.800 17v-1.600a5.200 5.200 0 0110.400 0V17M4.300 8.900a2 2 0 111-3.700M1.500 14.500a4 4 0 012-3.200M15.700 8.900a2 2 0 10-1-3.700M18.500 14.500a4 4 0 00-2-3.200"/>',
   pin: '<path d="M10 17.5S4.2 12.300 4.200 8a5.800 5.800 0 0111.600 0c0 4.300-5.800 9.500-5.800 9.500z"/><circle cx="10" cy="8" r="2"/>', train: '<path d="M2.500 14.500V6.200c0-.8.6-1.400 1.400-1.400h5.600c4 0 6.500 3.600 8 7.300.500 1.300-.2 2.400-1.600 2.400z"/><path d="M2.500 10h9.800M11.500 5.200V10M2 17.300h16"/>', piers: '<path d="M2 6h16M2 8.800h16M5 8.800V17M10 8.800V17M15 8.800V17"/>', prev: '<path d="M12.300 4.500L6.800 10l5.500 5.500"/>', next: '<path d="M7.700 4.500l5.500 5.500-5.500 5.500"/>', info: '<circle cx="10" cy="10" r="7.300"/><path d="M10 9.200v4.600M10 6.200v.1"/>', 
   camera: '<path d="M2.500 6.500h3.300L7.300 4.300h5.400l1.500 2.200h3.300v9.200h-15z"/><circle cx="10" cy="10.900" r="2.700"/>',
+  mic: '<rect x="7.400" y="2.500" width="5.200" height="9.200" rx="2.600"/><path d="M4.300 9.300a5.700 5.700 0 0011.400 0M10 15v2.600"/>',
   out: '<path d="M7 4H4v12h12v-3M11 4h5v5M16 4l-7 7"/>',
 };
 export const icon = n => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.setAttribute('viewBox', '0 0 20 20'); e.setAttribute('class', 'icon'); e.setAttribute('aria-hidden', 'true'); e.innerHTML = PATHS[n]; return e; };
