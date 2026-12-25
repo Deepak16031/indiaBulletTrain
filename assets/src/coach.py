@@ -218,26 +218,28 @@ def seat_part(lod=False):
     return p
 
 # ------------------------------------------------------------------ people: faceless pawns (seat-local for the seated one, feet at the origin for the standing one)
-def limb(p, a, b, ra, rb, mat, n=6):
-    """A straight tapered tube with one frame for both ends, so it cannot twist."""
-    d = unit(b - a); u = unit(np.cross(d, (1., 0, 0) if abs(d[0]) < .8 else (0, 0, 1.))); v = np.cross(d, u); A = np.linspace(0, 2*math.pi, n, endpoint=False)
-    oloft(p, [[c + r*(cos(k)*u + sin(k)*v) for k in A] for c, r in ((a, ra), (b, rb))], mat, 60)
-def arm(p, sx, pts, hand):
-    P = [np.array((sx*x, y, z)) for x, y, z in pts]; limb(p, P[0], P[1], .052, .047, 'cloth_p'); limb(p, P[1], P[3], .047, .040, 'cloth_p'); ell(p, P[1], (.049, .049, .049), 'cloth_p', nu=6, nv=4); ell(p, (sx*hand[0], hand[1], hand[2]), (.046, .040, .055), 'skin_p', nu=6, nv=4)
+def arm(p, sx, pts, hand, turn=0.):
+    """One smooth sleeve from inside the shoulder over a bent elbow to the cuff, then a hand with a thumb on its inner side. pts: shoulder, upper arm, elbow, forearm, wrist."""
+    C = curve([(sx*x, y, z) for x, y, z in pts], 12); R = np.interp(np.linspace(0, 1, len(C)), [0, .16, .5, .62, .96, 1], [.050, .056, .046, .045, .037, .039]); tube(p, list(C), list(R), 'cloth_p', 8)
+    h = np.array((sx*hand[0], hand[1], hand[2])); d = unit(h - C[-1]); side = unit(np.cross((0, 1., 0), d)); up = np.cross(d, side); F = np.stack([side, up, d], 1)
+    ell(p, h, (.034, .022, .052), 'skin_p', F, nu=8, nv=6); ell(p, h - side*np.sign(side[0]*sx)*.030 - d*.008 + up*.004, (.012, .012, .030), 'skin_p', F, nu=6, nv=4)
 def pawn_seated():
     p = Part()
     oloft(p, [ring((0, y, zc), w, d) for y, zc, w, d in ((.455, .00, .30, .22), (.50, -.015, .35, .25), (.60, -.03, .36, .25), (.74, -.05, .34, .23), (.88, -.08, .37, .22), (.98, -.105, .385, .20), (1.03, -.112, .30, .17), (1.065, -.116, .13, .12), (1.09, -.118, .11, .10))], 'cloth_p', 60)
     for sx in (1, -1):
-        arm(p, sx, [(.205, .97, -.10), (.245, .74, -.03), (.20, .615, .10), (.125, .60, .21)], (.118, .60, .235))
+        arm(p, sx, [(.135, .975, -.108), (.200, .925, -.095), (.232, .735, -.035), (.190, .640, .110), (.130, .618, .215)], (.112, .612, .262))
         tube(p, [(sx*.095, .535, -.02), (sx*.10, .548, .20), (sx*.10, .545, .40), (sx*.10, .50, .455), (sx*.10, .30, .47), (sx*.10, .09, .465)], [.078, .074, .066, .062, .052, .046], 'trouser_p', 7)
         box(p, (sx*.10, .04, .51), (.085, .075, .21), 'shoe_p', .025)
     return p
 STAND = ((.90, .0, .33, .23), (1.02, .0, .32, .215), (1.20, .0, .355, .22), (1.34, .0, .385, .205), (1.41, .0, .30, .17), (1.445, .0, .13, .12), (1.47, .0, .11, .10))
 def pawn_standing():
     p = Part()
-    oloft(p, [ring((0, y, zc), w, d) for y, zc, w, d in ((.0, 0, .30, .25), (.035, 0, .30, .25), (.07, 0, .235, .19), (.45, 0, .25, .195), (.80, 0, .315, .225), (.90, 0, .33, .23))], 'trouser_p', 60)
+    oloft(p, [ring((0, y, zc), w, d) for y, zc, w, d in ((.70, 0, .20, .15), (.735, 0, .29, .205), (.80, 0, .315, .225), (.90, 0, .33, .23))], 'trouser_p', 60)
     oloft(p, [ring((0, y, zc), w, d) for y, zc, w, d in STAND], 'cloth_p', 60)
-    for sx in (1, -1): arm(p, sx, [(.205, 1.37, -.01), (.25, 1.14, .0), (.21, 1.07, .13), (.13, 1.08, .25)], (.12, 1.085, .275))
+    for sx in (1, -1):
+        arm(p, sx, [(.135, 1.350, -.002), (.202, 1.300, .0), (.240, 1.115, .010), (.200, 1.055, .140), (.142, 1.072, .235)], (.118, 1.085, .275))
+        tube(p, [(sx*.078, .80, .0), (sx*.084, .62, .004), (sx*.088, .44, .006), (sx*.090, .24, -.004), (sx*.092, .07, -.006)], [.082, .076, .064, .056, .054], 'trouser_p', 8)
+        box(p, (sx*.094, .038, .040), (.088, .075, .235), 'shoe_p', .025)
     return p
 def pawn_head():
     p = Part(); ell(p, (0, 0, 0), (.110, .118, .114), 'skin_p', nu=12, nv=8); return p
