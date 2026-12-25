@@ -62,19 +62,55 @@ What they named instead:
 
 | # | Found | Who | State |
 | --- | --- | --- | --- |
-| 10 | The rider's round is now too easy and then empty: "just mash Go and stamp: three stamps in under a minute and you are safe", "after I had my stamps there was nothing to do for about a minute" | Riya, Meera, Kabir, Sana, Dev | Being changed: the simulated TT goes where a stamp was, and a safe rider gets a job (block a door for the others) |
-| 11 | The TT's round ends too soon: "over in like 20 seconds because I had only two checks" | Kabir, Sana | Being changed: only a wrong check is spent |
-| 12 | "Two hiccups = no ticket, and then the person with two hiccups had a valid ticket" (a ticket had changed hands) | Arjun, Sana | Being looked at |
-| 13 | Where is the TT? "I did not know who the TT was for the first half minute" | Kabir, Sana, Sunil, Riya | Being changed |
-| 14 | The catch is only a line of text: "I did not get to see it" | Zoya, Sana, Riya | Being changed: a card for everybody |
-| 15 | Picking whom to check by touching them is unreliable | Sunil, Dev, Kabir | Being fixed |
-| 16 | The camera "turns suddenly and I cannot see my own man" | Sunil, Riya | Being rebuilt |
-| 17 | "What chillar is for" | Arjun, Sana, Sunil | Being fixed |
+| 10 | The rider's round is now too easy and then empty: "just mash Go and stamp: three stamps in under a minute and you are safe", "after I had my stamps there was nothing to do for about a minute" | Riya, Meera, Kabir, Sana, Dev | Changed before the third run: the simulated TT goes where a stamp machine flashes, a stamp takes 3 s. Third run: nobody called it too easy; "nothing to do once safe" stays (row 21) |
+| 11 | The TT's round ends too soon: "over in like 20 seconds because I had only two checks" | Kabir, Sana | Changed: only a wrong check is spent. Third run: still short for 3 of 8 (row 19) |
+| 12 | "Two hiccups = no ticket, and then the person with two hiccups had a valid ticket" (a ticket had changed hands) | Arjun, Sana | Measured: 3 of 3,207 checks after the change (was 30 of 3,358); the sentence stays |
+| 13 | Where is the TT? "I did not know who the TT was for the first half minute" | Kabir, Sana, Sunil, Riya | Fixed: the banner names the TT's coach. Not named in the third run |
+| 14 | The catch is only a line of text: "I did not get to see it" | Zoya, Sana, Riya | Fixed: a CAUGHT card with the excuse for everybody. Best part for 6 of 8 in the third run; it also covers the chase (row 23) |
+| 15 | Picking whom to check by touching them is unreliable | Sunil, Dev, Kabir | Fixed: a tap picks the nearest name or figure. One of 8 still could not (Sana) |
+| 16 | The camera "turns suddenly and I cannot see my own man" | Sunil, Riya | Rebuilt: the view stays behind the walker. Third run: nobody lost their own figure; it looks at a window while one stamps (row 24) |
+| 17 | "What chillar is for" | Arjun, Sana, Sunil | Fixed: a line under every payout. One of 8 still asked |
 
 Being the TT was the best part for seven of eight in this run (whistle, the second hiccup, the catch, the excuses). In the first run most had fought the camera and the checks instead. The method's own lesson: the first run's fixes removed a bug that had made stamping slow (a button that walked between two coaches), and that exposed that stamping was never a decision. A broken thing was hiding a dull one.
 
+## Third run, after the second round (same night)
+
+Rows 10 to 17 were worked on (rules, interface, and a rebuilt camera) and put live, and the same eight personas played once more, again each a fresh first-time player. The same caution holds: one run, many changes at once, and personas' fun is not evidence.
+
+| Player | Actions | Mean fun | Overall | Negative moods | Second run: fun, overall, negative |
+| --- | --- | --- | --- | --- | --- |
+| Riya | 61 | 4.03 | 4 | 11% | 3.58, 4, 27% |
+| Arjun | 37 | 3.49 | 4 | 8% | 3.68, 4, 4% |
+| Meera | 33 | 3.30 | 4 | 3% | 2.81, 3, 26% |
+| Kabir | 59 | 3.85 | 4 | 20% | 3.27, 3, 32% |
+| Sana | 75 | 3.57 | 4 | 24% | 3.03, 3, 27% |
+| Dev | 44 | 2.84 | 2 | 14% | 2.74, 2, 19% |
+| Sunil | 40 | 4.22 | 4 | 12% | 4.21, 4, 6% |
+| Zoya | 51 | 3.49 | 4 | 12% | 3.42, 4, 15% |
+
+400 actions, mean fun 3.63 (3.24, then 3.35). Overall marks by run: 4,3,3,3,3,3,3,2, then 4,4,3,3,3,2,4,4, then 4,4,4,4,4,2,4,4. All eight finished; seven would play again, all seven "with real friends"; the eighth (Dev, the strategist) said the same thing in all three runs: against the simulated crew the game is solved.
+
+What worked, in their words: "the CAUGHT stamp with the stupid excuses" (6 of 8 name the card or an excuse as the best part), "I sold a guy called Tiffin for a samosa and then shut the door in his face", "blocking the door to help after I was safe" (the careful persona's best part: a job without snitching), "getting my third stamp right in front of the TT and then showing him a ticket".
+
+| # | Found | Who | Checked by hand | State |
+| --- | --- | --- | --- | --- |
+| 18 | A stamp refused while standing on the machine: "circle was full, then it said too far away, walk closer"; "my stamp once did not happen" | Riya, Arjun, Kabir | Riya's log, steps 31 to 34: "Stamping your card" and "Too far away. Walk closer." on the same screen, twice | Being fixed |
+| 19 | The TT's round is still short: "over in about fifteen seconds, both were standing right next to me", "it said two hiccups but one was enough" | Kabir, Sunil, Riya, Zoya | | Being changed |
+| 20 | "Go and stamp" stops at every door and has to be pressed again; it walks into the coach where the TT is | Riya, Sana, Kabir; Sana, Dev | | Being fixed |
+| 21 | Nothing to do once safe: "half a minute of nothing", "almost a minute except wait for Block the door" | Kabir, Zoya, Dev, Sana | | Being changed |
+| 22 | Blocking a door shows nothing: "I could not see whether it helped anyone" | Meera, Kabir, Dev, Sunil, Zoya | | Being fixed |
+| 23 | The summary and the CAUGHT card get in the way: "it said press Again but there was no Again button", the card "sat in the middle of the screen while I was chasing", "the match just ended and I do not know if my last check happened" | Arjun, Kabir, Riya, Zoya | | Being fixed |
+| 24 | While stamping the view looks at a window: "I miss the whole chase" | Riya, Kabir | | Being fixed |
+| 25 | Words: "tally" (of what?), "hide" (there is no hiding place), "the team" (what team?), why stamp or play at all with a ticket | Riya, Sana, Sunil, Dev | | Being fixed |
+| 26 | A snitch's result is not seen: "I snitched and saw nothing happen" | Zoya, Sana | | Being fixed |
+| 27 | The Stage is in the coach list but shut: "Staff only during Ticketless", a dead end beside the dining car | Sana, Dev | Both logs show the line | Being fixed |
+| 28 | The big yellow button plays for you: "I mostly just pressed the yellow button without knowing why it worked"; "too little to decide" | Arjun, Dev, Sana | | Open: it is what made the game playable for the others |
+| 29 | No winner: "it only gives chillar, no ranking, nothing to rub in" | Riya | | Open |
+
+Two things about the method. The list still changes kind from run to run: thrown out of the game, then rules that did not work, then a round that was empty, and now mostly things that happen where the player is not looking. And one persona's complaint has not moved in three runs, which is either the truest finding here or a property of that persona; only people can say.
+
 ## Files
 
-- `SURVEYS.md`, `SURVEYS-2.md`: the eight end surveys of each run, whole.
-- `logs/<name>.jsonl`, `logs-2/<name>.jsonl`: every look and action with the screen's texts, the feeling, fun and mood. Pictures are not kept here.
+- `SURVEYS.md`, `SURVEYS-2.md`, `SURVEYS-3.md`: the eight end surveys of each run, whole.
+- `logs/<name>.jsonl`, `logs-2/<name>.jsonl`, `logs-3/<name>.jsonl`: every look and action with the screen's texts, the feeling, fun and mood. Pictures are not kept here.
 - `brief3d.py`: the instruction given to each player.
