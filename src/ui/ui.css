@@ -346,6 +346,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;background:#fff;borde
 /* names in the world */
 .labels{position:absolute;inset:0;opacity:0}
 .labels.on{opacity:1}
+#ui .labels:not(.on) button{pointer-events:none} /* unseen names must not take a tap: inside the coach a tap on one opened that station and left the train */
 .lb{position:absolute;left:0;top:0;width:0;height:0;opacity:0;transition:opacity .25s;visibility:hidden}
 .lb.on{opacity:1;visibility:visible}
 .lb>i{position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px rgba(6,19,29,.7)}
