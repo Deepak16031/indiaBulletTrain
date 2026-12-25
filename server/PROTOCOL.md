@@ -55,8 +55,9 @@ The host's own messages: the engine never sees them and its version does not cha
 | `{ t: "mv", x, z, r, a, s }`: "I am going to (or am at) this point of the floor". A target, not a stream | `{ t: "mv", seat, x, z, r, a, s }` |
 | `{ t: "em", k }`: a gesture | `{ t: "em", seat, k }` |
 
-- `x`, `z`: finite numbers, cut to `|x| <= 2.4` and `|z| <= 12.2`. `r`: facing, radians, brought into -PI..PI. All three rounded to 2 decimals.
-- `a`: `walk`, `stand`, `sit` or `run`. `s`: a whole number 0..63, or -1. `k`: `wave`, `yes`, `no`, `jump`, `dance`, `clap`, `cheers` or `sit`.
+- `x`, `z`: finite numbers, cut to `|x| <= 2.4` and `-87.2 <= z <= 112.2`: the floor of all eight coaches of the walkable train as one. `z` counts from the middle of the Adda (coach 4 of 0..7), forward is plus, and coach `i` is centred at `(4 - i) * 25` (`src/party/coaches.js`). `r`: facing, radians, brought into -PI..PI. All three rounded to 2 decimals.
+- `a`: `walk`, `stand`, `sit` or `run`. `s`: a seat, a whole number 0..899, or -1. The Adda's seats are 0, 1, 2 ...; those of another coach `i` start at `100 * (i + 1)`. `k`: `wave`, `yes`, `no`, `jump`, `dance`, `clap`, `cheers` or `sit`.
+- During a rollout: a page from before the train was connected knows one coach. It shows a rider who is elsewhere standing at that end of the Adda, and a seat it does not know as standing. An older server cuts `z` to 12.2 and drops an `mv` with a seat above 63, so the server goes first or together with the page.
 - `seat` is the sender's seat in the engine (1..8), set by the server. Anything else in the message is left out.
 - All five fields of `mv` are needed. A message with a missing or wrong value, or from a socket without a seat, is dropped without an answer.
 - Per socket: `mv` a burst of 8, then 5 a second; `em` a burst of 3, then 1 a second. More are dropped without an answer and without a strike (the limits for all messages, below, count them too). Send the newest target later rather than every step.

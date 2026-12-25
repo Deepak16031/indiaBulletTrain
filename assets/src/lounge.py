@@ -47,7 +47,7 @@ LOOKS = dict(
     wall=[0xf6e9cd, .05], vault=[0xfaf4e6, .03], panel=[0x274a7c, .12], sill=[0xf2b632, .15], rib=[0xc98d52, .15], reveal=[0xe9dcc0, .05],
     plank_a=[0xd9a56c, .12], plank_b=[0xd4a066, .12], plank_c=[0xdeae77, .12], runner=[0x19345f, 0], runner_e=[0xf0a32c, 0], rail=[0xf5e8cb, 0], sleeper=[0x2b4f85, 0],
     wood=[0xb9783f, .15], wood_d=[0x7d4d28, .1], cream=[0xfaf0dc, .15], top=[0xfff6e2, .3], blue=[0x3465a4, .05], blue_d=[0x1f3c69, .08], saffron=[0xf07f23, .05], yellow=[0xf9bd2e, .05], coral=[0xe0533d, .05],
-    teal=[0x2f9a8f, .05], pink=[0xe0508a, .05], terracotta=[0xb9502f, .05], leaf=[0x3f8f4a, .1], leaf_l=[0x6cb552, .1], ink=[0x1b2233, .1], paper=[0xfaf5e8, 0], board=[0x16263f, .1],
+    teal=[0x2f9a8f, .05], pink=[0xe0508a, .05], terracotta=[0xb9502f, .05], leaf=[0x3f8f4a, .1], leaf_l=[0x6cb552, .1], ink=[0x1b2233, .1], id=[0x274a7c, .12], paper=[0xfaf5e8, 0], board=[0x16263f, .1],
     steel=[0xc6cbd0, .7], brass=[0xe0ac42, .6], glass_c=[0xcfe4ea, .6], chai=[0xb8743c, .3], samosa=[0xd9973f, .05], rubber=[0x24272c, .1], red=[0xd23a2c, .2], trunk=[0x2f6b58, .25],
     mural_sky=[0xffe3ad, 0], mural_ray=[0xffc25e, 0], mural_far=[0x5b8fc4, 0], mural_night=[0x2c4f8a, 0], mural_hill=[0x2f6f86, 0], lamp=[0xffe9c2, 0, 2.6], bulb=[0xffd98a, 0, 3.2], kandil_o=[0xff8a2a, 0, .9], kandil_p=[0xf0508c, 0, .8], kandil_y=[0xffc53a, 0, 1.0], green=[0x37e07c, 0, 2.2], warli=[0xfff3dc, 0], rug_r=[0xb8452c, 0], rug_b=[0x24406e, 0], rug_y=[0xf7b733, 0], rug_c=[0xfbeed3, 0], rug_o=[0xee7f28, 0])
 
@@ -255,6 +255,7 @@ def ends(p, D):
         for s, k in ((1, 'l'), (-1, 'r')): a = Part(); leaf_door(a, s*e, 'blue' if e > 0 else 'coral'); b = Part(); b.merge(a, M); LEAVES.append((f'door_{"front" if e > 0 else "rear"}_{k}', b))
         box(q, (0, yd, -.05), (1.02, .22, .09), 'ink', .025)
         for sx in (-1, 1): box(q, (sx*.60, yd, -.05), (.10, .22, .07), 'sill', .02)
+        import carkit; carkit.ID[:] = [4, 'adda', 'Adda']; carkit.nameboard(q, F + 2.73, 0, .9)                                    # number and name as in the other coaches
         p.merge(q, M); place(f'pl_info_{nm}', (0, yd, e*(11.9 - .098)), (0, 0, -e), .90, .13)
         g = Part(); garland(g, (-.755, F + DH + .16, -.10), (.755, F + DH + .16, -.10), .10, 18, .052)
         for sx in (-1, 1): garland(g, (sx*.755, F + DH + .14, -.10), (sx*.755, F + 1.55, -.10), 0, 7, .044, ('yellow', 'saffron'))
