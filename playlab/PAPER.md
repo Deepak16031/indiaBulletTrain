@@ -2,7 +2,7 @@
 
 ## Abstract
 
-Only play can test a party-game idea. We built a small lab in which AI agents play personas through a text version of a multiplayer game before any graphics exist, and write how each move feels. To test the panel itself, we let it play, blind, rules that we had broken on purpose. We ran three pre-registered experiments on one game: 32, 28 and 52 games, with 128, 112 and 208 agent players. The panel failed its trust check all three times: 1 of 3 gross faults noticed where 2 were needed, then 2 of 4 and again 2 of 4 where 3 were needed. Its opinion of our designs is therefore not evidence. Afterwards we saw a pattern: the panel registered faults that take away a player's part in the game, but not most changes to chance and information. Without people we cannot tell a blind panel from a wrong mutant. No human has played yet.
+Only play can test a party-game idea. We built a small lab in which AI agents play personas through a text version of a multiplayer game before any graphics exist, and write how each move feels. To test the panel itself, we let it play, blind, rules that we had broken on purpose. We ran three pre-registered experiments on one game: 32, 28 and 52 games, with 128, 112 and 208 agent players. The panel failed its trust check all three times: 1 of 3 gross faults noticed where 2 were needed, then 2 of 4 and again 2 of 4 where 3 were needed. Its opinion of our designs is therefore not evidence. Afterwards we saw a pattern: the panel registered faults that take away a player's part in the game, but not most changes to chance and information. Without people we cannot tell a blind panel from a wrong mutant. Used differently, on the finished 3D build and for defects that anybody can verify, the same personas found a fault that threw half of them out of the game and that no scripted check had caught. No human has played yet.
 
 ## 1. Introduction
 
@@ -259,6 +259,16 @@ To see what the lab is like when used the way a designer would use it, we design
 - **The comparison could not separate two good versions.** In four two-round games, 11 of 16 players preferred the round they played second (7 of 8 in the last pair), and 7 of the 8 players who were the puller in one of the two rounds preferred that round. Version 6 was preferred by 3 of 8 against version 4. This is the same position and role effect as in sections 5.3 and 6.3, here in a second game.
 
 In the last version 16 of 16 persona seats would play again. Given sections 4 to 6, we read that as "no persona found it broken", not as "people will like it".
+
+### 8.2 On the real build: what personas are good for (exploratory)
+
+After the three experiments the game was built into the 3D train, and we gave the same eight personas a seat on the real page: a phone-sized browser whose clock stands still while the agent thinks, a picture of the screen for every look, and taps, a joystick and waits as actions (`games/ticketless/3d-pilot/`). Each played alone, first time, with nothing explained. We did not ask whether they liked it. We asked what they could not find, and checked every answer by hand.
+
+- **Four of eight were thrown out of the train by a tap.** The map's station names had only been made transparent inside the coach and still took taps; a tap on one opened that station and ended the round. We reproduced it with a script. It had been live for every rider of the train, and no check of ours had found it, probably because our scripts tap where they know something is.
+- **The other findings were of the same kind**: a stamp counter that did not move (the button walked between two coaches while the rule wanted three), checks that could not land with one thumb, a check that the screen offered and the server refused, a tip reported as wasted when it had worked. Each was confirmed in the code or by a scripted run, fixed, and absent from a second run by eight fresh copies of the same personas.
+- **A broken thing was hiding a dull one.** In the second run five of eight said the rider's round was now too easy and then empty. The bug that slowed stamping had been the only thing that made it last.
+
+So the same panel that failed three checks of its taste found real defects in one night. The difference is not the panel but the claim. "This round is more fun" cannot be checked without people. "This tap leaves the game" can be checked by anybody, and the persona only has to stumble on it. We think that is the honest use of such a panel today: many cheap, varied first-time users whose every complaint is treated as a lead to verify, never as a verdict.
 
 ## 9. Limits
 
