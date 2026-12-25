@@ -1,6 +1,52 @@
 # Chain pulling: spec
 
-## v5: the whole game
+## v6, final: the whole game
+
+**To learn:** "Eat with people. One friend stops the train. Shout until you know who."
+
+**Train.** 8 travellers; sims fill up. 3 coaches in a row. All start in two neighbouring ones, the left two, 4 in each: up to 3 friends together, more friends in two halves. Rounds: friends + 1, at most 5 (alone: 3).
+
+**Puller.** Each round one friend, drawn secretly, never a sim. Each time somebody has pulled, their lot is halved. The same one can pull twice running. Before the first step the puller may pass the role on, once a game. Alone, you pull in round 2 only.
+
+**Ride, at most 3 steps of 10 s.** Do one:
+- **Share a plate** with anybody in your coach; it always works. The giver gets +2 for a friend new this round, else +1.
+- **Walk** next door, after the plates.
+- **Pull** (puller, from step 1), with or without sharing a plate. Nobody walks in that step.
+
+No pull: +2 for all others.
+
+**Stop, at most 4 steps.** People in that coach learn it was there; the others, that it was not theirs. Everybody sees who was with them. Who shared a plate just then reads: "Eating together proves nothing: a puller can pull with one hand." Talk, press "innocent!" or "it was this person!" (lies allowed), or **point**: secret and final. When all have pointed, it ends. Step 4: point, or point at nobody.
+
+**Caught** = more fingers than anybody else; a tie escapes.
+
+| | points |
+| --- | --- |
+| right finger | +5 |
+| wrong finger | -2 |
+| wrongly pointed at (once a round) | +2, a chai |
+| got away | +15 |
+| caught | -5, and the round's points are lost |
+
+**Result.** Who it was, the fingers, every player's points with causes. Who is caught picks one of three silly announcements for the next departure.
+
+**Sims** never talk in the stop. They point only with 2 friends, or when you play alone and pull.
+
+**Screens:** at most 12 lines. About who it can be, only: "Anybody can be the puller, also twice."
+
+## History
+
+| version | what the pilots of the one before showed |
+| --- | --- |
+| v1 (`baseline`) | the first idea: errands, a watcher, oily hands |
+| v2 | one watcher settled the round: pullers caught 3 of 3, "talking could not save it". So: guards block the chain, nobody sees the hand |
+| v3 | a simulated puller is no fun: "you can't shout at a bot". So: friends pull, a short ride about people |
+| v4 | "each friend pulls once" turns the end into counting: "the screen told us who". So: a fresh draw, the truth after every round |
+| v5 | hands told nothing: "everybody was oily every single time". So: no hands; one plate per coach as a true alibi |
+| v6 | proof kills the argument: "one name left and nobody to read", and the plate was a tapping race. So: v4 without hands, a plate proves nothing |
+
+*Lab only.* Pairs: `p-v6-v4`, `p-v4-v6`. The older specs follow.
+
+## v5 (after the fourth pilot)
 
 **To learn:** "One friend stops the train. Who was eating did not do it. Find out who did."
 

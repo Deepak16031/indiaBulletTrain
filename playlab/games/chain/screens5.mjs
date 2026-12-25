@@ -3,8 +3,10 @@ import { eatersAt } from './ride5.mjs';
 import { crowd, factsFor, friendsOnly, listed, signed } from './screens3.mjs';
 import { all, coachExists, humansOf, jury, label, matesOf, mayPull, others, suspectsOf } from './state.mjs';
 
-const isFirst = (state) => state.phase === 'ride' && state.round === 1 && state.step === 0;
+export const isFirst = (state) => state.phase === 'ride' && state.round === 1 && state.step === 0;
 const and = (people) => people.map(label).join(' and ');
+/** The only sentence of v6 about who can be the puller. */
+export const ANYBODY = 'Anybody can be the puller, also twice.';
 const names = (people) => people.map((p) => p.name);
 
 export function view5(state, me) {
@@ -40,14 +42,14 @@ function rideActions(state, me) {
 
 const pointAt = (state, me, text) => ({ id: 'point', label: text, args: { name: names(suspectsOf(state).filter((p) => p !== me)) } });
 
-const askActions = (state, me) => [
+export const askActions = (state, me) => [
   { id: 'quiet', label: 'press nothing, just talk', default: true },
   { id: 'vouch', label: 'tell all: "This person is innocent!"', args: { name: names(others(state, me)) } },
   { id: 'blame', label: 'tell all: "It was this person!"', args: { name: names(others(state, me)) } },
   ...(me.finger || me.sim ? [] : [pointAt(state, me, 'POINT now, in secret. Final! When all have pointed, the truth comes')]),
 ];
 
-const voteActions = (state, me) => (me.finger ? [{ id: 'quiet', label: 'wait for the others', default: true }]
+export const voteActions = (state, me) => (me.finger ? [{ id: 'quiet', label: 'wait for the others', default: true }]
   : [{ id: 'nobody', label: 'point at nobody', default: true }, pointAt(state, me, 'point at one person, in secret')]);
 
 // ---------- words ----------
@@ -146,15 +148,15 @@ export function resultScreen5(state, me) {
   for (const p of [me, ...humansOf(state).filter((q) => q !== me)]) {
     lines.push(`${p === me ? 'You' : p.name} ${signed(p.chillar)}, now ${p.total}${causes(state, p, me)}`);
   }
-  if (state.round < params.rounds) lines.push(`Next: a new secret puller.${state.humans.length > 3 ? ' Nobody pulls twice running.' : ''}`);
+  if (state.round < params.rounds) lines.push(`Next: a new secret puller.${params.lotAfter ? (state.humans.length > 3 ? ' Nobody pulls twice running.' : '') : ` ${ANYBODY}`}`);
   return lines.join('\n');
 }
 
 function causes(state, p, me) {
-  const { points } = state.params;
-  const plates = p.awards.plate?.points;
+  const plates = ['plate', 'withFriend', 'withSim'].reduce((sum, kind) => sum + (p.awards[kind]?.points ?? 0), 0);
+  const times = ['plate', 'withFriend', 'withSim'].reduce((sum, kind) => sum + (p.awards[kind]?.times ?? 0), 0);
   const parts = [...p.why];
-  if (plates && !p.awards.caught) parts.push({ points: plates, text: plates > points.plate ? 'plates' : 'plate' });
+  if (plates && !p.awards.caught) parts.push({ points: plates, text: times > 1 ? 'plates' : 'plate' });
   if (!parts.length) return '.';
   const you = (text) => (p === me ? text.replace(' them ', ' you ') : text);
   return `: ${parts.map((c) => `${signed(c.points)} ${you(c.text)}`).join('; ')}.`;

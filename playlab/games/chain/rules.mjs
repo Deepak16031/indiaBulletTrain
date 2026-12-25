@@ -6,6 +6,7 @@
 //   ride3.mjs, screens3.mjs, bots3.mjs: the same for v3
 //   ride4.mjs, screens4.mjs: the same for v4, with the bots of v3
 //   ride5.mjs, screens5.mjs, bots5.mjs: v5, without hands
+//   screens6.mjs: v6, the final rules: the ride of v4, the end and the bots of v5
 //   bots.mjs     policies       measure.mjs  tags, metrics, intents
 //   variants.mjs numbers and switches
 import { humansOf } from './state.mjs';

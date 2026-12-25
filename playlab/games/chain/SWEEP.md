@@ -1,5 +1,45 @@
 # Chain pulling: sweep and findings
 
+# v6
+
+2,000 bot games per cell. The words *all shared* and *persona* are explained under v3.
+
+| humans | 2 | 3 | 4 | 5 | 6 | 8 |
+| --- | --- | --- | --- | --- | --- | --- |
+| away %, all shared | 64 | 55 | 55 | 57 | 69 | 81 |
+| away %, persona | 64 | 67 | 51 | 61 | 66 | 75 |
+| right fingers, clue minus blind | +43 | +10 | +39 | +33 | +33 | +13 |
+| round, s | 51 | 51 | 63 | 56 | 51 | 51 |
+| players who never pull, % (exact) | 3 | 9 | 13 | 23 | 32 | 46 |
+| hit rate of "whoever has not pulled yet", worst round, % (exact) | 100 | 63 | 47 | 38 | 29 | 19 |
+
+Not tuned: only what was asked differs from v4, plus one button. **The puller can share a plate while pulling.** Without it the sentence "a puller can pull with one hand" would be false for whoever gave a plate.
+
+## Still weak in v6
+
+- **Easier for the puller than v4**, as hands and plates clear nobody: only the coach does. With 6 and more it is mostly theatre. Real people also read voices; bots do not, and in the pilots of v4 6 of 8 got away.
+- **3 humans**: +10 points for clues, because all three usually sit in the coach of the pull.
+- **The first round** is easiest: 76 to 100% away with 3 to 6 humans, all shared; later ones 40 to 77%.
+- **Rounds are short**: the bots pull at once where they have company. The aim of 60 s is missed except with 4; people may wait longer.
+- **Alone** there is nothing to find out: 96% away.
+- **Plates matter for points only**, so the ride depends on where you are and with whom. The pilots called this part slow in every version; now it lasts 30 s at most.
+
+If pullers get away too often in a pilot: "a tie is caught" is the smallest change, but it is uneven (400 games, all shared, 3 / 4 / 5 / 6 humans: 44 / 29 / 58 / 63). Two coaches change nothing.
+
+4 humans: 83 words per screen (v4: 99), 24 on the buttons (v4: 30).
+
+## Table: v6
+
+| variant | humans | away %: clue, careful | clue, careless | blind, careful | away %, all shared | persona: careful/careless puller | away % by round, all shared | right fingers %: clue | blind | gap | nobody % | never pulled % | round s | pull in step | pulled alone/one/more % | away % alone/one/more | seen % | oily % | innocent friends oily % | delivered, watches | vouches, looks, blames | chillar puller/passenger | one sensible action %: puller/passenger | winner was caught % | away is best of the round % | intents 1-4 met % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| v6 | 1 | 96 | 96 | 90 | 96 | 89/88 | 95 100 93 | 5 | 7 | -2 | 1 | 0 | 51 | 1.1 | 0/0/100 | 0/100/96 | 0 | 77 | 74 | 4.4, 0.0 | 6.8, 0.0, 10.6 | 14.1/0.2 | 20/0 | - | 100 | 100 100 0 100 |
+| v6 | 2 | 64 | 63 | 99 | 64 | 64/63 | 62 64 64 | 58 | 15 | 43 | 0 | 0 | 51 | 1.1 | 0/0/100 | -/-/64 | 0 | 82 | 100 | 5.6, 0.0 | 0.0, 0.0, 3.0 | 7.8/3.1 | 20/20 | 0 | 100 | 100 100 0 100 |
+| v6 | 3 | 59 | 58 | 75 | 55 | 67/66 | 76 40 47 56 | 59 | 50 | 10 | 0 | 0 | 51 | 1.1 | 0/0/100 | -/-/59 | 0 | 83 | 100 | 6.2, 0.0 | 0.0, 0.0, 7.8 | 6.9/2.0 | 20/1 | 3 | 100 | 100 100 0 100 |
+| v6 | 4 | 48 | 48 | 82 | 55 | 51/51 | 78 57 47 47 45 | 72 | 33 | 39 | 0 | 0 | 63 | 2.3 | 0/1/99 | 0/43/48 | 0 | 95 | 100 | 13.7, 0.0 | 1.7, 0.0, 7.3 | 5.2/3.7 | 16/5 | 9 | 100 | 100 100 24 100 |
+| v6 | 5 | 51 | 51 | 87 | 57 | 61/61 | 83 60 50 47 46 | 58 | 25 | 33 | 0 | 0 | 56 | 1.6 | 0/0/100 | 0/7/51 | 0 | 93 | 100 | 10.1, 0.0 | 2.5, 0.0, 9.4 | 5.5/3.4 | 18/3 | 8 | 100 | 100 100 1 100 |
+| v6 | 6 | 55 | 56 | 90 | 69 | 66/66 | 100 77 61 56 52 | 53 | 20 | 33 | 0 | 0 | 51 | 1.1 | 0/0/100 | -/0/55 | 0 | 92 | 100 | 7.7, 0.0 | 4.4, 0.0, 11.2 | 6.1/3.3 | 19/2 | 5 | 100 | 100 100 0 100 |
+| v6 | 8 | 78 | 78 | 94 | 81 | 75/75 | 100 91 79 72 64 | 27 | 14 | 13 | 0 | 0 | 51 | 1.1 | 0/0/100 | -/-/78 | 0 | 100 | 100 | 8.8, 0.0 | 6.9, 0.0, 10.4 | 10.7/2.5 | 19/0 | 0 | 100 | 100 100 0 100 |
+
 # v5
 
 2,000 bot games per cell. The words *all shared* and *persona* are explained under v3.

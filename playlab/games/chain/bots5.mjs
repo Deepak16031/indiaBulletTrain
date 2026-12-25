@@ -92,13 +92,19 @@ export function persona5(facts, rng) {
 // ---------- pulling ----------
 
 const friendsHere = (facts) => facts.here.filter((p) => !facts.friendly || !p.sim).length;
+/** v6: with a plate for somebody in the other hand, if there is anybody. */
+function pullNow(view, rng) {
+  const friends = view.facts.here.filter((p) => !p.sim);
+  return has(view, 'pull-share') && friends.length ? at('pull-share', rng.pick(friends).name) : { action: 'pull' };
+}
+
 /** Among few people the plate soon lands in your own hands: go where more are. */
 const crowded = (view) => view.facts.here.length > 2;
 export const pullWhen5 = (chance) => ({
   ride(view, rng) {
     const side = ['left', 'right'].find((s) => has(view, s));
     if (view.facts.stepsLeft > 1 && !crowded(view) && side && rng.chance(0.7)) return { action: side };
-    return has(view, 'pull') && (view.facts.stepsLeft <= 1 || rng.chance(chance(view.facts))) ? { action: 'pull' } : roam5(view, rng);
+    return has(view, 'pull') && (view.facts.stepsLeft <= 1 || rng.chance(chance(view.facts))) ? pullNow(view, rng) : roam5(view, rng);
   },
   /** Blames who was in the coach and not eating; points where the others look. */
   stop(facts, rng) {

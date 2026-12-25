@@ -22,7 +22,7 @@ export function playShared({ rules, variant, players, games, accuser = 'group', 
     let state = rules.setup({ players: seats, seed, params: paramsOf(rules, variant) });
     for (let n = 0; !rules.over(state); n++) {
       const views = seats.map(({ id }) => [id, rules.view(state, id)]);
-      const three = ['share', 'plates', 'one plate'].includes(state.params.ride);
+      const three = ['share', 'plates', 'one plate', 'free plates'].includes(state.params.ride);
       const team = views.filter(([id, v]) => id !== state.puller && (three ? v.facts.says : v.facts.places));
       const reports = three ? views.filter(([, v]) => v.facts.says).map(([, v]) => story(v.facts)) : team.map(([, v]) => report(v.facts));
       const moves = Object.fromEntries(views.map(([id, view]) => {

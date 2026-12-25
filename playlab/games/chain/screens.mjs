@@ -5,10 +5,11 @@ import { laterTurns } from './ride3.mjs';
 import { resultScreen3, view3 } from './screens3.mjs';
 import { resultScreen4, view4 } from './screens4.mjs';
 import { resultScreen5, view5 } from './screens5.mjs';
+import { view6 } from './screens6.mjs';
 import { all, coachesOfHalf, coachExists, guardsOf, halfOf, steps, humansOf, investigates, label, matesOf, mayPull, others, playing, roleOf } from './state.mjs';
 
-const VIEWS = { share: view3, plates: view4, 'one plate': view5 };
-const RESULTS = { share: resultScreen3, plates: resultScreen4, 'one plate': resultScreen5 };
+const VIEWS = { share: view3, plates: view4, 'one plate': view5, 'free plates': view6 };
+const RESULTS = { share: resultScreen3, plates: resultScreen4, 'one plate': resultScreen5, 'free plates': resultScreen5 };
 
 export function view(state, id) {
   if (VIEWS[state.params.ride] && playing(state)) return VIEWS[state.params.ride](state, state.people[id]);

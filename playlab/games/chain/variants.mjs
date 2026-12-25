@@ -91,6 +91,17 @@ const v5 = {
   points: { plate: 1, right: 5, wrong: -2, away: 15, onTime: 2, caught: -5, oneChai: true },
 };
 
+/** The last one: v4 without hands, a plate that proves nothing, a short ride, and the end of v5. */
+const v6 = {
+  ...v4,
+  ride: 'free plates',
+  oilStays: false,
+  rideSteps: 3,
+  pullFrom: 0,
+  pointEarly: true,
+  oneMore: true, // as many rounds as humans and one more, at most 5
+};
+
 const candidate = (expect, params) => ({ mutant: false, expect, params });
 const mutant = (expect, params) => ({ mutant: true, expect, params });
 /** Two rules in one game: one round each, for a comparison by the same players. */
@@ -116,6 +127,10 @@ const all = {
   v4: candidate('everybody eats together, anybody can be the puller again, and the truth is told after the shouting', v4),
   'v4-m-idle': mutant('everybody is bored on the ride: there is only waiting', { ...v4, idle: true, snackP: 0.35 }),
   'v4-m-oil': mutant('the puller feels doomed: one look at the hands settles it', { ...v4, oilTells: true }),
+
+  v6: candidate('a short ride, the puller always has a lie, and everybody shouts until all have pointed', v6),
+  'p-v6-v4': pair(['v6', 'v4'], false, 'round 1 is better: shorter, no hands, a plate that promises nothing'),
+  'p-v4-v6': pair(['v4', 'v6'], false, 'round 2 is better: shorter, no hands, a plate that promises nothing'),
 
   v5: candidate('everybody fights for the plate, a solved round is over at once, and points explain themselves', v5),
   'v5-m-idle': mutant('everybody is bored on the ride: there is only waiting', { ...v5, idle: true }),
@@ -154,7 +169,7 @@ export const variants = Object.fromEntries(Object.entries(all).map(([rules, vari
 export function roundsOf(params, humans) {
   // v3: as many rounds as humans, so that everybody pulls once.
   if (params.turns) {
-    const rounds = humans === 1 ? 3 : params.minRounds ? Math.min(humans * 2, params.minRounds) : Math.min(humans, MOST_ROUNDS);
+    const rounds = humans === 1 ? 3 : params.minRounds ? Math.min(humans * 2, params.minRounds) : Math.min(humans + (params.oneMore ? 1 : 0), MOST_ROUNDS);
     return Array.from({ length: rounds }, () => ({ ...params, rounds }));
   }
   if (!Array.isArray(params.rounds)) return Array.from({ length: params.rounds }, () => params);

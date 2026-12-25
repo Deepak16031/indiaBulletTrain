@@ -8,7 +8,7 @@ import { anything, bots } from './bots.mjs';
 import { playShared } from './sharing.mjs';
 
 const VARIANTS = Object.keys(rules.variants);
-const FIRST = VARIANTS.filter((v) => !/^v[2345]/.test(v) && !v.startsWith('p-'));
+const FIRST = VARIANTS.filter((v) => !/^v[23456]/.test(v) && !v.startsWith('p-'));
 const NAMES = Array.from({ length: 8 }, (_, i) => `Guest${i + 1}`);
 const seatsOf = (n) => NAMES.slice(0, n).map((name, i) => ({ id: `p${i + 1}`, name }));
 
@@ -107,7 +107,7 @@ test('events are addressed to nobody; screens have at most 16 lines and one hint
           if (e.type === 'event') assert.deepEqual(e.to, []);
           if (e.type !== 'screen') continue;
           const lines = e.screen.split('\n');
-          assert.ok(lines.length <= (/^v[345]/.test(variant) ? 12 : 16), e.screen);
+          assert.ok(lines.length <= (/^v[3456]/.test(variant) ? 12 : 16), e.screen);
           assert.doesNotMatch(e.screen, /undefined|null|NaN|\[object/);
           const hints = lines.filter((l) => l.startsWith('Hint: '));
           assert.ok(hints.length <= 1);
@@ -257,7 +257,7 @@ test('variants differ from the baseline only in what the spec says, and get the 
     return [puller, coaches, Object.values(people).map((p) => [p.name, p.coach, p.errand])];
   };
   for (const v of FIRST) assert.deepEqual(deal(v), deal('baseline'));
-  for (const v of VARIANTS) if (!/v[345]/.test(v)) assert.equal(deal(v)[0], deal('baseline')[0], 'the same puller everywhere');
+  for (const v of VARIANTS) if (!/v[3456]/.test(v)) assert.equal(deal(v)[0], deal('baseline')[0], 'the same puller everywhere');
   const v3 = paramsOf(rules, 'v3');
   const fromV3 = (v) => Object.fromEntries(Object.entries(paramsOf(rules, v)).filter(([key, value]) => key !== 'rules' && JSON.stringify(value) !== JSON.stringify(v3[key])));
   assert.deepEqual(fromV3('v3-m-idle'), { idle: true, snackP: 0.35 });
@@ -386,7 +386,7 @@ test('v2: the screens say from which step, who is where, that sims can pull, and
 
 test('a pair plays each round under its own rules and says so only in the tags', () => {
   const pairs = VARIANTS.filter((v) => v.startsWith('p-'));
-  assert.equal(pairs.length, 24);
+  assert.equal(pairs.length, 26);
   for (const v of pairs) {
     const seen = [];
     const { rounds } = rules.variants[v].params;
@@ -785,19 +785,20 @@ test('v5: the causes on the result screen add up to the points of every player',
 });
 
 /** Who pulls in every round, as the rules draw it: {never: share of players who never pull, hits: of "whoever has not pulled yet", by round}. */
-function draws(players, games) {
+function draws(players, games, variant = 'v5') {
   let never = 0;
   const hits = [];
   for (let seed = 1; seed <= games; seed++) {
-    let state = rules.setup({ players: seatsOf(players), seed, params: paramsOf(rules, 'v5') });
+    let state = rules.setup({ players: seatsOf(players), seed, params: paramsOf(rules, variant) });
     const pulled = [];
     while (!rules.over(state)) {
       if (state.phase === 'ride' && state.step === 0) {
-        assert.ok(players === 3 || pulled.at(-1) !== state.puller, 'nobody twice running');
+        const repeats = players === 3 || variant !== 'v5';
+        assert.ok(repeats || pulled.at(-1) !== state.puller, 'nobody twice running');
         for (const me of state.humans.filter((id) => id !== state.puller)) {
           const others = state.humans.filter((id) => id !== me);
           const fresh = others.filter((id) => !pulled.includes(id));
-          const guess = fresh.length ? fresh : others.filter((id) => players === 3 || id !== pulled.at(-1));
+          const guess = fresh.length ? fresh : others.filter((id) => repeats || id !== pulled.at(-1));
           const slot = (hits[state.round] ??= { n: 0, right: 0 });
           slot.n += 1;
           slot.right += guess.includes(state.puller) ? 1 / guess.length : 0;
@@ -817,5 +818,83 @@ test('v5: history does not give the puller away: "whoever has not pulled yet" is
     assert.equal(hits.length, 5);
     assert.ok(Math.max(...hits) <= 0.6, `${players}: ${hits}`);
     if (players <= 4) assert.ok(never < 0.1, `${players}: ${never}`);
+  }
+});
+
+// ---------- v6 ----------
+
+/** Four friends in the first coach, two in the second, two in the last; p1 is the puller. */
+const scene6 = (more = {}) => scene({ variant: 'v6', coaches: [0, 0, 0, 0, 1, 1, 2, 2], step: 0, ...more });
+
+test('v6: no hands or oil; no passenger can tell who the puller is or was, and one fixed line says who can be it', () => {
+  for (let players = 1; players <= 8; players++) {
+    for (let seed = 1; seed <= 40; seed++) {
+      fuzz({ variant: 'v6', players, seed, onState(state) {
+        if (state.phase === 'over') return;
+        for (const id of state.humans) {
+          const view = rules.view(state, id);
+          assert.doesNotMatch(JSON.stringify([view.screen, view.actions]), /\boil|\bhands\b|\blook at|swear|twice running/i);
+          if (id === state.puller || state.phase === 'result') continue;
+          for (const other of state.humans) if (other !== id) assert.equal(rules.view({ ...state, puller: other }, id).screen, view.screen);
+          const past = structuredClone(state);
+          for (const p of Object.values(past.people)) Object.assign(p, { caught: false, turns: 0, lot: 1 });
+          assert.equal(rules.view({ ...past, told: [] }, id).screen, view.screen);
+          if (state.round > 1 || state.step) assert.match(view.screen, /You are a PASSENGER\. Anybody can be the puller, also twice\./);
+        }
+      } });
+    }
+  }
+});
+
+test('v6: the puller can pull in the first step, also while sharing a plate, and everybody who shared reads that it proves nothing', () => {
+  assert.deepEqual(ids(scene6(), 'p1').filter((a) => a.startsWith('pull')), ['pull', 'pull-share']);
+  assert.ok(!ids(scene6(), 'p2').some((a) => a.startsWith('pull')));
+  const { state } = act(scene6(), { p1: 'pull-share:Guest2', p3: 'share:Guest1', p5: 'share:Guest6', p7: 'left' });
+  assert.equal(state.phase, 'ask');
+  assert.equal(state.people.p1.chillar, 2);
+  const screen = (id) => rules.view(state, id).screen;
+  for (const id of ['p1', 'p2', 'p3', 'p5', 'p6']) assert.match(screen(id), /At that moment you shared a plate with .*\. Eating together proves nothing: a puller can pull with one hand\./);
+  assert.match(screen('p1'), /shared a plate with Guest\d and Guest\d/);
+  assert.doesNotMatch(screen('p4'), /plate/);
+  assert.match(screen('p7'), /You wanted to walk, but/);
+  assert.equal(act(scene6(), { p1: 'pull', p2: 'share:Guest1' }).state.phase, 'ask', 'a plate never stops the pull');
+});
+
+test('v6: at most three steps of ride; humans + 1 rounds, at most 5; the stop ends when all have pointed', () => {
+  assert.equal(run(scene6(), {}, {}, {}).phase, 'result');
+  for (const [players, rounds] of [[1, 3], [2, 3], [3, 4], [4, 5], [5, 5], [8, 5]]) assert.equal(rules.setup({ players: seatsOf(players), seed: 1, params: paramsOf(rules, 'v6') }).rounds.length, rounds);
+  const stop = act(scene6(), { p1: 'pull' }).state;
+  const end = act(stop, Object.fromEntries(stop.humans.map((id) => [id, id === 'p1' ? 'point:Guest2' : 'point:Guest1']))).state;
+  assert.deepEqual([end.phase, end.summary.end], ['result', 'caught']);
+});
+
+test('v6: the causes on the result screen add up, chai included', () => {
+  let chai = 0;
+  for (let seed = 1; seed <= 150; seed++) {
+    fuzz({ variant: 'v6', players: 1 + (seed % 8), seed, onState(state) {
+      if (state.phase !== 'result') return;
+      const lines = rules.view(state, 'p1').screen.split('\n').filter((l) => /, now -?\d+/.test(l));
+      assert.equal(lines.length, state.humans.length);
+      for (const line of lines) {
+        const [, sum, parts] = line.match(/ ([+-]?\d+), now -?\d+(?:: (.*))?\.$/);
+        assert.equal((parts ?? '').split('; ').reduce((n, part) => n + Number(part.match(/^[+-]\d+/)?.[0] ?? 0), 0), Number(sum), line);
+        chai += /chai from/.test(line);
+      }
+    } });
+  }
+  assert.ok(chai > 50);
+});
+
+test('v6: anybody can pull twice running; history alone names the puller in at most 63%, the worst case being 3 humans', () => {
+  let twice = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    const pullers = [];
+    fuzz({ variant: 'v6', players: 4, seed, onState: (s) => { if (s.phase === 'result') pullers.push(s.puller); } });
+    twice += pullers.some((id, i) => i && id === pullers[i - 1]);
+  }
+  assert.ok(twice > 30, String(twice));
+  for (const players of [3, 4, 5, 6]) {
+    const { hits } = draws(players, 800, 'v6');
+    assert.ok(Math.max(...hits) <= (players === 3 ? 0.66 : 0.5), `${players}: ${hits}`);
   }
 });

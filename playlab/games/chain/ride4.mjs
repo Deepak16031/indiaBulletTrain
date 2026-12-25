@@ -55,7 +55,7 @@ export function rideTogether(turn) {
   for (const p of all(state)) p.coach += { left: -1, right: 1 }[moves[p.id].action] ?? 0;
   for (const p of all(state)) {
     p.sawDeliver = [...new Set([...(state.params.oilStays ? p.sawDeliver : []), ...matesOf(state, p).filter((m) => m.ate).map((m) => m.name)])];
-    seePeople(state, p, before);
+    seePeople(state, p, before, { eating: state.params.ride === 'plates' });
   }
   state.step += 1;
 }

@@ -125,11 +125,13 @@ function ride(turn) {
     if (state.step >= state.params.rideSteps) onTime(turn);
     return;
   }
-  if (actionOf(puller) === 'pull') {
-    if (state.params.ride === 'plates') servePlates(turn, true);
+  if (['pull', 'pull-share'].includes(actionOf(puller))) {
+    // v6: one hand at the chain, the other one gives a plate.
+    if (actionOf(puller) === 'pull-share') moves[puller.id] = { ...moves[puller.id], action: 'share' };
+    if (['plates', 'free plates'].includes(state.params.ride)) servePlates(turn, true);
     return pull(turn, puller);
   }
-  if (['share', 'plates'].includes(state.params.ride)) {
+  if (['share', 'plates', 'free plates'].includes(state.params.ride)) {
     (state.params.ride === 'share' ? rideShare : rideTogether)(turn);
     meet(state);
     if (state.step >= state.params.rideSteps) onTime(turn);
@@ -255,6 +257,7 @@ function pull(turn, puller) {
     for (const p of all(state)) {
       p.news = [];
       tell(p, 'SCREECH! Somebody pulled the chain! The train stops.');
+      if (params.ride === 'free plates' && ['left', 'right'].includes(turn.moves[p.id].action)) tell(p, 'You wanted to walk, but you did not get away in time.');
     }
     log(turn, 'pull', [puller.id], `${label(puller)} pulled the chain in the ${state.coaches[puller.coach]}, ${mates.length} others there.`);
     return;
