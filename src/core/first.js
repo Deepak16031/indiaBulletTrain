@@ -94,9 +94,9 @@ export const NEXT = {
     {"url":"src/world/life_extra.js","kb":3.9,"bytes":9954},
   ],
   party: [
-    {"url":"public/models/lounge.glb","kb":513.6,"bytes":513620},
+    {"url":"public/models/lounge.glb","kb":425.5,"bytes":425500},
     {"url":"public/models/people.glb","kb":144.8,"bytes":144816},
-    {"url":"src/party/party.css","kb":7.2,"bytes":30864},
+    {"url":"src/party/party.css","kb":7.2,"bytes":30929},
     {"url":"src/party/calls.css","kb":4.4,"bytes":16798},
     {"url":"src/party/index.js","kb":3.2,"bytes":8302},
     {"url":"src/party/session.js","kb":5.1,"bytes":14996},
@@ -112,7 +112,7 @@ export const NEXT = {
     {"url":"src/party/statue.js","kb":3.2,"bytes":8522},
     {"url":"src/party/trainplan.js","kb":1.8,"bytes":4239},
     {"url":"src/party/coaches.js","kb":0.8,"bytes":1452},
-    {"url":"src/party/lounge.js","kb":14,"bytes":38148},
-    {"url":"src/party/cars.js","kb":9.4,"bytes":24733},
+    {"url":"src/party/lounge.js","kb":14.1,"bytes":38514},
+    {"url":"src/party/cars.js","kb":9.5,"bytes":24984},
   ],
 };

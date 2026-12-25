@@ -262,7 +262,7 @@
 /* ---- the lounge: the coach fills the screen, so what stands over it is small and floats */
 .pt-hud>.pt-top{background:none;pointer-events:none;padding-bottom:0}
 .pt-bar{gap:6px}.pt-bar>*{pointer-events:auto}
-#ui .pt-plate{flex:0 1 auto;padding:7px 12px 5px;border-radius:10px;background:var(--pt-glass)}#ui .pt-plate.sign{background:var(--board)}
+#ui .pt-plate{flex:0 1 auto;padding:7px 12px 5px;border-radius:10px;background:var(--pt-glass)}#ui .pt-plate.sign{background:var(--board);color:#000}
 .pt-plate p{min-width:0}.pt-plate b{font-size:17px;overflow:hidden;text-overflow:ellipsis}.pt-lead,.pt-sub{font-size:13px}.pt-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #ui :is(.pt-inv,.pt-purse){min-height:46px;border-radius:10px;background:var(--pt-glass);padding:2px 10px 0}
 #ui .pt-inv{margin-left:auto;min-width:46px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:600;font-size:14px}
