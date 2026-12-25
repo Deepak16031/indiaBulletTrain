@@ -77,12 +77,33 @@ void main() {
     gl_FragDepth = clamp( z * 0.5 + 0.5, 0.0, 1.0 );
   #endif
   gl_FragColor = o; }`;
+// The same picture from below the clouds, for phones. Setting the depth of each pixel, and discarding, both forbid a phone to skip what stands behind the train and the
+// ground: here the triangle itself lies behind everything. Far cumulus only where there is some, low over the horizon; no synoptic fields, which belong to the view from high up.
+const LOW_VERTEX = RAY_VERTEX.replace('vClip = gl_Position; }', `vClip = gl_Position; float z = ( - projectionMatrix[ 2 ][ 2 ] * 3e6 + projectionMatrix[ 3 ][ 2 ] ) / 3e6;
+  #ifdef USE_REVERSED_DEPTH_BUFFER
+    gl_Position.z = clamp( z, 0.0, 1.0 );
+  #else
+    gl_Position.z = clamp( z, - 1.0, 0.9999999 );
+  #endif
+}`);
+const LOW = `${LIB}
+varying vec3 vRay; varying vec4 vClip; uniform sampler2D tVolume; uniform vec4 uSyn;
+void main() { vec4 o = texture2D( tVolume, vClip.xy * 0.5 + 0.5 ); vec3 rd = normalize( vRay ); float h0 = max( uACam.y, 0.5 ); if ( rd.y < - 0.004 ) { gl_FragColor = o; return; }
+  vec3 K = mix( uASun.xyz, uAMoon.xyz, uAMoon.w ), EK = mix( uASunE.rgb, uAMoonE.rgb, uAMoon.w ); float hs = uACloud.y + 300.0, t = aShell( h0, rd.y, hs ).y;
+  if ( t > 41e3 && rd.y > - 0.002 ) { vec2 q = uACam.xz + rd.xz * t; float l = clamp( log2( t * t / hs * 2.5e-5 ), 0.0, 7.0 ), cu = aCumulusLod( q, uACloud.x, l ), a = smoothstep( 0.0, 0.45, cu ) * 0.8 * smoothstep( 41e3, 71e3, t );
+    if ( a > 0.002 ) { vec3 p = rd * t, up = aUpAt( p ), T; float mu = dot( up, K ), rel = clamp( ( cu - aCumulusLod( q + K.xz * 420.0, uACloud.x, l ) ) * 1.2, - 0.55, 0.45 ); vec3 lk = EK * aLight( hs, mu ) / A_PI * uASun.w, am = aSkyE( dot( up, uASun.xyz ) ) * uASunE.rgb / A_PI, c = lk * ( 0.62 * max( mu, 0.0 ) + 0.22 * smoothstep( - 0.05, 0.25, mu ) ) * ( 1.0 + rel ) + am * 0.85;
+      c = mix( c, lk * 0.35 + am * 0.6, 0.6 ); if ( uACloud.x > 1.2 ) c = uAOver.rgb; vec3 S = aAir( gl_FragCoord.xy * uARes.xy, p, T ); o += vec4( ( c * T + S ) * a, a ) * ( 1.0 - o.a ); } }
+  if ( uSyn.y > 0.0 && o.a < 0.98 ) { float tc = aShell( h0, rd.y, 9200.0 ).y; vec3 p = rd * tc; vec2 c = uACam.xz + p.xz; vec4 a = texture2D( tCloud, c / 393216.0 ), b = texture2D( tCloud, c.yx / 90112.0 + 0.3 ); float f = clamp( a.b * ( 0.45 + 0.75 * b.b + 0.35 * b.a ) * uSyn.y, 0.0, 1.0 ) * 0.75;
+    if ( f > 0.003 ) { vec3 up = aUpAt( p ), T, lk = EK * aLight( 9200.0, dot( up, K ) ), am = aSkyE( dot( up, uASun.xyz ) ) * uASunE.rgb / A_PI, S = aAir( gl_FragCoord.xy * uARes.xy, p, T ); o += vec4( ( ( lk * ( aHG( dot( rd, K ), 0.72 ) * 0.9 + 0.14 ) + am * 0.7 ) * T + S ) * f, f ) * ( 1.0 - o.a ); } }
+  gl_FragColor = o; }`;
 export function createClouds(ctx, vol) {
   const { renderer, camera } = ctx, mk = () => new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, depthBuffer: false }), T = [mk(), mk()]; let flip = 0, n = 0, warm = 0; const last = { x: 0, y: 0, z: 0 }, vp = new THREE.Matrix4(), m4 = new THREE.Matrix4(), size = new THREE.Vector2();
   const syn = new THREE.Vector4(.3, .5, 0, 0), u = { ...A, tVol: { value: vol }, tPrev: { value: null }, uCamM: { value: new THREE.Matrix3() }, uPrj: { value: new THREE.Vector4() }, uJit: { value: new THREE.Vector4() }, uPrevVP: { value: new THREE.Matrix4() }, uMove: { value: new THREE.Vector4() }, uSizeH: { value: 450 } };
   const pass = new Pass(`#define CSTEPS ${ctx.mobile ? 34 : 80}\n` + MARCH, u), cu = { ...A, tVolume: { value: null }, uSyn: { value: syn } };
   const mesh = new THREE.Mesh(fullscreenTriangle, new THREE.ShaderMaterial({ vertexShader: RAY_VERTEX, fragmentShader: 'precision highp float;\n' + COMP, uniforms: cu, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })); mesh.frustumCulled = false; mesh.renderOrder = -900; mesh.name = 'clouds'; ctx.scene.add(mesh);
+  const low = ctx.mobile && !ctx.query.has('fullsky') ? mesh.clone() : null; if (low) { low.material = mesh.material.clone(); Object.assign(low.material, { vertexShader: LOW_VERTEX, fragmentShader: 'precision highp float;\n' + LOW, uniforms: cu }); low.name = 'clouds low'; low.visible = false; ctx.scene.add(low); }
   return { mesh, syn, vol, reset() { warm = 0; }, render(scale = .5) {
+    if (low) { low.visible = camera.position.y < A.uACloud.value.y - 60; mesh.visible = !low.visible; }
     if (camera.position.y > 46e3) { warm = 0; return; } renderer.getDrawingBufferSize(size); const w = Math.max(8, Math.round((ctx.renderSize?.x || size.x) * scale)), h = Math.max(8, Math.round((ctx.renderSize?.y || size.y) * scale)); if (T[0].width !== w || T[0].height !== h) { T.forEach(t => t.setSize(w, h)); warm = 0; }
     const P = camera.projectionMatrix.elements, o = ctx.origin, x = camera.position.x + o.x, y = camera.position.y, z = camera.position.z + o.z; u.uCamM.value.setFromMatrix4(camera.matrixWorld); u.uPrj.value.set(1 / P[0], 1 / P[5], P[8], P[9]);
     u.uSizeH.value = h; u.uMove.value.set(x - last.x, y - last.y, z - last.z, 0); if (Math.hypot(x - last.x, y - last.y, z - last.z) > Math.max(4000, y * .3)) warm = 0; n++; const keep = warm ? Math.min(.93, warm / (warm + 1)) : 0; u.uJit.value.set(keep, n * .61803 % 1, ((n * .7549) % 1 - .5) / w, ((n * .5698) % 1 - .5) / h); warm++;

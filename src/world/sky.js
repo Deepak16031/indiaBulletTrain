@@ -39,6 +39,13 @@ void main() {
     else if ( uStar.y > 0.0 ) b += stars( rd ) * uStar.y;
     L += b * T; }
   gl_FragColor = vec4( min( L, vec3( 14000.0 ) ), 1.0 ); }`;
+// The same sky for a phone near the ground by day: the table and the sun, no loops, no stars, no moon. A phone paints it a good deal faster (measured on an iPhone)
+const SKYLOW = `${LIB}
+varying vec3 vRay; uniform sampler2D tSky; uniform vec4 uAz, uStar;
+void main() { vec3 rd = normalize( vRay ); float h0 = max( uACam.y, 0.5 ), hz = - acos( clamp( A_R / ( A_R + h0 ), 0.0, 1.0 ) ), el = asin( clamp( rd.y, - 1.0, 1.0 ) ), az = atan( rd.z, rd.x ) - uAz.x; az = mod( az + A_PI, 2.0 * A_PI ) - A_PI;
+  vec2 u = vec2( 0.5 + 0.5 * sign( az ) * sqrt( abs( az ) / A_PI ), sqrt( clamp( ( el - hz ) / ( A_PI * 0.5 - hz ), 0.0, 1.0 ) ) ); vec3 L = texture2D( tSky, ( u * vec2( 255.0, 143.0 ) + 0.5 ) / vec2( 256.0, 144.0 ) ).rgb;
+  float s = length( rd - uASun.xyz ) / 0.00465; if ( s < 2.0 && el > hz ) { float px = uStar.x / 0.0047, w = 1.0 - smoothstep( 1.0 - px, 1.0 + px, s ), v = sqrt( max( 1.0 - s * s, 0.0 ) ); L += w * uASunE.rgb * 3200.0 * ( 0.4 + 0.6 * pow( vec3( v ), vec3( 0.45, 0.6, 0.8 ) ) ) * aTrans( h0, rd.y ); }
+  gl_FragColor = vec4( min( L, vec3( 14000.0 ) ), 1.0 ); }`;
 const ENV = `${LIB}
 varying vec3 vWorldDirection;
 void main() { vec3 rd = normalize( vWorldDirection ), T; float mu = uASun.y; vec3 E = uASunE.rgb * ( aLight( 0.0, mu ) * max( mu, 0.0 ) * uASun.w + aSkyE( mu ) * mix( 0.3, 1.0, uASun.w ) ) + uAMoonE.rgb * ( 0.12 + max( uAMoon.y, 0.0 ) * 0.6 ) + uACam.w;
@@ -54,6 +61,7 @@ export async function create(ctx) {
   const az = { value: new THREE.Vector4() }, viewRT = new THREE.WebGLRenderTarget(256, 144, { type: THREE.HalfFloatType, depthBuffer: false }), view = new Pass(VIEW, { ...A, uAz: az });
   const star = { value: new THREE.Vector4(.001, 0, 0, 0) }, cel = { value: new THREE.Matrix3() };
   const sky = new THREE.Mesh(fullscreenTriangle, new THREE.ShaderMaterial({ vertexShader: RAY_VERTEX, fragmentShader: 'precision highp float;\n' + SKY, depthWrite: false, toneMapped: false, uniforms: { ...A, tSky: { value: viewRT.texture }, uAz: az, uStar: star, uCel: cel } })); sky.frustumCulled = false; sky.renderOrder = 900; sky.name = 'sky'; scene.add(sky);
+  const low = ctx.mobile && !ctx.query.has('fullsky') ? sky.clone() : null; if (low) { low.material = new THREE.ShaderMaterial({ vertexShader: RAY_VERTEX, fragmentShader: 'precision highp float;\n' + SKYLOW, depthWrite: false, toneMapped: false, uniforms: sky.material.uniforms }); low.name = 'sky low'; low.visible = false; scene.add(low); }
   const light = new KeyLight(ctx.quality.shadows); scene.add(light); ctx.sun = light; const sh = light.shadow; sh.origin = ctx.origin; sh.camera.coordinateSystem = camera.coordinateSystem;
   const air = makeAir(renderer, camera), clouds = createClouds(ctx, vol), rain = createRain(ctx);
   // ---- environment map: one source cube, then one prefiltered level per frame, then swap
@@ -102,6 +110,7 @@ export async function create(ctx) {
     // stars turn about the celestial pole; pixel size keeps them sharp at any field of view
     q1.setFromAxisAngle(X, -(PI / 2 - 21.1 * PI / 180)); q2.setFromAxisAngle(Y, H); m4.makeRotationFromQuaternion(q2.multiply(q1)); cel.value.setFromMatrix4(m4);
     const px = 2 * Math.tan(camera.fov * PI / 360) / (ctx.renderSize?.y || innerHeight); star.value.set(px * .95, lerp(.055 * ss(-.08, -.28, sun.y) * lerp(1, .25, ss(.3, 1.2, w[0])), .27, orbit), 0, 0);
+    if (low) { low.visible = alt < 3e4 && star.value.y === 0 && moon.y < -.02; sky.visible = !low.visible; }
     az.value.x = Math.atan2(sun.z, sun.x); const time = ctx.time || ((k, f) => f()); if (alt < 41000) time('skylut', () => view.render(renderer, viewRT)); u('uARes').set(1 / (ctx.renderSize?.x || renderer.domElement.width), 1 / (ctx.renderSize?.y || renderer.domElement.height), 0, 0); time('air', air); time('clouds', () => clouds.render(ctx.quality.cloudScale || .42)); globe.update(); rain.update(dt, w[7], sun, G);
     // environment map follows the light; above the air it is lit by a fixed high sun and scaled per fragment instead
     const eu = u('uAEnv'), ref = orbit > .5 ? .55 : sun.y, ek = [ref, orbit > .5 ? 0 : Math.atan2(sun.z, sun.x), w[4], bakedHaze]; eu.y = w[6];
