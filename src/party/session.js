@@ -100,7 +100,7 @@ export function makeSession({ table, api = API, wsBase } = {}) {
   async function toSolo(why) {
     const me = ++gen, w = want; closeSocket(); if (!w) return; let E; try { E = await import('./engine.js'); } catch (e) { console.error('party engine', e); want = null; return status('off', 'broken'); } if (me !== gen) return;
     const pid = 'solo' + rider.key.slice(0, 20), dep = tripOf(nowLocal()); S.skew = 0; best = Infinity; st.mode = 'solo'; st.why = why; st.kind = 'solo';
-    const state = E.create({ seed: crypto.getRandomValues(new Uint32Array(1))[0], dep, kind: 'pub', cap: 6, voice: false, solo: true });
+    const state = E.create({ seed: crypto.getRandomValues(new Uint32Array(1))[0], dep, kind: 'pub', cap: 6, voice: false });
     let tr = null; const apply = ev => { const now = nowLocal(), at = state.tl && spotAt(tr, now); return E.apply(state, ev, now, state.tl ? at ? { [pid]: at } : {} : undefined); }; // as server/coach.js does it
     const deliver = out => { for (const o of out) if (o.to === '*' || o.to === pid || Array.isArray(o.to) && o.to.includes(pid)) hear(JSON.parse(JSON.stringify(o.m))); plan(); };
     const plan = () => { clearTimeout(timer); if (!solo || me !== gen) return; const d = E.due(state); if (d !== Infinity) timer = setTimeout(() => { if (me === gen) deliver(apply({ t: 'tick' })); }, Math.min(2 ** 31 - 1, Math.max(0, (d - nowLocal()) * 1000 + 5))); };
