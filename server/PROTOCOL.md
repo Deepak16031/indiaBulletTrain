@@ -76,7 +76,7 @@ The hiccup game (private parties and the solo coach). Its messages are the engin
 
 | To | `ev` |
 |---|---|
-| everybody aboard | `open`, `play`, `sum` `{ tl }`: a phase begins, with the whole public round. `in { in }`, `left { seat }`, `tt { tt }`, `over`. `hic { seat }`, the same bytes real or fake. `go { seat, x0, z0, x, z, v, at, to }`: a simulated player walks. `ring { seat, until }`, then `off { seat, why }`, `valid { seat }` or `caught { seat, line }`. `excuse { seat, pick }`, `bolt { seat, until }`, `whistle { coach, until }`, `block { seat, gate, until }` |
+| everybody aboard | `open`, `play`, `sum` `{ tl }`: a phase begins, with the whole public round. `in { in }`, `left { seat }`, `tt { tt }`, `over`. `hic { seat }`, the same bytes real or fake. `go { seat, x0, z0, x, z, v, at, to }`: a simulated player walks. `ring { seat, until }`, then `off { seat, why }` (`ran`, `bolt`, `door` or `left`; it says nothing about tickets), `valid { seat }` or `caught { seat, line }`. `excuse { seat, pick }`, `bolt { seat, until }`, `whistle { coach, until }`, `block { seat, gate, until }` |
 | the riders of the round | `stamp { seat, coach }` |
 | everybody in that coach, and the TT | `pass { coach }`: a ticket changed hands there. No names before the summary |
 | one player | `you { you }`: their own part, always whole; only a rider's says who has no ticket. `flash { coach }`: to the TT |
