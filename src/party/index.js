@@ -10,6 +10,7 @@ import { makeStatue } from './statue.js';
 import { nameOf, BOTS, find } from './content.js';
 import { showCode } from './id.js';
 import { makeTrainPlan } from './trainplan.js';
+import { makeTicketless } from './ticketless.js';
 import { NAMES } from '../ui/names.js';
 import { graphicsPanel } from '../ui/panels.js';
 let one = null;
@@ -22,7 +23,7 @@ async function build(ctx, api, { table }) {
   const talk = makeTalk({ session, onDuck: k => api.duck?.(k), onRecord: k => api.record?.(k) });
   // ---- the coach in 3D: asked for when somebody boards, and everything waits politely until it is there
   let coach = null, asked = null, seat = 0, want = 'seat', people = [], mine = null; const places = new Map(); // where the others were last told to be, for a coach that is still loading
-  const loadCoach = () => asked ||= coachFor(ctx).then(c => { coach = window.COACH = c; c.session = session; /* for the checks in tools/ */ c.on(m => { mine = m; session.send({ t: 'mv', ...m }); }); c.onPerson = s => party.person(s); plan.wire(c); if (seat) { c.enter(seat); c.setPeople(people); for (const [s, m] of places) c.place(s, m, true); } return c; }).catch(e => { console.error('coach', e); asked = null; return null; });
+  const loadCoach = () => asked ||= coachFor(ctx).then(c => { coach = window.COACH = c; c.session = session; /* for the checks in tools/ */ c.on(m => { mine = m; session.send({ t: 'mv', ...m }); }); c.onPerson = s => { if (!tl.tap(s)) party.person(s); }; plan.wire(c); if (seat) { c.enter(seat); c.setPeople(people); for (const [s, m] of places) c.place(s, m, true); } return c; }).catch(e => { console.error('coach', e); asked = null; return null; });
     const stage = { setPeople(list) { people = list; coach?.setPeople(list); }, speak(s, level) { coach?.speak(s, level); }, tag(s, out) { if (coach && D.mode === 'window') return coach.tag(s, out); out.visible = false; return out; }, act(kind, s) { coach?.act(kind, s); }, stick(x, y) { coach?.stick(x, y); }, move(k) { if (!seat) return; coach?.act(k, seat); session.send({ t: 'em', k }); } };
   // ---- what the interface may ask of the site
   async function ride() { if (!ctx.train) await ctx.need?.('train'); const T = ctx.train; if (T && !T.live) T.join(); return T; }
@@ -34,11 +35,11 @@ async function build(ctx, api, { table }) {
     graphics: () => looks ||= graphicsPanel(ctx),
     aboard: () => crowd,
     async view(v) { want = v; if (!seat) return; /* nobody aboard: the rider's own train is left alone */ const T = await ride(); if (!T || !seat) return; if (v === 'cab') return api.mode('cab'); if (v === 'outside') return api.mode('chase'); if (v === 'drone') return api.mode('drone'); loadCoach(); api.mode('window'); },
-    toast: t => api.toast?.(t), sound: k => api.sound?.(k), dance: on => api.dance?.(on), souvenir: () => api.souvenir(), narrow: () => innerWidth < 760,
+    toast: t => api.toast?.(t), sound: (k, vol) => api.sound?.(k, vol), dance: on => api.dance?.(on), souvenir: () => api.souvenir(), narrow: () => innerWidth < 760,
     async share(o) { try { if (navigator.share) { await navigator.share(o); return 'shared'; } } catch (e) { if (e?.name === 'AbortError') return 'no'; } try { await navigator.clipboard.writeText(o.url || o.text); api.toast?.('Link copied'); return 'copied'; } catch { return 'no'; } },
     train() { const T = ctx.train, n = T?.next?.(); return { kmh: T ? Math.round(T.v * 3.6) : 0, next: n ? { id: n.id, name: NAMES[n.id]?.en || n.id, eta: T.live ? T.eta : null, d: n.d } : null, dwell: T?.dwell || 0 }; },
   };
-  host.playing = () => !!game?.busy && !st.you?.role; const calls = makeCalls({ session, host, stage }), whoIs = s => { const p = st.seats.find(q => q.seat === s); return !p ? '' : p.sim ? find(BOTS, p.bot)?.name || 'a passenger' : p.name?.text || nameOf(p.name?.title, p.name?.tag); }, game = makeStatue({ session, host, coach: () => coach, nameOf: whoIs }), plan = makeTrainPlan({ session, host, coach: () => coach, nameOf: whoIs }), party = makeParty({ session, host, stage, talk, mount: ui, calls, game, train: plan });
+  host.playing = () => !!game?.busy && !st.you?.role || !!tl?.playing; host.ticketless = () => !!tl?.busy; const calls = makeCalls({ session, host, stage }), whoIs = s => { const p = st.seats.find(q => q.seat === s); return !p ? '' : p.sim ? find(BOTS, p.bot)?.name || 'a passenger' : p.name?.text || nameOf(p.name?.title, p.name?.tag); }, game = makeStatue({ session, host, coach: () => coach, nameOf: whoIs }), plan = makeTrainPlan({ session, host, coach: () => coach, nameOf: whoIs }), tl = makeTicketless({ session, host, stage, coach: () => coach, nameOf: whoIs }), party = makeParty({ session, host, stage, talk, mount: ui, calls, game, train: plan, tl }); host.plan = plan;
   party.on?.('open', () => { if (!seat) count(); });
   party.on?.('close', () => { if (!seat && location.hash.startsWith('#party')) address(''); });
   // ---- boarding and leaving
@@ -56,5 +57,5 @@ async function build(ctx, api, { table }) {
   session.on('stamp', () => { api.sound?.('stamp'); if (seat) stage.act('stamp', seat); });
   let acc = 0, sign = 1;
   return { session, talk, get aboard() { return !!seat; }, open: code => party.open(code), back: () => party.back(), note: t => party.note(t), close() { party.close(); },
-    update(dt) { party.update?.(dt); plan.update(); calls.update?.(dt); if (coach) coach.covered = !!(calls.busy || game.busy); coach?.update?.(dt); game.update(dt); if (!seat) return; acc += dt; sign += dt; if (sign > 1 && coach) { sign = 0; const T = ctx.train, n = T?.next?.(), e = n && T.live ? T.eta : null; coach.sign({ line: T?.dwell > 0 && n ? NAMES[n.id]?.en || 'Line 508' : n ? `Next: ${NAMES[n.id]?.en || n.id}` : 'Line 508', small: `${Math.round((T?.v || 0) * 3.6)} km/h`, at: T ? T.s / ctx.line.length : 0, e }); } if (acc > .1 && talk.listening) { acc = 0; for (const [s, p] of talk.peers) stage.speak(s, p.speaking ? Math.max(.25, p.level) : 0); stage.speak(seat, talk.speaking ? Math.max(.25, talk.level) : 0); } } };
+    update(dt) { party.update?.(dt); plan.update(); calls.update?.(dt); if (coach) coach.covered = !!(calls.busy || game.busy || tl.card); tl.update(dt); coach?.update?.(dt); game.update(dt); if (!seat) return; acc += dt; sign += dt; if (sign > 1 && coach) { sign = 0; const T = ctx.train, n = T?.next?.(), e = n && T.live ? T.eta : null; coach.sign({ line: T?.dwell > 0 && n ? NAMES[n.id]?.en || 'Line 508' : n ? `Next: ${NAMES[n.id]?.en || n.id}` : 'Line 508', small: `${Math.round((T?.v || 0) * 3.6)} km/h`, at: T ? T.s / ctx.line.length : 0, e }); } if (acc > .1 && talk.listening) { acc = 0; for (const [s, p] of talk.peers) stage.speak(s, p.speaking ? Math.max(.25, p.level) : 0); stage.speak(seat, talk.speaking ? Math.max(.25, talk.level) : 0); } } };
 }
