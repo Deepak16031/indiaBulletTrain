@@ -1,6 +1,7 @@
 // The train: an 8-car B28-type set that follows the alignment car by car, with simple traction physics.
 import * as THREE from 'three';
 import { mergeByMaterial } from './stations.js';
+import { castsIn } from './atmo_shadow.js';
 import { turn } from '../core/turns.js';
 import { eggList } from './cockpit_list.js';
 import { makeTimetable } from '../core/timetable.js';
@@ -58,19 +59,19 @@ export async function create(ctx) {
       if (paint) q.fragmentShader = q.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{ float sk = 0.5 + 0.5 * sin( vTp.z * 7.3 + sin( vTp.z * 2.1 ) * 2.0 ) * sin( vTp.z * 1.7 + 1.0 ); diffuseColor.rgb *= 1.0 - ( ( 1.0 - smoothstep( 0.3, 1.55, vTp.y ) ) * ( 0.13 + 0.05 * sk ) + smoothstep( 3.25, 3.75, vTp.y ) * ( 0.07 + 0.03 * sk ) ) * vec3( 0.8, 1.0, 1.25 ); }'); };
     k.customProgramCacheKey = () => 'train' + (win ? 'w' : paint ? 'p' : lamp ? m.name : ''); dressed.set(id, k); return k; };
   const made = {}, lite = ctx.mobile, shades = {};
-  // On a phone the shadow of a car is cast by its simple shape: one mesh that is only ever drawn into the shadow map (in the picture it has nothing to draw)
+  // In the wide shadow map, and on a phone in both, the shadow of a car is cast by its simple shape: one mesh that is only ever drawn into the shadow map (in the picture it has nothing to draw)
   const shade = (name, l1) => { const g = shades[name] ||= (() => { const k = l1.clone(), one = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); k.position.set(0, 0, 0); k.rotation.set(0, 0, 0); k.traverse(o => { if (o.isMesh) o.material = one; }); const w = new THREE.Group(); w.add(k); const q = mergeByMaterial(w).children[0].geometry; q.setDrawRange(0, 0); return q; })();
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); m.name = 'shade'; m.castShadow = true; m.onBeforeShadow = () => g.setDrawRange(0, Infinity); m.onAfterShadow = () => g.setDrawRange(0, 0); return m; };
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); m.name = 'shade'; m.castShadow = true; m.onBeforeShadow = (r, o, c, sc) => { if (lite || sc.right > 420) g.setDrawRange(0, Infinity); }; m.onAfterShadow = () => g.setDrawRange(0, 0); return m; };
   function fallback(lead) { const g = new THREE.Group(), b = new THREE.Mesh(new THREE.BoxGeometry(3.35, 2.9, 24.5), ctx.mat('train_white')); b.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(72).fill(1), 3)); b.position.y = 2.2; g.add(b); return g; }
   function car(i) { const g = new THREE.Group(), name = i === 0 || i === CARS - 1 ? 'car_lead' : (i === 2 || i === 5) && node('car_mid_panto') ? 'car_mid_panto' : 'car_mid', src = node(name), l1 = node(name + '_lod1'), l2 = node(name + '_lod2'); const lod = new THREE.LOD();
     // full detail with turning wheels up close; one merged mesh per material beyond 70 m
     const built = key => made[key + name] ||= (() => { const k = new THREE.Group(), m = src.clone(), b = key === 'near' ? node('bogie') : node('bogie_lod1') || node('bogie'); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); k.add(m); const wheels = [];
       if (b) for (const z of name === 'car_lead' ? [-9.4, 7.9] : [-8.75, 8.75]) { const q = b.clone(); q.position.set(0, 0, z); k.add(q); if (key === 'near') for (const w of q.children.filter(o => /^anim_wheel/.test(o.name))) { const keep = w.clone(); keep.position.z += z; wheels.push(keep); w.removeFromParent(); } }
       const out = mergeByMaterial(k); for (const w of wheels) out.add(w); return out; })();
-    if (src) { lod.addLevel(built('near').clone(), 0); lod.addLevel(built('mid').clone(), lite ? 30 : 70); if (l1) lod.addLevel(l1.clone(), lite ? 75 : 260); if (l2) lod.addLevel(l2.clone(), lite ? 700 : 1500); } else lod.addLevel(fallback(), 0); g.add(lod); g.traverse(o => { if (o.isMesh) { o.castShadow = !/^anim_wheel/.test(o.name) && !/^anim_wheel/.test(o.parent?.name || '') && !/^(light_|steel)/.test(o.material.name); o.material = dress(o.material, i); o.receiveShadow = true; } }); if (lite && l1) { lod.traverse(o => { o.castShadow = false; }); g.add(shade(name, l1)); } return g; }
+    if (src) { lod.addLevel(built('near').clone(), 0); const C = ctx.quality.cars; lod.addLevel(built('mid').clone(), C[0]); if (l1) lod.addLevel(l1.clone(), C[1]); if (l2) lod.addLevel(l2.clone(), C[2]); } else lod.addLevel(fallback(), 0); g.add(lod); g.traverse(o => { if (o.isMesh) { o.castShadow = !/^anim_wheel/.test(o.name) && !/^anim_wheel/.test(o.parent?.name || '') && !/^(light_|steel)/.test(o.material.name); o.material = dress(o.material, i); o.receiveShadow = true; } }); if (l1) { lod.traverse(o => { if (lite) o.castShadow = false; else if (o.isMesh && o.castShadow) castsIn(o, 0); }); g.add(shade(name, l1)); } return g; }
   const sets = []; function makeSet() { const s = { root: new THREE.Group(), cars: [], wheels: [] }; for (let i = 0; i < CARS; i++) { const g = car(i); if (i === CARS - 1) g.userData.flip = true; g.traverse(o => { if (/^anim_wheel/.test(o.name)) { o.userData.dir = i === CARS - 1 ? -1 : 1; s.wheels.push(o); } }); s.root.add(g); s.cars.push(g); } root.add(s.root); sets.push(s); return s; }
   for (const i of [0, 1, 2]) { await turn(); car(i); } await turn(); // the three kinds of car are merged in different frames; makeSet() then only copies them
-  const main = makeSet(); let other = null;
+  const main = makeSet(); let other = null; ctx.bus.on('graphics', () => { for (const s of sets) for (const g of s.cars) g.traverse(o => { if (o.isLOD) for (let i = 1; i < o.levels.length; i++) o.levels[i].distance = ctx.quality.cars[i - 1]; }); });
   // Light from the windows on the deck beside the train: one instanced strip that is added to the picture. No light, no shadow, one draw call, and only at night.
   // +x of a strip is the side of the other track, whose slab stands half a metre higher than the deck. aSpan: where the saloon windows begin and end along the car, and their phase
   const spill = (() => { const P = [], I = [], quad = (x0, x1, y) => { const n = P.length / 3; P.push(x0, y, -12.4, x1, y, -12.4, x1, y, 12.4, x0, y, 12.4); I.push(n, n + 2, n + 1, n, n + 3, n + 2); }; quad(-5.4, -1.44, -.705); quad(1.44, 3.37, -.705); quad(3.4, 5.6, -.2); quad(5.63, 6.9, -.705);

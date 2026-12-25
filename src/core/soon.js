@@ -11,5 +11,5 @@ export const thin = !!net?.saveData || /2g|3g/.test(net?.effectiveType || ''); /
 export function stepsFor({ hash, search }) {
   const id = decodeURIComponent(hash.slice(1));
   if (/^(today|ride|cab|window|nose|track|drone)$/.test(id)) return ['train']; if (/^party(=|$)/.test(id)) return ['train', 'party'];
-  if (id && !/^(line|progress|places|sky|about|timeline|first)$/.test(id)) return ['place']; return thin ? ['map'] : /[?&](live|calm)\b/.test(search) ? ['map', 'train'] /* these pages have no party */ : ['map', 'train', 'party'];
+  if (id && !/^(line|progress|places|sky|about|graphics|timeline|first)$/.test(id)) return ['place']; return thin ? ['map'] : /[?&](live|calm)\b/.test(search) ? ['map', 'train'] /* these pages have no party */ : ['map', 'train', 'party'];
 }

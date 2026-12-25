@@ -62,6 +62,11 @@ Then, with the world on screen: track kit, train, life, one after another. `?sho
 **The loading picture** (`src/ui/loader.js`) is a classic script at the top of `<body>`, with its own styles, so that it moves before anything else has arrived. It draws in a worker and stays smooth while the page is busy (without OffscreenCanvas it draws on the page). The title counts from Line 0 to Line 508. `startLoader({ font })` gives `progress(0..1, label)` and `finish(route)`.
 `src/ui/opening.js` feeds it from `net.js`, and offers to load the page again when a download has failed. When the world has drawn its first picture, `ui.js` calls `LOADER.open(points)` with the line's place on the screen, and the loader's track bends into exactly that shape. Its jokes and figures are in `LINES`: keep them true.
 
+**The graphics setting** (`src/core/graphics.js`): Quality, Balanced and Performance. Its table holds every number that differs between them, for computers and phones; do not add such numbers elsewhere. `ctx.quality` is the row in use, changed in place, so read it when you draw. Listen to `graphics` on `ctx.bus` only where something has to be rebuilt; it is sent at the start of a picture.
+- A computer starts with Quality and a phone with Balanced, both at a steady 30 on the train. Whoever cannot hold that goes down a mode, and later tries again at most twice. A chosen mode stays; then only the resolution gives way. The choice is `line508-graphics` in localStorage (`~balanced`: came down to it, not chosen). `?gfx=quality` is for one visit.
+- Shadow maps draw only what reaches them: `castsIn(mesh, 0 | 1)` in `src/world/atmo_shadow.js` puts a mesh in the close or the wide one. In the coach, `own` leaves only the coach's own shadows.
+- `node tools/graphics-check.mjs` counts triangles, calls and pixels of each mode in five views, changes modes live and feeds the governor slow pictures. `node tools/pace-check.mjs` checks the steady 30.
+
 **Losing the GPU.** `src/core/context.js` handles a lost WebGL context. A module that bakes something only the GPU holds must put a function that rebuilds it in `ctx.restore`.
 
 ## Time and sound

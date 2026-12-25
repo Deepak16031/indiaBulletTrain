@@ -48,17 +48,17 @@ async function background() {
 }
 ctx.bus.on('place', () => { if (staged) for (const k of ['track', 'life']) ctx.need(k); }); // somebody goes there now
 
-function resize() { const w = innerWidth, h = innerHeight; ctx.renderer.setPixelRatio(ctx.baseDpr ??= ctx.quality.dpr); /* the scaler lowers quality.dpr; the canvas keeps its size */ ctx.renderer.setSize(w, h, false); ctx.camera.aspect = w / h; ctx.camera.updateProjectionMatrix(); ctx.bus.emit('resize', [w, h]); }
+function resize() { const w = innerWidth, h = innerHeight; ctx.renderer.setPixelRatio(ctx.baseDpr = ctx.gfx.fit()); /* the scaler lowers quality.dpr; the canvas keeps its size */ ctx.renderer.setSize(w, h, false); ctx.camera.aspect = w / h; ctx.camera.updateProjectionMatrix(); ctx.bus.emit('resize', [w, h]); }
 addEventListener('resize', resize);
 let last = 0, cost = 0, basic, stillAt = 0, odd = false; const seenFrom = new THREE.Matrix4(); addEventListener('pointerdown', () => { stillAt = last; }, { capture: true, passive: true });
 // A phone rests while nobody touches it and the view stands still, or only drifts: every second frame is left out, for the battery and the heat
 function resting(now) { const a = ctx.camera.matrixWorld.elements, b = seenFrom.elements, far = 2e-3 * Math.max(5, Math.abs(ctx.director.alt || 0)); let turn = 0, go = 0; for (let i = 0; i < 11; i++) turn = Math.max(turn, Math.abs(a[i] - b[i])); for (let i = 12; i < 15; i++) go = Math.max(go, Math.abs(a[i] - b[i])); seenFrom.copy(ctx.camera.matrixWorld); if (turn > 1.5e-3 || go > far) stillAt = now; return now - stillAt > 4000 && (odd = !odd); }
 function loop(now) {
-  requestAnimationFrame(loop); if (ctx.paused || (ctx.pace > 1 ? now - last < 28 : ctx.mobile && resting(now))) return; /* a steady 30 on any display: 60, 90 or 120 Hz */ if (ctx.urgent && cost > 14 && now - last < Math.min(100, cost * 3)) return; // somebody waits for the train on a slow machine: drawing without a pause leaves no time for loading (22 s instead of 2)
-  const dt = Math.min(.1, (now - last) / 1000 || 0), t = performance.now(); last = now; frame(dt); cost += (performance.now() - t - cost) * .2;
+  requestAnimationFrame(loop); const early = ctx.gfx.skip(now, last); if (ctx.paused || early || ctx.pace < 2 && ctx.mobile && resting(now)) return; if (ctx.urgent && cost > 14 && now - last < Math.min(100, cost * 3)) return; // somebody waits for the train on a slow machine: drawing without a pause leaves no time for loading (22 s instead of 2)
+  const dt = Math.min(.1, (now - last) / 1000 || 0), t = performance.now(); ctx.gfx.measure(now - last); last = now; frame(dt); cost += (performance.now() - t - cost) * .2;
 }
 let skyAt = 0; ctx.frames = 0;
-function frame(dt) { ctx.frames++;
+function frame(dt) { ctx.frames++; ctx.gfx.turn();
   if (ctx.skyLive && ctx.clock.t - skyAt > 20) { skyAt = ctx.clock.t; ctx.env.hour = indiaHour(); ctx.bus.emit('hour', ctx.env.hour); }
   ctx.clock.t += dt; ctx.uniforms.uTime.value = ctx.clock.t % 4096; ctx.uniforms.uDate.value = ctx.clock.date; ctx.uniforms.uNight.value = ctx.env.night; ctx.renderer.info.reset();
   if (mods.train?.move) try { mods.train.move(dt); } catch (e) { if (!mods.train.badMove) { mods.train.badMove = 1; ctx.errors.push(`train.move: ${e.message}`); } }

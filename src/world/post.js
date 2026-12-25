@@ -7,17 +7,17 @@ float vz( float d ) { return - uZ.y / ( ( uZ.z > 0.5 ? d : d * 2.0 - 1.0 ) + uZ.
 vec3 vpos( vec2 uv, float z ) { return vec3( ( uv * 2.0 - 1.0 + uPrj.zw ) * uPrj.xy * - z, z ); }
 float ign( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
 `;
-// Horizon-based occlusion, two slices of five steps each way, near range only; output r = visibility, g = linear depth
-const AO = `${COMMON} uniform sampler2D tDepth; uniform vec4 uAo; // radius, fade distance, full-res texel
+// Horizon-based occlusion, two or three slices of four to six steps each way (uFine), near range only; output r = visibility, g = linear depth
+const AO = `${COMMON} uniform sampler2D tDepth; uniform vec4 uAo; uniform vec2 uFine; // radius, fade distance, full-res texel
 float dz( vec2 uv ) { return vz( texture2D( tDepth, uv ).r ); }
 void main() { ivec2 s = textureSize( tDepth, 0 ); vec2 uv = ( floor( vUv * vec2( s ) ) + 0.5 ) / vec2( s ); float z = dz( uv ); if ( - z > uAo.y ) { gl_FragColor = vec4( 1.0, min( - z, 6e4 ), 0.0, 1.0 ); return; }
   vec3 P = vpos( uv, z ), V = normalize( - P ); vec2 e = uAo.zw; vec3 r = vpos( uv + vec2( e.x, 0.0 ), dz( uv + vec2( e.x, 0.0 ) ) ) - P, l = P - vpos( uv - vec2( e.x, 0.0 ), dz( uv - vec2( e.x, 0.0 ) ) ), t = vpos( uv + vec2( 0.0, e.y ), dz( uv + vec2( 0.0, e.y ) ) ) - P, b = P - vpos( uv - vec2( 0.0, e.y ), dz( uv - vec2( 0.0, e.y ) ) );
   vec3 N = normalize( cross( abs( r.z ) < abs( l.z ) ? r : l, abs( t.z ) < abs( b.z ) ? t : b ) ); float R = uAo.x * ( 1.0 + - z * 0.012 ), px = R / ( uPrj.y * - z ) * 0.5; px = min( px, 0.22 ); float vis = 0.0, n = ign( gl_FragCoord.xy ), m = fract( n * 7.13 + 0.37 );
   if ( px < e.y * 1.5 ) { gl_FragColor = vec4( 1.0, - z, 0.0, 1.0 ); return; }
-  for ( int k = 0; k < 2; k ++ ) { float a = ( float( k ) + n ) * 1.5707963; vec2 w = vec2( cos( a ), sin( a ) ); vec3 D = vec3( w, 0.0 ), ax = normalize( cross( D, V ) ), T = cross( V, ax ), pn = N - ax * dot( N, ax ); float pl = max( length( pn ), 1e-4 ), g = sign( dot( pn, T ) ) * acos( clamp( dot( pn, V ) / pl, - 1.0, 1.0 ) ); vec2 h = vec2( - 1.0 );
-    for ( int i = 0; i < 5; i ++ ) { float q = ( float( i ) + m ) / 5.0; q = q * q + e.y * 1.2 / px; vec2 o = w * vec2( uPrj.y / uPrj.x, 1.0 ) * q * px; for ( int j = 0; j < 2; j ++ ) { vec2 u = uv + ( j == 0 ? - o : o ); vec3 S = vpos( u, dz( u ) ) - P; float d = length( S ), c = dot( S, V ) / max( d, 1e-5 ); c = mix( c, - 1.0, smoothstep( 0.35, 1.0, d / R ) ); if ( j == 0 ) h.x = max( h.x, c ); else h.y = max( h.y, c ); } }
+  for ( int k = 0; k < 3; k ++ ) { if ( float( k ) >= uFine.x ) break; float a = ( float( k ) + n ) * 3.1415927 / uFine.x; vec2 w = vec2( cos( a ), sin( a ) ); vec3 D = vec3( w, 0.0 ), ax = normalize( cross( D, V ) ), T = cross( V, ax ), pn = N - ax * dot( N, ax ); float pl = max( length( pn ), 1e-4 ), g = sign( dot( pn, T ) ) * acos( clamp( dot( pn, V ) / pl, - 1.0, 1.0 ) ); vec2 h = vec2( - 1.0 );
+    for ( int i = 0; i < 6; i ++ ) { if ( float( i ) >= uFine.y ) break; float q = ( float( i ) + m ) / uFine.y; q = q * q + e.y * 1.2 / px; vec2 o = w * vec2( uPrj.y / uPrj.x, 1.0 ) * q * px; for ( int j = 0; j < 2; j ++ ) { vec2 u = uv + ( j == 0 ? - o : o ); vec3 S = vpos( u, dz( u ) ) - P; float d = length( S ), c = dot( S, V ) / max( d, 1e-5 ); c = mix( c, - 1.0, smoothstep( 0.35, 1.0, d / R ) ); if ( j == 0 ) h.x = max( h.x, c ); else h.y = max( h.y, c ); } }
     float h0 = g + max( - acos( clamp( h.x, - 1.0, 1.0 ) ) - g, - 1.5707963 ), h1 = g + min( acos( clamp( h.y, - 1.0, 1.0 ) ) - g, 1.5707963 ); vis += pl * 0.25 * ( - cos( 2.0 * h0 - g ) + cos( g ) + 2.0 * h0 * sin( g ) - cos( 2.0 * h1 - g ) + cos( g ) + 2.0 * h1 * sin( g ) ); }
-  gl_FragColor = vec4( mix( clamp( vis * 0.5, 0.0, 1.0 ), 1.0, smoothstep( uAo.y * 0.5, uAo.y, - z ) ), - z, 0.0, 1.0 ); }`;
+  gl_FragColor = vec4( mix( clamp( vis / uFine.x, 0.0, 1.0 ), 1.0, smoothstep( uAo.y * 0.5, uAo.y, - z ) ), - z, 0.0, 1.0 ); }`;
 const AOBLUR = `uniform sampler2D tA; uniform vec4 uD; void main() { vec2 c = texture2D( tA, vUv ).rg; float s = c.r, w = 1.0; for ( int i = - 3; i <= 3; i ++ ) { if ( i == 0 ) continue; vec2 q = texture2D( tA, vUv + uD.xy * float( i ) ).rg; float k = exp( - float( i * i ) * 0.12 ) * exp( - abs( q.g - c.g ) / ( 0.02 * c.g + 0.02 ) ); s += q.r * k; w += k; } gl_FragColor = vec4( s / w, c.g, 0.0, 1.0 ); }`;
 const DOWN = `uniform sampler2D tA; uniform vec4 uD; vec3 s( float x, float y ) { return min( texture2D( tA, vUv + vec2( x, y ) * uD.xy ).rgb, vec3( 9000.0 ) ); } float k( vec3 c ) { return uD.z > 0.5 ? 1.0 / ( 1.0 + max( c.r, max( c.g, c.b ) ) * uD.w ) : 1.0; }
 void main() { vec3 a = s( - 2., 2. ), b = s( 0., 2. ), c = s( 2., 2. ), d = s( - 2., 0. ), e = s( 0., 0. ), f = s( 2., 0. ), g = s( - 2., - 2. ), h = s( 0., - 2. ), i = s( 2., - 2. ), j = s( - 1., 1. ), l = s( 1., 1. ), m = s( - 1., - 1. ), n = s( 1., - 1. );
@@ -52,34 +52,14 @@ void main() { vec3 c = sharp( vUv );
   gl_FragColor = vec4( s, 1.0 ); }`;
 export async function create(ctx) {
   const { renderer, scene, camera, env, quality, mobile } = ctx, HF = THREE.HalfFloatType, rt = (o = {}) => new THREE.WebGLRenderTarget(8, 8, { type: HF, depthBuffer: false, ...o }), gl = renderer.getContext();
-  const samples = mobile || quality.dpr >= 1.5 ? 2 : 4, main = rt({ depthBuffer: true, samples, depthTexture: new THREE.DepthTexture(8, 8, THREE.FloatType) }); main.depthTexture.minFilter = main.depthTexture.magFilter = THREE.NearestFilter;
+  const samples = quality.samples || (quality.dpr >= 1.25 ? 2 : 4), main = rt({ depthBuffer: true, samples, depthTexture: new THREE.DepthTexture(8, 8, THREE.FloatType) }); main.depthTexture.minFilter = main.depthTexture.magFilter = THREE.NearestFilter;
   const N = 7, down = Array.from({ length: N }, () => rt()), up = Array.from({ length: N - 1 }, () => rt()), ao = [rt(), rt()], sh = [rt(), rt()], dofRT = rt(), meter = [rt({ type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), rt({ type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })]; meter.forEach(m => m.setSize(1, 1));
   const V4 = (...a) => ({ value: new THREE.Vector4(...a) }), T = (t = null) => ({ value: t }), prj = V4(), z = V4(), sun = V4();
-  const P = { ao: new Pass(AO, { uPrj: prj, uZ: z, uAo: V4(), tDepth: T(main.depthTexture) }), blur: new Pass(AOBLUR, { tA: T(), uD: V4() }), down: new Pass(DOWN, { tA: T(), uD: V4() }), up: new Pass(UP, { tA: T(), tB: T(), uD: V4() }), meter: new Pass(METER, { tA: T(), tB: T(), uD: V4() }), mask: new Pass(MASK, { tA: T(), tDepth: T(main.depthTexture), uSun: sun, uZ: z }), radial: new Pass(RADIAL, { tA: T(), uSun: sun, uD: V4() }), dof: new Pass(DOF, { uPrj: prj, uZ: z, tA: T(main.texture), tDepth: T(main.depthTexture), uF: V4() }),
+  const P = { ao: new Pass(AO, { uPrj: prj, uZ: z, uAo: V4(), uFine: { value: new THREE.Vector2(2, 5) }, tDepth: T(main.depthTexture) }), blur: new Pass(AOBLUR, { tA: T(), uD: V4() }), down: new Pass(DOWN, { tA: T(), uD: V4() }), up: new Pass(UP, { tA: T(), tB: T(), uD: V4() }), meter: new Pass(METER, { tA: T(), tB: T(), uD: V4() }), mask: new Pass(MASK, { tA: T(), tDepth: T(main.depthTexture), uSun: sun, uZ: z }), radial: new Pass(RADIAL, { tA: T(), uSun: sun, uD: V4() }), dof: new Pass(DOF, { uPrj: prj, uZ: z, tA: T(main.texture), tDepth: T(main.depthTexture), uF: V4() }),
     final: new Pass(FINAL, { uPrj: prj, uZ: z, tA: T(main.texture), tAO: T(), tBloom: T(up[0].texture), tMeter: T(), tShaft: T(sh[0].texture), tDof: T(dofRT.texture), tDepth: T(main.depthTexture), uExp: V4(), uMix: V4(), uSize: V4(), uGrade: V4(1.38, 1.0, 1.32, .009), uLift: V4(1, 1, 1, 0), uSeed: { value: 0 } }) };
-  let W = 0, H = 0, flip = 0, fresh = true, n = 0, last = 0; const base = quality.dpr, size = new THREE.Vector2(); ctx.renderSize = new THREE.Vector2(); quality.ao ??= !mobile; quality.shafts ??= true;
+  let W = 0, H = 0, flip = 0, fresh = true, n = 0; const size = new THREE.Vector2(); ctx.renderSize = new THREE.Vector2(); // the resolution inside the canvas follows quality.dpr, see core/graphics.js
   function resize() { renderer.getSize(size); const w = max(64, Math.round(size.x * quality.dpr)), h = max(64, Math.round(size.y * quality.dpr)); if (w === W && h === H) return; W = w; H = h; ctx.renderSize.set(w, h); main.setSize(w, h); let a = w, b = h; for (let i = 0; i < N; i++) { a = max(2, a >> 1); b = max(2, b >> 1); down[i].setSize(a, b); if (i < N - 1) up[i].setSize(a, b); } ao.forEach(t => t.setSize(w >> 1, h >> 1)); dofRT.setSize(w >> 1, h >> 1); sh.forEach(t => t.setSize(w >> 2, h >> 2)); fresh = true; }
   ctx.bus.on('resize', resize); resize(); ctx.restore.push(() => { fresh = true; }); // the exposure meter starts again
-  // Automatic resolution: the median of 45 frames decides. Over 20 ms the render scale drops a step at once; at a steady 17.5 ms or less it
-  // climbs back a step after a wait, and the wait doubles each time a climb had to be undone. The canvas keeps its size. Never under ?shot.
-  const STEPS = [1, .85, .72, .6, .5], times = [], auto = ctx.autoScale = { on: !ctx.query.has('shot'), step: 0, wait: 4, median: 0, target: 16.7 }; let since = 0, climbed = 0, probe = 0, slow = 0;
-  // Phones: a ride that cannot hold 60 pictures a second is given a steady 30 instead, at full sharpness. Chasing 60 heats a phone until it slows itself down (an iPhone 15 Plus
-  // went from 13 to 45 ms a picture within a minute), and a pace that wanders looks worse than an even one. The map keeps its full rate. main.js reads ctx.pace.
-  let calm = false; ctx.pace = 1; function pace() { if (!mobile || !auto.on) return; const want = calm && ctx.director?.mode !== 'orbit' ? 2 : 1; if (want === ctx.pace) return; ctx.pace = want; auto.target = want > 1 ? 33.3 : 16.7; auto.step = 0; quality.dpr = base; times.length = 0; since = climbed = probe = slow = 0; auto.wait = 4; }
-  function autoScale(ms) {
-    pace();
-    if (!auto.on || ctx.paused || !ctx.ready || ms > 250 || document.hidden) { times.length = 0; return; }
-    since += ms / 1000; times.push(ms); if (times.length < 45) return; times.sort((a, b) => a - b); const m = auto.median = times[22], even = times[40] - times[4] < 3; times.length = 0;
-    const floor = mobile ? .7 : .75, go = d => { const v = max(floor, base * STEPS[auto.step + d]); if (STEPS[auto.step + d] === undefined || v === quality.dpr) return false; auto.step += d; quality.dpr = v; since = 0; return true; };
-    // Low Power Mode and battery savers hold the page at an even 30 frames a second. Fewer pixels cannot change that, so try the lowest step once: if the pace stays, it is the display's own
-    if (probe) { const same = abs(m - probe) < 1.5; probe = 0; if (same) { auto.target = m; go(-auto.step); return; } } else if (m < 20 && ctx.pace < 2) auto.target = 16.7;
-    else if (even && m > 31.5 && m < 35 && auto.target < 20) { probe = m; go(STEPS.length - 1 - auto.step); return; }
-    if (m <= auto.target * 1.2) slow = 0; else if (++slow < 3 && ctx.mods.terrain && !ctx.mods.terrain.idle) return; // loading makes frames late for a moment; that alone is no reason to blur
-    if (mobile && ctx.pace < 2 && auto.step > 0 && auto.target < 20 && m > 20 && ctx.director?.mode !== 'orbit') { calm = true; return pace(); }
-    if (m > auto.target * 1.2) { slow = 0; if (auto.step < STEPS.length - 1 && go(1) && climbed) { auto.wait = min(120, auto.wait * 2); climbed = 0; } }
-    else if (m < auto.target * 1.05 && auto.step > 0 && since > auto.wait) climbed = go(-1) ? 1 : 0;
-    else if (climbed && since > 10) { climbed = 0; auto.wait = max(4, auto.wait / 2); }
-  }
   // GPU timings for the harness (?prof): one timer query per pass, never nested
   const tq = ctx.query.has('prof') && gl.getExtension('EXT_disjoint_timer_query_webgl2'), gpu = {}, pend = []; const time = (k, f) => { if (!tq) return f(); const q = gl.createQuery(); gl.beginQuery(tq.TIME_ELAPSED_EXT, q); f(); gl.endQuery(tq.TIME_ELAPSED_EXT); pend.push([k, q]); while (pend.length && gl.getQueryParameter(pend[0][1], gl.QUERY_RESULT_AVAILABLE)) { const [n, q] = pend.shift(), v = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; gpu[n] = gpu[n] === undefined ? v : lerp(gpu[n], v, .15); gl.deleteQuery(q); } };
   ctx.time = time;
@@ -87,14 +67,13 @@ export async function create(ctx) {
   // Hand-made exposure: full daylight sits at 1, dusk and night open up without ever looking like noon
   function exposure() { const E = max(env.light ?? 2.6, 1e-5), alt = camera.position.y, orbit = ss(3e4, 2e5, alt), high = ss(8, 11.3, Math.log(max(alt, 1))); let e = pow(2.6 / E, E > 2.6 ? .5 : .74) * lerp(1.85 * (1 + .42 * ss(.25, 1.6, E)) /* near the ground a sunny day looks sunny */, 1.5, orbit); e = min(e, lerp(13 + 27 * ss(-.14, -.03, env.sunDir.y), 2.2, high)); return e; }
   return { gpu, main, passes: P, render(dt) {
-    resize(); n++; const now = performance.now(), ms = now - last; last = now;
-    autoScale(ms);
+    resize(); n++; const base = renderer.getPixelRatio();
     const M = camera.projectionMatrix.elements; prj.value.set(1 / M[0], 1 / M[5], M[8], M[9]); z.value.set(M[10], M[14], renderer.capabilities.reversedDepthBuffer ? 1 : 0, 0);
     // tiny terrain triangles make 4x costly between 2.5 and 60 km, where nothing has a fine edge; dense screens need only 2x anywhere
-    if (!mobile) { const h = camera.position.y, dense = base >= 1.5, mid = dense || (main.samples === 2 ? h > 2e3 && h < 7e4 : h > 2.5e3 && h < 6e4), want = mid ? 2 : 4; if (want !== main.samples) { main.samples = want; main.dispose(); } }
+    if (!mobile) { const h = camera.position.y, dense = base >= 1.25, mid = dense || (main.samples === 2 ? h > 2e3 && h < 7e4 : h > 2.5e3 && h < 6e4), want = quality.samples || (mid ? 2 : 4); if (want !== main.samples) { main.samples = want; main.dispose(); } }
     time('scene', () => { renderer.setRenderTarget(main); renderer.render(scene, camera); });
     const e = exposure(), F = P.final.u, D = ctx.director, near = D?.mode === 'orbit' ? D.cur.d : 60, aoOn = quality.ao && near < 1500; env.exposure = e;
-    if (aoOn) time('ao', () => { P.ao.u.uAo.value.set(2.2, 420, 1 / W, 1 / H); P.ao.render(renderer, ao[0]); const b = P.blur.u; b.tA.value = ao[0].texture; b.uD.value.set(1 / ao[0].width, 0, 0, 0); P.blur.render(renderer, ao[1]); b.tA.value = ao[1].texture; b.uD.value.set(0, 1 / ao[0].height, 0, 0); P.blur.render(renderer, ao[0]); });
+    if (aoOn) time('ao', () => { P.ao.u.uAo.value.set(2.2, 420, 1 / W, 1 / H); P.ao.u.uFine.value.set(...quality.ao); P.ao.render(renderer, ao[0]); const b = P.blur.u; b.tA.value = ao[0].texture; b.uD.value.set(1 / ao[0].width, 0, 0, 0); P.blur.render(renderer, ao[1]); b.tA.value = ao[1].texture; b.uD.value.set(0, 1 / ao[0].height, 0, 0); P.blur.render(renderer, ao[0]); });
     F.tAO.value = ao[0].texture;
     time('bloom', () => { const d = P.down.u, u = P.up.u; let src = main; for (let i = 0; i < N; i++) { d.tA.value = src.texture; d.uD.value.set(1 / src.width, 1 / src.height, i === 0 ? 1 : 0, e); P.down.render(renderer, down[i]); src = down[i]; }
       for (let i = N - 2; i >= 0; i--) { u.tA.value = src.texture; u.tB.value = down[i].texture; u.uD.value.set(1 / src.width, 1 / src.height, .62, 0); P.up.render(renderer, up[i]); src = up[i]; }
