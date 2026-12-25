@@ -26,7 +26,7 @@
 // arrays of the state across messages: `welcome` replaces them.
 import { rider, roomOf } from './id.js';
 import { reduce } from './ticketless-shared.js';
-import { track, spotAt } from './coaches.js';
+import { track, placeAt } from './coaches.js';
 const API = '/api', KA = '{"t":"ka"}', HALF = 10800, LOG_MAX = 30, RETRY = [1, 2, 4, 8, 15, 30];
 const FLOOR = new Set(['mv', 'em']), QUIET = new Set(['pong', 'rtc', 'mv', 'em', 'at']); // FLOOR: riders walking about, only the room server passes it on; QUIET: changes nothing in the state
 const nowLocal = () => Date.now() / 1000;
@@ -101,7 +101,7 @@ export function makeSession({ table, api = API, wsBase } = {}) {
     const me = ++gen, w = want; closeSocket(); if (!w) return; let E; try { E = await import('./engine.js'); } catch (e) { console.error('party engine', e); want = null; return status('off', 'broken'); } if (me !== gen) return;
     const pid = 'solo' + rider.key.slice(0, 20), dep = tripOf(nowLocal()); S.skew = 0; best = Infinity; st.mode = 'solo'; st.why = why; st.kind = 'solo';
     const state = E.create({ seed: crypto.getRandomValues(new Uint32Array(1))[0], dep, kind: 'pub', cap: 6, voice: false });
-    let tr = null; const apply = ev => { const now = nowLocal(), at = state.tl && spotAt(tr, now); return E.apply(state, ev, now, state.tl ? at ? { [pid]: at } : {} : undefined); }; // as server/coach.js does it
+    let tr = null; const apply = ev => { const now = nowLocal(), at = state.tl && placeAt(tr, now); return E.apply(state, ev, now, state.tl ? at ? { [pid]: at } : {} : undefined); }; // as server/coach.js does it
     const deliver = out => { for (const o of out) if (o.to === '*' || o.to === pid || Array.isArray(o.to) && o.to.includes(pid)) hear(JSON.parse(JSON.stringify(o.m))); plan(); };
     const plan = () => { clearTimeout(timer); if (!solo || me !== gen) return; const d = E.due(state); if (d !== Infinity) timer = setTimeout(() => { if (me === gen) deliver(apply({ t: 'tick' })); }, Math.min(2 ** 31 - 1, Math.max(0, (d - nowLocal()) * 1000 + 5))); };
     solo = { send: ev => deliver(apply({ ...ev, pid })), walk(mv) { tr = track(tr, mv, nowLocal()); }, stop() { solo = null; } };

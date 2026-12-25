@@ -15,7 +15,7 @@
 //   stamp    coach: 3..5     rider, the caught too: has stood STAMP_SEC on that coach's machine
 //   tip      seat            uncaught rider, once: point the TT at that rider
 //   bolt                     uncaught rider, once
-//   check    seat            TT: that rider is within CHECK_D on the TT's screen
+//   check    seat, d         TT: that rider is within CHECK_D on the TT's screen; d = the metres there (optional), which count while the engine is unsure of a place
 //   off                      TT or the rider in the ring: they are more than BREAK_D apart
 //   whistle  coach: 3..5     TT, WHISTLES times: the coach the TT stands in
 //   block    gate: 3 | 4     caught rider, every BLOCK_GAP s: a door of the coach they stand in
@@ -89,7 +89,7 @@
 // trainplan.js          plan.hush(on)                 no friends and no simulated passengers on the plan          plan.flash(i, ms)   data-flash on the cell of coach i
 // audio.js              play(kind, vol = 1)           new kinds: 'hiccup' 'whistle' 'thunk' 'caught'
 // coaches.js            track(prev | null, mv, now) -> track      spotAt(track, now) -> { x, z }     where a rider probably is: moves towards the last target of `mv` at walk or run speed
-// the hosts             apply(state, ev, now, pl)     pl = { [pid]: { x, z } } while state.tl is there; a pid without a place, or no pl: distances are not checked
+// the hosts             apply(state, ev, now, pl)     pl = { [pid]: { x, z, slack } } (coaches.js placeAt(); slack: metres it may be wrong by) while state.tl is there; a pid without a place, or no pl: distances are not checked
 // session.js            S.state.tl = the public body plus `you`, kept with reduce(); the messages are heard as S.on('tl', m => ...)
 // ticketless.js         makeTicketless({ session, coach: () => coach, host, stage, nameOf }) -> { banner, pad, tags, play, panel, busy, tap(seat) -> bool, update(dt) }
 //

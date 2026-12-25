@@ -70,7 +70,7 @@ A place is forgotten when its rider's socket closes (`leave` says so), also afte
 
 The hiccup game (private parties and the solo coach). Its messages are the engine's, all of type `tl`; the host treats them like any other. The reference, with every field, is the comment at the top of `src/party/ticketless-shared.js`; `reduce()` there keeps a browser's copy of the round. The engine's version stays 1: an older page ignores `tl`, and a page that finds no key `tl` in `welcome` is on an older server and does not offer the game.
 
-**Browser to engine**, `{ t: "tl", do, ... }`: `start`; `join { on }`, `again { on }`; `quit`; riders: `hic`, `stamp { coach }`, `tip { seat }`, `bolt`, and once caught `block { gate }`, `excuse { pick }`; the TT: `check { seat }`, `whistle { coach }`; the TT or the rider in the ring: `off`. (`call` and `pass` are kept for later and answered `what`.)
+**Browser to engine**, `{ t: "tl", do, ... }`: `start`; `join { on }`, `again { on }`; `quit`; riders: `hic`, `stamp { coach }`, `tip { seat }`, `bolt`, and once caught `block { gate }`, `excuse { pick }`; the TT: `check { seat, d }` (`d`: the distance on the TT's screen, optional), `whistle { coach }`; the TT or the rider in the ring: `off`. (`call` and `pass` are kept for later and answered `what`.)
 
 **Engine to browsers**, `{ t: "tl", ev, ... }`:
 

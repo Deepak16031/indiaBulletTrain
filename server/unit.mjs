@@ -4,7 +4,7 @@ import * as L from './logic.js';
 import * as E from './stub/engine.js';
 import * as R from './engine.js'; // the real one, as the Worker bundles it
 import { makeTimetable } from '../src/core/timetable.js';
-import { track, spotAt } from '../src/party/coaches.js';
+import { track, spotAt, placeAt } from '../src/party/coaches.js';
 import { wrap } from './stub/ticketless.js';
 
 let bad = 0; const ok = (name, cond, more = '') => { console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${cond || !more ? '' : '  ' + more}`); if (!cond) bad++; };
@@ -117,6 +117,7 @@ ok('test options are numbers within bounds', JSON.stringify(L.testOpts(new URLSe
   const f = track(b, mv(-1.5, 20, 'sit', 12), 202); ok('track, sit: at once, and stays', at(f, 202) === '-1.5,20' && at(f, 300) === '-1.5,20');
   for (const [what, v, lag] of [['running', 3.2, 1], ['running at double speed (a bolt)', 6.4, 2]]) { let tr = track(null, mv(0, 0, 'stand'), 0), worst = 0; for (let t = 0; t < 8; t += .28) { tr = track(tr, mv(0, v * (t + .3), 'run'), t); for (const u of [0, .1, .27]) worst = Math.max(worst, Math.abs(spotAt(tr, t + u).z - v * (t + u))); } tr = track(tr, mv(0, 60, 'stand'), 8.1); ok(`track, the stick, ${what}: never more than ${lag} m wrong, and exact when they stop`, worst <= lag && at(tr, 8.1) === '0,60', `${worst.toFixed(2)} m`); }
   { let tr = track(null, mv(0, 0, 'stand'), 0); for (let i = 1; i <= 6; i++) tr = track(tr, mv(0, 20 + i / 10, 'run'), i * .2); ok('track: tapping again and again at a far place does not bring you there sooner', near(tr, 1.2, 0, 3.2, .05), J(spotAt(tr, 1.2))); }
+  { const s = (tr, t) => placeAt(tr, t)?.slack, far = track(a, mv(1, 22, 'run'), 200); ok('placeAt: how far off it may be: nothing while they stand, what a bolt would add on the way, never past the place they go to', placeAt(null, 5) === null && s(a, 300) === 0 && s(e, 202) === 0 && s(far, 200) === 0 && s(far, 202.5) === 8 && s(far, 205) === 4 && s(far, 300) === 0 && J(placeAt(far, 202.5)) === '{"x":1,"z":10,"slack":8}'); }
   ok('track: plain JSON, small enough to ride with the socket', J(JSON.parse(J(b))) === J(b) && J(b).length < 160, J(b));
 }
 // --- a coach kept by an engine from before Ticketless ---

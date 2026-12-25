@@ -938,6 +938,10 @@ check('Ticketless: a real and a fake hiccup are the same bytes for everybody els
   k.y('B').hic = ms3(k.now + 1); const m = k.all.length; k.wait(1.001); const real = k.all.slice(m), pub = (a, x) => JSON.stringify(a.filter(o => o.to !== pidOf(x)).map(o => [o.to, o.m])).replaceAll(`"seat":${k.seat(x)}`, '"seat":0');
   eq(real.map(o => o.m), [{ t: 'tl', ev: 'hic', seat: 2 }], 'the real one'); eq(pub(fake, 'D'), pub(real, 'B'), 'bytes'); return pub(real, 'B');
 });
+check('Ticketless: a check counts what the TT sees as far as the engine is unsure of a place, and no further', () => {
+  const st = (slack, d, z = 14) => { const k = new Game({ people: 'ABCDE' }); k.deal(2, 3); k.wait(10.1); const at = { [k.tt.pid]: { x: 0, z: 0, slack: 0 }, [k.y('B').pid]: { x: 0, z, slack } }; return E.apply(k.st, { t: 'tl', pid: k.tt.pid, do: 'check', seat: 2, ...d === undefined ? {} : { d } }, k.now, at).some(o => o.m.ev === 'ring'); };
+  eq([st(9.6, 2), st(9.6, undefined), st(9.6, 5), st(9.6, 'x'), st(9.6, -1), st(9.6, NaN), st(5, 2), st(0, 2), st(99, 2, 30), st(-5, 2, 5), st('x', 2)], [true, false, false, false, false, false, false, false, false, true, false], 'distance 14 m by the estimate');
+});
 check('Ticketless: the check: distance, ring, off, bolt, valid, caught with an excuse, tips, blocked and shut doors, stamps', () => {
   const k = new Game({ people: 'ABCDE' }); k.deal(2, 3); eq([k.tt.checks, k.tt.whistles], [2, 2], 'four riders'); eq(k.err('A', 'check', { seat: 4 }), 'early', 'the first 10 s'); eq(k.err('B', 'start'), 'playing', 'one round at a time'); eq(k.err('A', 'stamp', { coach: 4 }), 'phase', 'the TT stamps nothing');
   k.put('B', 0, 30); k.wait(10.1); eq(k.err('A', 'check', { seat: 2 }), 'far', 'far away'); eq(k.err('A', 'check', { seat: 1 }), 'seat', 'itself'); eq(k.err('A', 'check', { seat: 'x' }), 'seat', 'junk');
