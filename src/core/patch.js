@@ -4,7 +4,7 @@ export const R_EARTH = 6371000;
 export const uniforms = {
   uTime: { value: 0 }, uDate: { value: 2026.98 }, uNight: { value: 0 }, uExag: { value: 1 },
   uSunDir: { value: new THREE.Vector3(.4, .6, .3).normalize() }, uSunColor: { value: new THREE.Color(1, 1, 1) },
-  uCamAlt: { value: 1000 }, uOrigin: { value: new THREE.Vector3() }, uHolo: { value: 1 }, uWet: { value: 0 },
+  uCamAlt: { value: 1000 }, uOrigin: { value: new THREE.Vector3() }, uHolo: { value: 1 }, uWet: { value: 0 }, uSmear: { value: 0 } /* world/rush.js */,
 };
 // Earth curvature: every perspective camera sees the world drop onto a true sphere (atmosphere and horizon use the same one). Shadow (orthographic) passes are left flat,
 // and shadow lookups use the flat world position, so the two agree.
