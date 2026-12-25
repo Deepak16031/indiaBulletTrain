@@ -60,7 +60,7 @@ export const CODE = {
   "src/world/site_facts.js": 1.2,
   "src/ui/ui.js": 8.8,
   "src/ui/dom.js": 2.2,
-  "src/ui/route.js": 1.3,
+  "src/ui/route.js": 1.4,
   "src/ui/places.js": 3.2,
   "src/ui/names.js": 1,
   "src/ui/figures.js": 2.3,
