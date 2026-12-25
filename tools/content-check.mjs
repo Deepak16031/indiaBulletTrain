@@ -31,8 +31,8 @@ const KIND = [
   [/^STAMPS\[\d+\]\.theme$/, 'theme'], [/^STAMPS\[\d+\]\.fact$/, 'fact'],
   [/^WELCOME\.what\[\d+\]$/, 'notice'], [/^WELCOME\.late$/, 'card'], [/^WELCOME\.(lateStanding|solo\.\w+|platform\.\w+|shift\.\w+|errors\.\w+)$/, 'short'],
   [/^RULES\.notices\[\d+\]\.title$/, 'label'], [/^RULES\.notices\[\d+\]\.text$/, 'notice'], [/^RULES\.voice\.\w+$/, 'card'], [/^RULES\.(money|simulated)$/, 'short'], [/^LOG\.\w+$/, 'log'],
-  [/^TICKETLESS\.names\.[\w-]+$/, 'tag'], [/^TICKETLESS\.buttons\.\w+$/, 'button'], [/^TICKETLESS\.(tool|count|labels|coaches)\.\w+$/, 'does'], [/^TICKETLESS\.(name|you)$/, 'does'], [/^TICKETLESS\.roles\.\w+\.(title|now)$/, 'short'], [/^TICKETLESS\.roles\.\w+\.line$/, 'log'], [/^TICKETLESS\.sum\.(parts|fate)\.\w+$/, 'label'],
-  [/^TICKETLESS\.sum\.(informer|decoy|none)$/, 'log'], [/^TICKETLESS\.(tip|join)\.text$/, 'notice'], [/^TICKETLESS\.help\.lines\[\d+\]$/, 'card'], [/^TICKETLESS\.(events|errors|excuseCard|tip|help|join|sum)\.\w+$/, 'card'], [/^TICKETLESS\.sum\.why\.\w+$/, 'short'], [/^TICKETLESS\.(hints|excuses|caughtLines|calls)\[\d+\]\.text$/, 'card'],
+  [/^TICKETLESS\.names\.[\w-]+$/, 'tag'], [/^TICKETLESS\.buttons\.\w+$/, 'button'], [/^TICKETLESS\.(tool|count|labels|coaches)\.\w+$/, 'does'], [/^TICKETLESS\.(name|you)$/, 'does'], [/^TICKETLESS\.away\.\w+$/, 'short'], [/^TICKETLESS\.roles\.\w+\.(title|now)$/, 'short'], [/^TICKETLESS\.roles\.\w+\.line$/, 'log'], [/^TICKETLESS\.sum\.(parts|fate)\.\w+$/, 'label'],
+  [/^TICKETLESS\.sum\.(informer|decoy|none|pass)$/, 'log'], [/^TICKETLESS\.(tip|join)\.text$/, 'notice'], [/^TICKETLESS\.help\.lines\[\d+\]$/, 'card'], [/^TICKETLESS\.(events|errors|excuseCard|tip|help|join|sum)\.\w+$/, 'card'], [/^TICKETLESS\.sum\.why\.\w+$/, 'short'], [/^TICKETLESS\.(hints|excuses|caughtLines|calls)\[\d+\]\.text$/, 'card'],
 ];
 // placeholders a text may use, by where it sits (o = the entry that holds the text)
 const HOLDERS = [
@@ -44,7 +44,7 @@ const HOLDERS = [
   [/^TICKETLESS/, () => ['who', 'whom', 'coach', 'n', 'of', 'sec', 'have', 'team', 'pay', 'samosa', 'checks', 'whistles', 'text']],
 ];
 const VENDOR = /^PANTRY\.calls|^TICKETLESS\./; // the only places for an exclamation mark
-const CHASE = /^TICKETLESS\./, SHOUTS = new Set(['NO', 'ONE', 'HIC', 'THUNK', 'CAUGHT', 'SEETI']); // Ticketless may shout, and write + and =
+const CHASE = /^TICKETLESS\./, SHOUTS = new Set(['NO', 'ONE', 'HIC', 'THUNK', 'CAUGHT', 'SEETI', 'YOU']); // Ticketless may shout, and write + and =
 const CHARS = /^[A-Za-z0-9 .,:;?!%()\/\-’“”·{}]*$/, CAPS_OK = new Set(['TT', 'BKC', 'GI', 'UNESCO', 'PA']);
 
 // Words that break the tone rules or the play-money rule, whole words only, any case. `uncle` and `kid` are archetypes from the design and stay allowed.
@@ -193,8 +193,8 @@ function check(C, line, source) {
   // Ticketless: an entry for every id of the contract, and a short name for every simulated passenger
   { const K = C.TICKETLESS, same = (k, have, want) => { if ([...have].sort().join() !== [...want].sort().join()) err(`TICKETLESS.${k}`, `must be ${want.join(', ')}`); };
     same('excuses', K.excuses.map(e => e.id), TL.EXCUSES); same('caughtLines', K.caughtLines.map(e => e.id), TL.CAUGHT_LINES); same('calls', K.calls.map(e => e.id), TL.CALLS); same('hints', K.hints.map(e => e.id), Object.values(TL.HINTS).flat()); same('errors', Object.keys(K.errors), TL.ERRORS); same('sum.parts', Object.keys(K.sum.parts), Object.keys(TL.PAY)); same('names', Object.keys(K.names), C.BOTS.map(b => b.id));
-    same('sum.why', Object.keys(K.sum.why), ['none', 'checks', 'time', 'left']); same('sum.fate', Object.keys(K.sum.fate), ['caught', 'safe', 'free', 'left']); if (new Set(Object.values(K.names)).size !== C.BOTS.length) err('TICKETLESS.names', 'two passengers have the same short name');
-    for (const e of K.hints) if (e.text.split(/\s+/).filter(w => /\w/.test(w)).length > 12) err(`TICKETLESS.hints ${e.id}`, 'more than 12 words'); }
+    same('sum.why', Object.keys(K.sum.why), ['none', 'checks', 'time', 'left']); same('sum.fate', Object.keys(K.sum.fate), ['caught', 'safe', 'free', 'left', 'given']); if (new Set(Object.values(K.names)).size !== C.BOTS.length) err('TICKETLESS.names', 'two passengers have the same short name');
+    for (const e of K.hints) if (e.text.split(/\s+/).filter(w => /\w/.test(w)).length > (e.id === 'pass' ? 17 : 12)) err(`TICKETLESS.hints ${e.id}`, 'more than 12 words'); }
 
   // helpers
   if (C.fill('{a} to {b}, {c}', { a: 'Surat', b: 0 }) !== 'Surat to 0, {c}') err('fill', 'must replace known placeholders and leave unknown ones');

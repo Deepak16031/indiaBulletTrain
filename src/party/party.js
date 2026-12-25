@@ -281,7 +281,7 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (!vBar.hidden) hud.style.setProperty('--vbar', `${Math.round(hud.clientHeight - vBar.getBoundingClientRect().top)}px`); }).observe(foot); // the thumb stick stands above it
   // something with a clock on it has arrived: a sheet must not hide it, unless the rider is typing
   const typing = () => document.activeElement?.tagName === 'INPUT' && sheetEl.contains(document.activeElement);
-  tl?.wire({ open: from => sheet(tl.panel, from), close: () => { if (panel === tl.panel) hide(); }, isOpen: p => panel === p, typing, floor: () => floor(), inside: () => { if (view !== 'seat') setView('seat'); }, note: (t, rank) => note(t, true, rank), speak: t => speak(t, 5) });
+  tl?.wire({ open: from => sheet(tl.panel, from), close: () => { if (panel === tl.panel) hide(); }, isOpen: p => panel === p, typing, floor: () => floor(), inside: again => { if (view !== 'seat' || again) setView('seat'); }, seated: () => view === 'seat', note: (t, rank) => note(t, true, rank), speak: t => speak(t, 5) });
   function floor() { if (panel && !panel.mid && !typing()) hide(false); }
 
   // ================================================================ the chart

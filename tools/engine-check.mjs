@@ -80,8 +80,8 @@ function judge(tk, dep, phase) {
 }
 
 // ------------------------------------------------------------------------------------------------ Ticketless: what a message may carry
-const BODY = 'at,block,bolts,by,id,in,legs,n,of,ph,riders,ring,shut,tt,until', LEG = 'at,to,v,x,x0,z,z0', YOU = { tt: 'checks,role,tips,whistles', rider: 'blockAt,bolt,caught,excuses,fakes,last,role,safe,stamps,ticket,tip,wt' };
-const EV = { open: 'tl', play: 'tl', sum: 'tl', in: 'in', over: '', left: 'seat', tt: 'tt', hic: 'seat', go: 'at,seat,to,v,x,x0,z,z0', ring: 'seat,until', off: 'seat,why', valid: 'seat', caught: 'line,seat', excuse: 'pick,seat', bolt: 'seat,until', whistle: 'coach,until', block: 'gate,seat,until', stamp: 'coach,seat', you: 'you', flash: 'coach' };
+const BODY = 'at,block,bolts,by,id,in,legs,n,of,ph,riders,ring,shut,tt,until', LEG = 'at,to,v,x,x0,z,z0', YOU = { tt: 'checks,role,tips,whistles', rider: 'blockAt,bolt,caught,excuses,fakes,last,pass,role,safe,stamps,ticket,tip,wt' };
+const EV = { open: 'tl', play: 'tl', sum: 'tl', in: 'in', over: '', left: 'seat', tt: 'tt', hic: 'seat', go: 'at,seat,to,v,x,x0,z,z0', ring: 'seat,until', off: 'seat,why', valid: 'seat', caught: 'line,seat', excuse: 'pick,seat', bolt: 'seat,until', whistle: 'coach,until', block: 'gate,seat,until', stamp: 'coach,seat', pass: 'coach', you: 'you', flash: 'coach' };
 const keysOf = (o, ...drop) => Object.keys(o).filter(k => !drop.includes(k)).sort().join();
 function bodyFault(b) {
   if (keysOf(b, 'sum', 'you') !== BODY) return 'keys of the body: ' + keysOf(b); if (!!b.sum !== (b.ph === 'sum')) return 'a summary outside the summary';
@@ -97,6 +97,7 @@ function tlFault(o, role) {
   if (m.tl) return o.to !== '*' ? 'a phase for some only' : bodyFault(m.tl);
   if (m.ev === 'you') return typeof o.to !== 'string' || o.to === '*' ? 'you for many' : youFault(m.you, role(o.to) || 'nobody');
   if (m.ev === 'flash') return role(o.to) === 'tt' ? null : 'a flash for somebody who is not the TT';
+  if (m.ev === 'pass') return Array.isArray(o.to) ? null : 'a pass for everybody';
   if (m.ev === 'stamp') return Array.isArray(o.to) && o.to.every(p => role(p) === 'rider') ? null : 'a stamp for others than the riders';
   return o.to === '*' ? null : `${m.ev} for some only`;
 }
@@ -203,7 +204,7 @@ function fuzzOne(seed, trace) {
     if (!L) return ev({ do: 'start' }); if (L.ph !== 'play') return ev({ do: y ? pick(['again', 'join', 'again', 'quit']) : 'join', on }); if (R() < .01) return ev({ do: 'quit' });
     if (y && y.tt) return ev(L.ring && R() < .3 ? { do: 'off' } : R() < .7 ? { do: 'check', seat } : { do: 'whistle', coach });
     if (y && y.ex) return ev({ do: 'excuse', pick: R() < .8 ? pick(y.ex.ids) : junk() });
-    return ev(pick([{ do: 'hic' }, { do: 'stamp', coach }, { do: 'stamp', coach }, { do: 'stamp', coach }, { do: 'tip', seat }, { do: 'bolt' }, { do: 'block', gate: R() < .9 ? 3 + int(2) : junk() }, { do: 'off' }]));
+    return ev(pick([{ do: 'hic' }, { do: 'stamp', coach }, { do: 'stamp', coach }, { do: 'stamp', coach }, { do: 'tip', seat }, { do: 'bolt' }, { do: 'pass', seat }, { do: 'pass', seat: L.Y.find(q => !q.tt && !q.tk)?.seat, d: R() * 4 }, { do: 'block', gate: R() < .9 ? 3 + int(2) : junk() }, { do: 'off' }]));
   }
   function act() {
     const pid = pick(pool), u = me.get(pid), x = R();
@@ -866,7 +867,7 @@ class Game extends Coach {
   get riders() { return this.L.Y.filter(y => !y.tt && !y.out); }
   evs(ev) { return this.all.filter(o => o.m.t === 'tl' && (!ev || o.m.ev === ev)); }
   err(x, what, more) { const e = this.tl(x, what, more).find(m => m.t === 'err'); return e ? e.code : null; }
-  deal(...bare) { const L = this.L; for (const y of this.riders) { const wt = bare.includes(y.seat); y.tk = !wt; y.wt = wt; y.hic = wt ? ms3(this.now + 6 + y.seat) : null; } return this; } // who has no ticket, for scenarios
+  deal(...bare) { const L = this.L; for (const y of this.riders) { const wt = bare.includes(y.seat); y.tk = !wt; y.wt = y.had = wt; y.hic = wt ? ms3(this.now + 6 + y.seat) : null; } return this; } // who has no ticket, for scenarios
 }
 const errs = (k, x) => k.got(x, 'err').map(m => m.code);
 // A whole match with people who play sensibly from what their page shows them. Every message is judged on the way. json: the state goes through JSON between every two events
@@ -888,6 +889,7 @@ function playMatch({ people, seed, json, kind }) {
       if (y.ex) { k.tl(x, 'excuse', { pick: pick(y.ex.ids) }); continue; }
       const L = k.L, foe = D(k.tt); if (L.ring && L.ring.seat === y.seat) { if (R() < .6) { k.walk(x, pick(G.SPOTS[3 + Math.floor(R() * 3)])); if (y.bolt && !y.tk && R() < .5) k.tl(x, 'bolt'); else if (foe > G.BREAK_D) k.tl(x, 'off'); } continue; }
       const m = [3, 4, 5].find(c => Math.hypot(G.STAMPS[c].x - me.x, G.STAMPS[c].z - me.z) < .5); if (m && y.last !== m && k.now >= y.sat + 4) { k.tl(x, 'stamp', { coach: m }); continue; }
+      { const q = y.tk && y.pass && !y.safe && R() < .1 && k.riders.find(q => !q.tk && !q.caught && D(q) < G.PASS_D); if (q) k.tl(x, 'pass', { seat: q.seat, d: D(q) }); }
       if (y.tk && y.fakes && foe < 12 && R() < .1) k.tl(x, 'hic'); if (y.caught && R() < .1) k.tl(x, 'block', { gate: 3 + Math.floor(R() * 2) });
       if (k.now > k.legs.get(x).to + 2 && R() < .35) k.walk(x, R() < .6 ? G.STAMPS[pick([3, 4, 5].filter(c => c !== y.last))] : pick(G.SPOTS[3 + Math.floor(R() * 3)])); }
   }
@@ -918,20 +920,40 @@ check('Ticketless: a lone player who only stands there: wake-ups a round, the sa
   return `200 matches; rounds of ${Math.round(secs / 200)} s with ${avg} wake-ups, most ${most}; ends ${JSON.stringify(ends)}; standing still without a ticket: caught in ${caught} of ${wt}`;
 });
 check('Ticketless: swapping the tickets of two riders changes nothing for the TT and the spectators but the seat that hiccups', () => {
-  let n = 0;
+  let n = 0, passes = 0, ours = 0;
   for (let seed = 1; seed <= 60; seed++) {
     const k = new Game({ people: 'ABCDEFG', seed, play: false }); k.tl('A', 'start'); for (const x of 'BCDEF') k.tl(x, 'join', { on: true }); k.tl('G', 'join', { on: false }); const p = k.riders.find(y => y.tk), q = k.riders.find(y => !y.tk), names = [pidOf('A'), pidOf('G')]; eq(k.tt.pid, names[0], 'the starter hunts first');
-    const st = JSON.parse(JSON.stringify(k.st)), a = st.tl.Y.find(y => y.seat === p.seat), b = st.tl.Y.find(y => y.seat === q.seat); for (const f of ['tk', 'wt', 'hic']) [a[f], b[f]] = [b[f], a[f]];
+    const st = JSON.parse(JSON.stringify(k.st)), a = st.tl.Y.find(y => y.seat === p.seat), b = st.tl.Y.find(y => y.seat === q.seat); for (const f of ['tk', 'wt', 'had', 'hic']) [a[f], b[f]] = [b[f], a[f]];
     const twin = new Game({ people: 'ABCDEFG', seed, play: false }); twin.st = st; twin.now = k.now; const swap = s => s === p.seat ? q.seat : s === q.seat ? p.seat : s, R = mulberry(seed), others = k.riders.filter(y => y !== p && y !== q).map(y => y.pid);
     for (const v of names) eq(E.view(k.st, v, k.now), E.view(st, v, k.now), `seed ${seed}: the snapshot at the start`);
     const end = k.now + 60; while (k.now < end) {
       const t = Math.min(E.due(k.st), k.now + 1 + R() * 3), x = R(), pid = others[Math.floor(R() * others.length)]; eq(E.due(k.st), E.due(st), 'the next wake-up');
-      const ev = x < .5 ? { t: 'tick' } : x < .7 ? { t: 'tl', pid, do: 'stamp', coach: 3 + Math.floor(R() * 3) } : x < .75 ? { t: 'tl', pid, do: 'bolt' } : x < .8 ? { t: 'tl', pid: names[0], do: 'whistle', coach: 4 } : x < .85 ? { t: 'tl', pid: names[0], do: 'off' } : { t: 'tl', pid, do: 'tip', seat: k.seat('G') };
-      const [oa, ob] = [k.st, st].map(s => E.apply(s, ev, t)); k.now = t; ok(!k.st.bug && !st.bug, 'bug'); const seen = (o, f) => JSON.stringify(o.filter(o => o.to === '*' || names.includes(o.to) || Array.isArray(o.to) && o.to.some(p => names.includes(p))).map(o => [o.to, o.m.ev === 'hic' ? { ...o.m, seat: f(o.m.seat) } : o.m]));
-      if (!k.L || k.L.ph !== 'play' || st.tl.ph !== 'play') break; eq(seen(ob, swap), seen(oa, s => s), `seed ${seed}: what the TT and the spectator get`); for (const v of names) eq(E.view(st, v, t), E.view(k.st, v, t), 'their snapshot'); n++;
+      const ev = x < .35 ? { t: 'tick' } : x < .5 ? { t: 'tl', pid: k.riders[Math.floor(R() * k.riders.length)].pid, do: 'pass', seat: k.riders[Math.floor(R() * k.riders.length)].seat } : x < .7 ? { t: 'tl', pid, do: 'stamp', coach: 3 + Math.floor(R() * 3) } : x < .75 ? { t: 'tl', pid, do: 'bolt' } : x < .8 ? { t: 'tl', pid: names[0], do: 'whistle', coach: 4 } : x < .85 ? { t: 'tl', pid: names[0], do: 'off' } : { t: 'tl', pid, do: 'tip', seat: k.seat('G') };
+      const [oa, ob] = [k.st, st].map((s, i) => E.apply(s, i && ev.do === 'pass' ? { ...ev, seat: swap(ev.seat), pid: ev.pid === p.pid ? q.pid : ev.pid === q.pid ? p.pid : ev.pid } : ev, t)); k.now = t; ok(!k.st.bug && !st.bug, 'bug'); const seen = (o, f) => JSON.stringify(o.filter(o => o.to === '*' || names.includes(o.to) || Array.isArray(o.to) && o.to.some(p => names.includes(p))).map(o => [o.to, o.m.ev === 'hic' ? { ...o.m, seat: f(o.m.seat) } : o.m]));
+      if (!k.L || k.L.ph !== 'play' || st.tl.ph !== 'play') break; eq(seen(ob, swap), seen(oa, s => s), `seed ${seed}: what the TT and the spectator get`); for (const v of names) eq(E.view(st, v, t), E.view(k.st, v, t), 'their snapshot'); n++; if (oa.some(o => o.m.ev === 'pass')) { passes++; if ([p.pid, q.pid].includes(ev.pid) || [p.seat, q.seat].includes(ev.seat)) ours++; }
     }
   }
-  ok(n > 500, 'too few events compared'); return `60 pairs of rounds, ${n} events, the snapshots and the next wake-up compared each time`;
+  ok(n > 500 && ours > 20, `too few events compared: ${n}, ${ours}`); return `60 pairs of rounds, ${passes} tickets given away (${ours} by or to the two), ${n} events, the snapshots and the next wake-up compared each time`;
+});
+check('Ticketless: a ticket given away: the TT and the coach read where, only the riders see who; the swap, the ring, the pay, once', () => {
+  const k = new Game({ people: 'ABCDEFG', play: false }); k.tl('A', 'start'); for (const x of 'BCDEF') k.tl(x, 'join', { on: true }); k.tl('G', 'join', { on: false }); k.deal(2, 3); k.wait(10.1); const stats = () => k.L.st.passes, near_ = (x, z) => k.put(x, 0, z);
+  near_('A', -25); near_('B', 25.5); near_('D', 25); near_('E', 25); near_('C', 0); near_('F', 0); near_('G', 25);
+  eq([k.err('A', 'pass', { seat: 2 }), k.err('G', 'pass', { seat: 2 }), k.err('B', 'pass', { seat: 3 }), k.err('D', 'pass', { seat: 5 }), k.err('D', 'pass', { seat: 4 }), k.err('D', 'pass', { seat: 1 }), k.err('D', 'pass', { seat: 'x' }), k.err('D', 'pass'), k.err('D', 'pass', { seat: 3 })], ['phase', 'phase', 'phase', 'seat', 'seat', 'seat', 'seat', 'seat', 'far'], 'who may not'); eq(stats(), 0, 'nothing has happened');
+  const you = x => E.view(k.st, pidOf(x), k.now).tl.you; eq([k.y('D').tk, you('D').pass, you('B').pass], [true, true, false], 'the button is for ticket holders'); k.y('D').stamps = [3, 4]; const n = k.all.length, t = k.now; k.tl('D', 'pass', { seat: 2, d: .5 }); const got = k.all.slice(n), to = x => got.filter(o => o.to === '*' || o.to === pidOf(x) || Array.isArray(o.to) && o.to.includes(pidOf(x))).map(o => o.m);
+  for (const x of 'AG') eq(to(x), [{ t: 'tl', ev: 'pass', coach: 3 }], `${x} reads the coach and nothing else`); ok(!to('C').some(m => m.ev === 'pass') && !to('F').some(m => m.ev === 'pass'), 'the next coach reads no line'); ok('BDE'.split('').every(x => to(x)[0].ev === 'pass'), 'that coach does');
+  const d = k.y('D'), b = k.y('B'); eq([d.tk, b.tk, b.hic, d.stamps, k.last('B', 'tl').you.ticket, k.last('D', 'tl').you.ticket, k.last('D', 'tl').you.pass, k.last('C', 'tl').you.wt], [false, true, null, [], true, false, false, [3, 4]], 'both at once'); ok(d.hic - t >= 6 && d.hic - t <= 14, `the giver hiccups after ${d.hic - t} s`); eq(E.view(k.st, pidOf('A'), k.now).tl.riders.every(r => Object.keys(r).join() === 'seat'), true, 'the round says nothing');
+  eq(k.err('D', 'pass', { seat: 3 }), 'phase', 'has none'); k.tl('B', 'pass', { seat: 4 }); eq([k.y('D').tk, k.y('B').tk], [true, false], 'back again'); eq(k.err('D', 'pass', { seat: 2 }), 'spent', 'once'); eq(k.L.Y.filter(y => y.wt).map(y => y.seat), [2, 3], 'as many ticketless riders as before');
+  // a check closes on somebody who gets the ticket meanwhile, and one on somebody who gives it away
+  const q = new Game({ people: 'ABCDE' }); q.deal(2, 3); q.wait(10.1); q.tl('A', 'check', { seat: 2 }); q.tl('D', 'pass', { seat: 2 }); q.wait(1.5); eq([q.evs('valid').length, q.evs('caught').length, q.tt.checks], [1, 0, 1], 'saved in the ring'); q.tl('A', 'check', { seat: 5 }); q.tl('E', 'pass', { seat: 3 }); q.wait(1.5); eq(q.evs('caught').map(o => o.m.seat), [5], 'caught without it'); q.wait(6);
+  const s = q.L.sum; eq(s.why, 'checks', 'the end'); eq(s.passes, [{ from: 4, to: 2 }, { from: 5, to: 3 }], 'the summary names both'); eq(s.fates.map(f => [f.seat, f.fate]), [[2, 'given'], [3, 'given'], [4, 'free'], [5, 'caught']], 'fates'); eq(s.pay.map(p => [p.seat, p.parts]), [[1, { catch: 10, wrong: -2 }], [2, { team: 10 }], [3, { team: 10 }], [4, { team: 10 }], [5, { team: 10 }]], 'chillar as ever');
+  // both caught: a ticket handed on does not count as a rider who got away
+  const c = new Game({ people: 'ABCDE' }); c.deal(2, 3); c.wait(10.1); c.tl('D', 'pass', { seat: 2 }); for (const seat of [4, 3]) { c.tl('A', 'check', { seat }); c.wait(6); } eq([c.L.sum.why, c.L.sum.pay[0].parts, c.L.sum.pay[1].parts], ['none', { catch: 20, all: 5 }, {}], 'all caught');
+  // earned with stamps: that one stays with you
+  const e = new Game({ people: 'ABCDE' }); e.deal(2, 3); for (const m of [4, 3, 5]) { e.put('B', G.STAMPS[m].x, G.STAMPS[m].z); e.wait(4.1); e.tl('B', 'stamp', { coach: m }); } eq([e.y('B').safe, e.last('B', 'tl').you.pass, e.err('B', 'pass', { seat: 3 })], [true, false, 'phase'], 'safe'); return `the giver hiccups after ${(d.hic || t) && 6}..14 s; ${JSON.stringify(to('A'))} to the TT`;
+});
+check('Ticketless: simulated riders give their ticket away in about one round in three; what the simulated TT makes of it', () => {
+  let rounds = 0, gave = 0, n = 0, c = 0, wt = 0; for (let seed = 1; seed <= 600; seed++) { const k = new Game({ seed, kind: 'pub' }); while (k.L.ph === 'play') k.apply({ t: 'tick' }, Math.max(k.now, E.due(k.st))); const s = k.L.sum; rounds++; n += s.passes.length; gave += s.passes.length > 0; c += s.stats.catches; wt += s.stats.wt; eq(s.stats.passes, s.passes.length, 'counted'); }
+  ok(gave / rounds > .25 && gave / rounds < .42, `in ${gave} of ${rounds} rounds`); return `${gave} of ${rounds} rounds, ${n} tickets; ${Math.round(100 * c / wt)}% of the W.T. caught by the simulated TT`;
 });
 check('Ticketless: a real and a fake hiccup are the same bytes for everybody else', () => {
   const k = new Game({ people: 'ABCDE' }); k.deal(2, 3); const n = k.all.length; k.tl('D', 'hic'); const fake = k.all.slice(n); eq(k.err('D', 'hic'), 'spent', 'only one'); eq(k.err('B', 'hic'), 'phase', 'none for a W.T.');

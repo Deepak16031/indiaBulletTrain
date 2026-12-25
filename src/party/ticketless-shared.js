@@ -20,7 +20,8 @@
 //   whistle  coach: 3..5     TT, WHISTLES times: the coach the TT stands in
 //   block    gate: 3 | 4     caught rider, every BLOCK_GAP s: a door of the coach they stand in
 //   excuse   pick: id        caught rider: one of you.excuses.ids, before you.excuses.until (else the first one is taken)
-//   Kept for later, answered `what` now: call { line } (the one-tap lines), pass { seat } (with PASS)
+//   pass     seat, d         uncaught ticket holder (not one who earned it with stamps), once: that rider without a ticket, within PASS_D, gets the ticket; d as in `check`
+//   Kept for later, answered `what` now: call { line } (the one-tap lines)
 //
 // ===================================================================================================== the public body      welcome.tl, open.tl, play.tl, sum.tl
 // null: no round. Else the same for everybody aboard, spectators and TT included:
@@ -41,14 +42,15 @@
 //     sum?: summary }        only in 'sum'
 // shut, block and bolts may be over: compare `until` with the clock.
 //   summary = { why: 'none' | 'checks' | 'time' | 'left',      no W.T. left | the TT has no checks left | time is up | too few are left
-//     fates: [{ seat, fate: 'caught' | 'safe' | 'free' | 'left', stamps: n, bolt: bool }],     the W.T. of the round. safe: 3 stamps. free: never caught
+//     fates: [{ seat, fate: 'caught' | 'safe' | 'free' | 'left' | 'given', stamps: n, bolt: bool }],     whoever was without a ticket. safe: 3 stamps. free: never caught. given: got one from a friend
+//     passes: [{ from, to }],                tickets that changed hands
 //     tips: [{ from, to, kind: 'informer' | 'decoy' | 'none' }],    informer: it led to the catch. decoy: `to` had a ticket. none: `to` had no ticket and it led to nothing
 //     excuses: [{ seat, pick }],
 //     pay: [{ seat, parts: { stamp?, team?, samosa?, catch?, all?, wrong? }, total }],         everybody, simulated ones too. total: what the wallet really changed by
 //     totals: [{ seat, total }],             people only: the match so far, best first
 //     next: seat | null,                     who should wear the cap next; null: a simulated TT, or nobody (last)
 //     last: bool,                            the match is over; `again` starts another
-//     stats: { secs, riders, sims, wt, catches, wrong, checks, off, far, hics, fakes, stamps, safe, bolts, whistles, blocks, tips, left } }   numbers, for the browser's own history
+//     stats: { secs, riders, sims, wt, catches, wrong, checks, off, far, hics, fakes, stamps, safe, bolts, whistles, blocks, tips, passes, left } }   numbers, for the browser's own history
 //
 // ===================================================================================================== engine -> browsers      { t: 'tl', ev, ... }
 // ---- to everybody
@@ -69,12 +71,14 @@
 //   block    { seat, gate, until }
 // ---- to the riders of the round, never to the TT or to spectators
 //   stamp    { seat, coach }                       THUNK
+// ---- to everybody who is in that coach, and to the TT wherever they are
+//   pass     { coach }                             a ticket changed hands there. Who gave and who got it: only the riders can see it in their `you`, all others in the summary
 // ---- to one player
 //   you      { you }                               always whole, replaces the old one. null: not a player any more
-//     rider: { role: 'rider', ticket: bool | null (FOREHEAD), safe: bool, wt: [seat], fakes: n, stamps: [coach], last: coach | null, tip: bool, bolt: bool, caught: bool,
+//     rider: { role: 'rider', ticket: bool | null (FOREHEAD), safe: bool, wt: [seat], fakes: n, stamps: [coach], last: coach | null, tip: bool, bolt: bool, pass: bool, caught: bool,
 //              blockAt: sec | null, excuses: null | { ids: [id, id, id], until } }
 //            safe: earned the ticket with stamps ("Bach gaye!"), no fake then. wt: who has no ticket now and is not caught, yourself included. last: not twice in a row there.
-//            tip, bolt: still to be used. blockAt: caught riders, the next block is possible from then on
+//            tip, bolt, pass: still to be used. blockAt: caught riders, the next block is possible from then on
 //     tt:    { role: 'tt', checks: n, whistles: n, tips: [{ coach: 3..5 | null, seat }] }      what is left; tips never say from whom
 //   flash    { coach }                             to the TT: somebody stamped in that coach. Flash it for FLASH s
 // ---- other messages
@@ -97,23 +101,25 @@
 //   excuses     chai pant mummy drop phone platform asleep waitlist goat yesterday cousin bas
 //   caughtLines story face
 //   calls       notme thatone help ttaagaya                                                        (kept for later)
-//   hints       tt: wrong whistle nextdoor flash          rider: bolt fake stamp          caught: block
+//   hints       tt: wrong whistle nextdoor flash          rider: bolt fake stamp pass          caught: block
 //   errors      playing few late far early spent phase shared
 // The words are those of playlab/games/ticketless/content.mjs and screens.mjs, in the same order.
 
 import { HOME, PITCH, zOf, coachOf } from './coaches.js';
 
 // ----------------------------------------------------------------------------------------------------- switches
-export const PASS = false, FOREHEAD = false, TEAM_BONUS = true;
+export const PASS = true, FOREHEAD = false, TEAM_BONUS = true;
 // ----------------------------------------------------------------------------------------------------- numbers to tune: seconds
 export const JOIN = 8, ROUND = 100, SUM = 30, HOLD = 10;            // the card; a round at most; the summary; no check so long at the start
 export const HIC_MIN = 6, HIC_MEAN = 14, HIC_MAX = 34;              // between two hiccups of a W.T.
 export const RING = 1.2, RING_LAG = .25;                            // a check closes; what the engine waits longer for an `off` on its way
 export const STAMP_SEC = 2, STAMP_GAP = 4, FLASH = 3;               // to stand on the machine; between two stamps of one rider; on the TT's plan
 export const BOLT = 3, SHUT = 6, BLOCK = 3, BLOCK_GAP = 10, EXCUSE = 4, AWAY = 10, CALL_GAP = 3;
+export const GIVER_HIC = [6, 14];                                   // who has given the ticket away starts to hiccup
 export const TIP_WINDOW = 20, LATE = 130;                           // a tip pays when the catch comes so soon; no start so shortly before the arrival
 // ----------------------------------------------------------------------------------------------------- metres
 export const CHECK_D = 2.5, BREAK_D = 3.5, CHECK_FAR = 6, OFF_NEAR = 2.5; // on the TT's screen; there the ring breaks; the engine's own estimate: no check beyond, no `off` from the rider within
+export const PASS_D = 2;                                            // on the giver's screen
 export const STAMP_R = .7, STAMP_FAR = 4;                           // the ring on the floor; the engine's estimate
 export const WALK = 1.75, RUN = 3.2, BOLT_X = 2, DETOUR = 1.1;      // m/s, as in lounge.js; a bolt; furniture in the way
 // ----------------------------------------------------------------------------------------------------- counts and chillar
@@ -135,7 +141,7 @@ export const START = SPOTS[HOME]; // everybody begins in the Adda
 // ----------------------------------------------------------------------------------------------------- ids
 export const EXCUSES = ['chai', 'pant', 'mummy', 'drop', 'phone', 'platform', 'asleep', 'waitlist', 'goat', 'yesterday', 'cousin', 'bas'];
 export const CAUGHT_LINES = ['story', 'face'], CALLS = ['notme', 'thatone', 'help', 'ttaagaya'];
-export const HINTS = { tt: ['wrong', 'whistle', 'nextdoor', 'flash'], rider: ['bolt', 'fake', 'stamp'], caught: ['block'] };
+export const HINTS = { tt: ['wrong', 'whistle', 'nextdoor', 'flash'], rider: ['bolt', 'fake', 'stamp', 'pass'], caught: ['block'] };
 // playing: not while you play (hand, accept) or a round is open (start) · few: under 2 riders · late: the train arrives soon · far: too far away · early: no check in the first HOLD s, no stamp or block so soon ·
 // spent: used up, or the same machine twice · phase: not now, not in your role or state · shared: only in a private or solo coach. The engine's own codes for the rest: busy (a ring is open) seat pick what slow ended
 export const ERRORS = ['playing', 'few', 'late', 'far', 'early', 'spent', 'phase', 'shared'];

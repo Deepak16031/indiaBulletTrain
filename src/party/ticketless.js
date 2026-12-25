@@ -7,10 +7,10 @@
 // Everything that lasts (caps, shut doors, where simulated players walk) is read from S.state.tl again and again, so a reload or a coach that comes late needs no special care.
 // Messages only make what happens once: a hiccup, a sound, a line. The TT's page never knows a ticket: it gets none, see `you` in the contract.
 import { h, s, setText } from '../ui/dom.js';
-import { coachOf, COACHES, HOME } from './coaches.js';
+import { coachOf, COACHES, HOME, PITCH, zOf } from './coaches.js';
 import { TICKETLESS as W, fill, find } from './content.js';
 import { rider } from './id.js';
-import { LO, HI, GATES, HOLD, RING, STAMP_SEC, STAMP_GAP, STAMP_R, STAMPS, FLASH, BLOCK, CHECK_D, BREAK_D, STAMPS_SAFE, PAY, legAt, gateZ } from './ticketless-shared.js';
+import { LO, HI, GATES, HOLD, RING, STAMP_SEC, STAMP_GAP, STAMP_R, STAMPS, FLASH, BLOCK, CHECK_D, BREAK_D, PASS_D, STAMPS_SAFE, PAY, legAt, gateZ } from './ticketless-shared.js';
 
 const HISTORY = 'line508-ticketless', KEEP = 50, LONG = 10; // s that the whole role line stays
 const { hypot, abs, max, min, ceil, round } = Math, clock = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`, signed = n => n > 0 ? `+${n}` : n < 0 ? `\u2212${-n}` : '0';
@@ -20,6 +20,7 @@ const PICT = { // 20 x 20, the weight of the dock's icons
   stamp: '<path d="M8 3.500h4c1.500 2-.8 4-.3 6.500H15a1.500 1.500 0 011.500 1.500V14h-13v-2.500A1.500 1.500 0 015 10h3.300C8.800 7.500 6.500 5.500 8 3.500zM4 17h12"/>', block: '<path d="M5 17V3.500h10V17M3 17h14M7.500 7.500l5 5M12.500 7.500l-5 5"/>',
   whistle: '<path d="M9 7.500h8.500v3h-4.200a4.600 4.600 0 11-4.300-3zM9 7.500V5.300M5 4.500L3.800 3M12.500 4.700l1-1.700"/><circle cx="8.700" cy="12" r="1.300"/>', bolt: '<path d="M11.500 2.800L5 11h4.300l-.8 6.200L15 9h-4.300z"/>', tip: '<path d="M3 9h7.500M3 9v5.500h6.300c1.500 0 2.200-.9 2.200-2.300V9M10.500 9h5.300a1.200 1.200 0 000-2.500H8.500L6 4.500 3 6.500"/>',
 };
+PICT.pass = '<path d="M3 5h9v2.500a1.500 1.500 0 000 3V13H3v-2.500a1.500 1.500 0 000-3zM10 16.500h7M14.500 14l2.500 2.500-2.500 2.500"/>';
 const pict = n => { const e = s('svg', { viewBox: '0 0 20 20', class: 'icon', 'aria-hidden': 'true' }); e.innerHTML = PICT[n] || ''; return e; };
 const show = (e, on) => { if (e.hidden === !!on) e.hidden = !on; }, btn = (text, on, cls = '') => h('button', { type: 'button', class: `btn ${cls}`, onclick: on }, h('span', { text }));
 
@@ -36,8 +37,9 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
   const near = (a, b) => a !== null && b !== null && abs(a - b) < 2, loud = n => { const a = coachAt(n), b = coachAt(seat()); return a === null || b === null || a === b ? 1 : abs(a - b) === 1 ? .25 : 0; }, sound = (k, n) => { const v = n ? loud(n) : 1; if (v) host.sound?.(k, v); };
 
   // ================================================================ the parts
+  const here = () => stage?.drawn ? stage.drawn() : true; // the coach is on the screen: not from outside, and not while it still loads
   // ---- the banner: the clock on the colour of your role, who you are, and what to do
-  const bClock = h('b', { class: 'tl-clock' }), bTitle = h('b'), bLine = h('span'), banner = h('button', { type: 'button', class: 'tl-banner', hidden: true, onclick: e => openPanel(T()?.ph === 'sum' && T().sum ? 'sum' : 'help', e.currentTarget) }, bClock, h('span', { class: 'tl-role' }, bTitle, bLine));
+  const bClock = h('b', { class: 'tl-clock' }), bTitle = h('b'), bLine = h('span'), banner = h('button', { type: 'button', class: 'tl-banner', hidden: true, onclick: e => playing() && !here() ? shell.inside?.(true) : openPanel(T()?.ph === 'sum' && T().sum ? 'sum' : 'help', e.currentTarget) }, bClock, h('span', { class: 'tl-role' }, bTitle, bLine));
   // ---- the dock's tool
   const play = h('button', { type: 'button', class: 'pt-tool tl-play', 'aria-label': W.tool.long, hidden: true, onclick: () => { if (st.tl) return; say({ do: 'start' }); } }, pict('play'), h('span', { class: 'pt-tl', text: W.tool.play }));
   // ---- cards with a clock: join, and the excuse
@@ -46,13 +48,18 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
   const xBar = bar(), xList = h('div', { class: 'tl-picks' }), excuse = h('div', { class: 'pt-offer tl-excuse', role: 'group', 'aria-label': W.excuseCard.title, hidden: true }, xBar.el, h('b', { text: W.excuseCard.title }), h('p', { class: 'pt-small', text: W.excuseCard.note }), xList);
   // ---- one big button, small ones above it, and a hint above those
   const arc = s('circle', { cx: 20, cy: 20, r: 16, pathLength: 100, class: 'tl-arc' }), mIcon = h('span', { class: 'tl-ico' }), mTitle = h('b'), mSub = h('small'), dial = s('svg', { viewBox: '0 0 40 40', class: 'tl-dial', 'aria-hidden': 'true' }, s('circle', { cx: 20, cy: 20, r: 16 }), arc);
-  const main = h('button', { type: 'button', class: 'tl-main', 'aria-keyshortcuts': 'Space', onclick: () => press(cur.main) }, h('span', { class: 'tl-face', 'aria-hidden': true }, mIcon, dial), h('span', { class: 'tl-words' }, mTitle, mSub)), side = h('div', { class: 'tl-side' }), hint = h('p', { class: 'tl-hint', hidden: true });
-  const keysEl = h('div', { class: 'tl-keys', role: 'group', 'aria-label': W.name, hidden: true }, side, main), pad = h('div', { class: 'tl-pad' }, join, excuse, hint, keysEl), tags = h('div', { class: 'tl-tags', 'aria-hidden': true });
+  const main = h('button', { type: 'button', class: 'tl-main', 'aria-keyshortcuts': 'Space', onclick: () => press(cur.main) }, h('span', { class: 'tl-face', 'aria-hidden': true }, mIcon, dial), h('span', { class: 'tl-words' }, mTitle, mSub)), side = h('div', { class: 'tl-side' }), gText = h('b'), gWho = h('small'), give = h('button', { type: 'button', class: 'tl-give', hidden: true, onclick: () => { const q = friend; if (!q || !free('pass')) return; gaveTo = called(q); take('pass', { do: 'pass', seat: q, ...measure(q) }); } }, pict('pass'), h('span', {}, gText, gWho)), hint = h('p', { class: 'tl-hint', hidden: true });
+  const keysEl = h('div', { class: 'tl-keys', role: 'group', 'aria-label': W.name, hidden: true }, give, side, main), pad = h('div', { class: 'tl-pad' }, join, excuse, hint, keysEl), tags = h('div', { class: 'tl-tags', 'aria-hidden': true });
 
   // ================================================================ what can be done now: one main thing, and the rest
   let cur = { main: null, side: [] }, target = 0, stand = null, sentStamp = 0, stampAt = -1e4, off = 0; const lock = {}; // lock: just pressed, the answer is on its way
   const free = k => !(lock[k] > performance.now()), take = (k, o) => { lock[k] = performance.now() + 900; say(o); paint(); };
+  let friend = 0, gaveTo = ''; // the nearest rider who could have my ticket
+  function bareNear(d0 = PASS_D) { const y = you(), me = person(seat()); let best = 0; if (y?.pass && me) for (const n of y.wt) { const d = active(n) && n !== seat() ? apart(me, person(n)) : Infinity; if (d <= d0) { d0 = d; best = n; } } return best; }
+  const measure = n => { const a = person(seat()), b = person(n); return a && b ? { d: Math.round(apart(a, b) * 10) / 10 } : {}; };
   function press(o) { if (!o?.on) return; o.run(); }
+  // a ticket has gone over in that coach: what was heard and shown there counts no more, and "twice = no ticket" stays true from now on
+  function forget(i) { cleared.clear(); for (const n of [...tally.keys()]) { const p = person(n); if (!p || abs(p.z - zOf(i)) < PITCH / 2 + PASS_D) tally.delete(n); } }
   const cleared = new Set(); // who has shown a valid ticket this round: a second check of them would only be thrown away
   function nearest() { const me = person(seat()); let best = 0, d0 = CHECK_D; for (const r of T().riders) { if (r.caught || r.out || r.seat === seat() || cleared.has(r.seat) || (T().bolts[r.seat] || 0) > now()) continue; const d = apart(me, person(r.seat)); if (d <= d0) { d0 = d; best = r.seat; } } return best; }
   const machine = () => { const c = coach(); if (c?.onMachine) return c.onMachine() || 0; const p = person(seat()); if (!p || p.sit >= 0) return 0; for (let c = LO; c <= HI; c++) if (hypot(p.x - STAMPS[c].x, p.z - STAMPS[c].z) < STAMP_R) return c; return 0; };
@@ -74,15 +81,16 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
     if (mine) out.main = y.bolt ? { ...bolt, b: B.run, sub: B.runWhy, hot: true } : { id: 'bolt', b: B.off, sub: B.offWhy, on: false, hot: true }; else if (stand) out.main = go; else if (y.fakes > 0) out.main = fake; else out.main = go;
     out.side = [y.fakes > 0 && fake, go, y.bolt && bolt, y.tip && tip].filter(o => o && o.id !== out.main.id); return out;
   }
-  function check(n) { if (!n || !active(n)) return; const a = person(seat()), b = person(n); take('check', { do: 'check', seat: n, ...a && b && { d: Math.round(apart(a, b) * 10) / 10 } }); }
+  function check(n) { if (n && active(n)) take('check', { do: 'check', seat: n, ...measure(n) }); }
 
   // ---- drawn into the same nodes, so that a repaint never takes the finger or the focus away
   const small = new Map();
   function paintKeys() {
-    cur = options(); const o = cur.main; show(keysEl, o && !you()?.excuses); if (keysEl.hidden) return;
+    cur = options(); const o = cur.main; show(keysEl, o && !you()?.excuses && (!playing() || here())); if (keysEl.hidden) return;
     setText(mTitle, o.b); setText(mSub, o.sub || ''); show(mSub, o.sub); if (main._i !== o.id) { main._i = o.id; mIcon.replaceChildren(pict(o.id)); } main.disabled = !o.on; main.classList.toggle('go', !!o.on); main.classList.toggle('hot', !!o.hot); main.classList.toggle('live', !!o.live);
     const seen = new Set(); cur.side.forEach((q, i) => { seen.add(q.id); let e = small.get(q.id); if (!e) { e = h('button', { type: 'button', class: 'tl-key', onclick: () => press(cur.side.find(z => z.id === q.id)) }, pict(q.id), h('span'), h('i')); small.set(q.id, e); } setText(e.children[1], q.short || q.b); setText(e.children[2], q.n > 1 ? String(q.n) : ''); e.setAttribute('aria-label', q.n ? `${q.b}, ${q.n}` : q.sub ? `${q.b}, ${q.sub}` : q.b); e.disabled = !q.on; if (side.children[i] !== e) side.insertBefore(e, side.children[i] || null); });
     for (const [k, e] of small) if (!seen.has(k)) e.remove(), small.delete(k); show(side, cur.side.length);
+    friend = playing() ? bareNear() : 0; show(give, friend); if (friend) { setText(gText, W.buttons.give); setText(gWho, fill(W.buttons.giveTo, { who: called(friend) })); give.disabled = !free('pass'); }
   }
   function dialRun(sec, from = 0) { arc.getAnimations?.().forEach(a => a.cancel()); if (sec) arc.animate?.([{ strokeDashoffset: 100 - from * 100 }, { strokeDashoffset: 0 }], { duration: sec * 1000, fill: 'forwards' }); }
   const space = e => { if (e.code !== 'Space' || e.repeat || !playing() || keysEl.hidden || document.activeElement?.closest?.('button,input,a,.pt-sheet')) return; e.preventDefault(); press(cur.main); }; addEventListener('keydown', space);
@@ -99,6 +107,7 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
     else { const y = you(), R = W.roles[k = roleNow()]; if (roleWas !== k) { roleWas = k; since = now(); } const long = now() - since < LONG; title = fill(R.title, { n: t.n });
       line = fill(long ? R.line : R.now, { n: STAMPS_SAFE, team: PAY.team, pay: PAY.stamp, have: y?.stamps?.length || 0, checks: count('check', y?.checks || 0), whistles: count('whistle', y?.whistles || 0) }); if (long && k === 'tt') line += ` ${count('check', y.checks)}.`;
       if (t.ring?.seat === me) { k = 'ring'; title = W.events.ask; line = y.bolt ? W.buttons.runWhy : W.buttons.offWhy; line = y.bolt ? `${W.buttons.run}. ${line}.` : `${line}.`; } }
+    if (t.ph === 'play' && !here()) line = shell.seated?.() === false ? W.away.out : W.away.loading; // no buttons then, the banner says why
     setText(bTitle, title); setText(bLine, line); if (bKey !== k) banner.dataset.k = bKey = k;
   }
   function paintCards() {
@@ -113,12 +122,12 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
   // ================================================================ hints: one line, once in this browser
   let hintUntil = 0, hintNext = 0, hintId = ''; const told = new Set(rider.get('tlHints') || []);
   function tell(id) { const n = performance.now(); if (told.has(id) || n < hintNext) return; told.add(id); rider.set('tlHints', [...told]); setText(hint, find(W.hints, hintId = id).text); hintUntil = n + 7000; hintNext = n + 11000; }
-  function paintHint() { const y = you(); if (y && (y.excuses || T().ring || y.role === 'rider' && y.caught !== (hintId === 'block') || hintId === 'bolt' && !y.bolt || hintId === 'fake' && !(y.fakes > 0))) hintUntil = 0; /* no longer true */ show(hint, performance.now() < hintUntil && playing()); }
+  function paintHint() { const y = you(); if (y && (y.excuses || T().ring || y.role === 'rider' && y.caught !== (hintId === 'block') || hintId === 'bolt' && !y.bolt || hintId === 'fake' && !(y.fakes > 0) || hintId === 'pass' && !y.pass)) hintUntil = 0; /* no longer true */ show(hint, performance.now() < hintUntil && playing() && here()); }
   function lookForHints() {
-    const t = T(), y = you(), n = now(); if (n < t.at + 4 || t.ring) return; const c = coachAt(seat());
+    const t = T(), y = you(), n = now(); if (n < t.at + 4 || t.ring || !here()) return; const c = coachAt(seat());
     if (y.role === 'tt') { if (y.whistles && n > t.at + HOLD && t.riders.filter(r => active(r.seat) && coachAt(r.seat) === c).length > 1) tell('whistle'); return; }
     const d = coachAt(t.tt); if (y.caught) { if (near(c, d) && !(y.blockAt > n) && !y.excuses) tell('block'); return; }
-    if (!y.ticket && !y.safe && y.bolt && d === c && c !== null && n > t.at + HOLD) tell('bolt'); if (y.fakes > 0 && near(c, d)) tell('fake'); if (n > t.at + 12) tell('stamp');
+    if (!y.ticket && !y.safe && y.bolt && d === c && c !== null && n > t.at + HOLD) tell('bolt'); if (y.pass && y.wt.some(q => q !== seat() && active(q) && coachAt(q) === c)) tell('pass'); if (y.fakes > 0 && near(c, d)) tell('fake'); if (n > t.at + 12) tell('stamp');
   }
 
   // ================================================================ over the heads: HIC!, the sweat drop, the TT's tally, what somebody says, the ring of a check, dust
@@ -185,6 +194,7 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
     fresh(`sum ${t.id}`, () => [
       h('div', { class: 'pt-ticket tl-result' }, h('p', { class: 'tl-why', text: E.why[z.why] }), mine && h('b', { class: 'tl-got', text: fill(E.got, { n: signed(mine.total) }) }), mine && h('ul', {}, Object.keys(PAY).filter(k => mine.parts[k]).map(k => h('li', {}, h('span', { text: E.parts[k] }), h('b', { text: signed(mine.parts[k]) }))), Object.values(mine.parts).some(Boolean) ? null : h('li', {}, h('span', { text: E.nothing })))),
       h('h3', { text: E.bare }), h('ul', { class: 'tl-fates' }, z.fates.map(f => h('li', { 'data-f': f.fate }, h('b', { text: who(f.seat) }), h('span', { text: E.fate[f.fate] })))),
+      z.passes?.length > 0 && h('h3', { text: E.passes }), ...(z.passes || []).map(x => h('p', { class: 'tl-tale', text: fill(E.pass, { who: who(x.from), whom: x.to === me ? W.you.toLowerCase() : called(x.to) }) })),
       z.tips.length > 0 && h('h3', { text: E.tips }), ...z.tips.map(x => h('p', { class: 'tl-tale', text: fill(E[x.kind], { who: who(x.from), whom: x.to === me ? W.you.toLowerCase() : called(x.to) }) })),
       z.excuses.length > 0 && h('h3', { text: E.excuses }), ...z.excuses.map(x => h('p', { class: 'tl-tale' }, h('b', { text: `${who(x.seat)}: ` }), `“${find(W.excuses, x.pick)?.text || ''}”`)),
       z.pay.filter(p => human(p.seat)).length > 1 && h('h3', { text: E.pay }), z.pay.filter(p => human(p.seat)).length > 1 && table(z.pay.filter(p => human(p.seat)).sort((a, b) => b.total - a.total)), z.totals.length > 1 && t.n > 1 && h('h3', { text: E.total }), z.totals.length > 1 && t.n > 1 && table(z.totals), aRow]);
@@ -205,13 +215,14 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
       case 'open': tally.clear(); sound('whistle'); if (!t?.in.includes(me)) note(W.join.title); break;
       case 'play': tally.clear(); cleared.clear(); legs.clear(); tips = 0; part = ''; idle = 0; stand = null; roleWas = ''; chosen = ''; stampAt = -1e4; hintUntil = 0; hintNext = performance.now() + 6000; for (const k in lock) delete lock[k]; shell.floor?.(); break;
       case 'you': if (!m.you) { if (part) note(E.out); part = ''; break; } if (!part) { part = m.you.role === 'tt' ? 'tt' : m.you.ticket ? 'pakka' : 'wt'; since = now(); shell.inside?.(); const R = W.roles[roleNow()]; shell.speak?.(`${R.title}. ${fill(R.line, { n: STAMPS_SAFE, team: PAY.team })}`); }
-        if (m.you.role === 'tt') { for (const x of m.you.tips.slice(tips)) note(x.coach ? fill(E.tip, { coach: coachName(x.coach), who: called(x.seat) }) : fill(E.tipFar, { who: called(x.seat) }), 5); tips = m.you.tips.length; } else if (m.you.safe && roleWas && roleWas !== 'safe' && roleWas !== 'caught') { note(fill(E.safe, { n: STAMPS_SAFE }), 5); sound('chime'); } break;
+        if (m.you.role === 'tt') { for (const x of m.you.tips.slice(tips)) note(x.coach ? fill(E.tip, { coach: coachName(x.coach), who: called(x.seat) }) : fill(E.tipFar, { who: called(x.seat) }), 5); tips = m.you.tips.length; } else if (m.you.safe && roleWas && roleWas !== 'safe' && roleWas !== 'caught') { note(fill(E.safe, { n: STAMPS_SAFE }), 5); sound('chime'); } else if (roleWas === 'pakka' && !m.you.ticket && !m.you.caught) { note(fill(E.gave, { who: gaveTo }), 5); shell.speak?.(fill(E.gave, { who: gaveTo })); } else if (roleWas === 'wt' && m.you.ticket) { note(E.got, 5); shell.speak?.(E.got); sound('chime'); } break;
       case 'hic': popup(m.seat, W.labels.hic); coach()?.act?.('hic', m.seat); sound('hiccup', m.seat); if (isTT() && inn) { const c = coachAt(m.seat), d = coachAt(me); if (stage?.tag(m.seat, spot).visible) tally.set(m.seat, (tally.get(m.seat) || 0) + 1); if (c !== null && d !== null && abs(c - d) === 1) tell('nextdoor'); } break;
       case 'ring': closeIn(m.seat, m.until); bubble(t.tt, E.ask, RING); if (m.seat === me) { shell.floor?.(); shell.speak?.(E.ringYou); navigator.vibrate?.(60); } else if (!isTT()) note(fill(E.ring, { who: called(m.seat) })); if (isTT()) dialRun(max(.1, m.until - now())); break;
       case 'off': dialRun(0); if (m.why === 'left') break; note(m.seat === me ? m.why === 'ran' ? E.ranYou : '' : isTT() ? fill(E.ranTT, { who: called(m.seat) }) : m.why === 'ran' ? fill(E.ran, { who: called(m.seat) }) : ''); break;
       case 'valid': dialRun(0); cleared.add(m.seat); bubble(t.tt, E.valid); note(m.seat === me ? E.validYou : isTT() ? fill(E.validTT, { who: called(m.seat) }) : `${called(m.seat)}: ${E.valid}`, 4); if (isTT() && y?.checks > 0) { hintNext = 0; tell('wrong'); } break;
       case 'caught': dialRun(0); sound('caught'); popup(m.seat, W.labels.caught, 'bad'); bubble(t.tt, find(W.caughtLines, m.line)?.text || '', 3); if (m.seat !== me) note(fill(E.caught, { who: called(m.seat) }), 5); else shell.speak?.(E.caughtYou); /* the card says it */ if (m.seat === me) navigator.vibrate?.([80, 60, 160]); break;
       case 'excuse': { const x = find(W.excuses, m.pick)?.text; if (x) { bubble(m.seat, x, 5); note(fill(E.excuse, { who: who(m.seat), text: x }), 4); } break; }
+      case 'pass': forget(m.coach); note(fill(E.pass, { coach: coachName(m.coach) }), 5); break;
       case 'bolt': coach()?.fast?.(m.seat, max(.1, m.until - now())); popup(m.seat, W.labels.bolt, 'run'); note(m.seat === me ? E.boltYou : fill(E.bolted, { who: called(m.seat) })); break;
       case 'whistle': sound('whistle'); bubble(t.tt, W.labels.whistle, 2); note(fill(E.whistle, { coach: coachName(m.coach) }), 4); break;
       case 'block': note(m.seat === me ? fill(E.blockYou, { sec: BLOCK }) : fill(E.block, { who: called(m.seat) })); break;

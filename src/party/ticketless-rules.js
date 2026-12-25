@@ -10,15 +10,17 @@
 //   Y: [player],                              the TT and the riders, also those who have left
 //   who: [{ pid, cap, tot }],                 people: how often they wore the cap, the match so far
 //   hold: [{ pid, r, left }],                 people whose work is paused: the role they had, the rest of its shift
-//   tips: [{ from, to, at, wt, paid }], ex: [{ seat, pick }], st: the numbers for the browsers' history }
+//   passes: [{ from, to }], tips: [{ from, to, at, wt, paid }], ex: [{ seat, pick }], st: the numbers for the browsers' history }
 // player: { pid | null (simulated), seat, tt, out, off (gone since), c (catches), w (wrong checks)
-//   rider: tk (has a ticket), wt (was dealt none), safe, caught, hic (the next one), fakes, stamps, last, ns, sat, tip, bolt (still there), bu (runs until), bk (last block), ex: { ids, until } | null, pick
+//   rider: tk (has a ticket), wt (was dealt none), safe, caught, hic (the next one), fakes, stamps, last, ns, sat, tip, bolt, pass (still there), had (was without a ticket at some time; wt goes on to the giver), heard (their last hiccup), gives (simulated: would give), bu (runs until), bk (last block), ex: { ids, until } | null, pick
 //   TT: checks, whistles, tips        simulated: leg, act (the next decision), goal; a simulated TT: mem }
-import { CAUGHT_LINES, AWAY, BLOCK, BLOCK_GAP, BOLT, BOLT_X, BREAK_D, CHECK_D, CHECK_FAR, DETOUR, EXCUSE, EXCUSES, EXCUSE_CHOICES, FAKES, FEWEST, FOREHEAD, GATES, HI, HIC_MAX, HIC_MEAN, HIC_MIN, HOLD, JOIN, LATE, LO, MIN_RIDERS, OFF_NEAR, PAY, RING, RING_LAG, ROUND, RUN, SHUT, SPOTS, STAMPS, STAMPS_SAFE, STAMP_FAR, STAMP_GAP, STAMP_SEC, START, SUM, TEAM_BONUS, TIP_WINDOW, WALK, WHISTLES, checksOf, gateZ, legAt, playCoach, wtOf } from './ticketless-shared.js';
-const TV = 1;                                       // the shape of st.tl: a round of another shape is dropped, the coach goes on
+import { CAUGHT_LINES, AWAY, BLOCK, BLOCK_GAP, BOLT, BOLT_X, BREAK_D, CHECK_D, CHECK_FAR, DETOUR, EXCUSE, EXCUSES, EXCUSE_CHOICES, FAKES, FEWEST, FOREHEAD, GATES, HI, HIC_MAX, HIC_MEAN, HIC_MIN, HOLD, JOIN, LATE, LO, MIN_RIDERS, OFF_NEAR, PASS, PASS_D, GIVER_HIC, PAY, RING, RING_LAG, ROUND, RUN, SHUT, SPOTS, STAMPS, STAMPS_SAFE, STAMP_FAR, STAMP_GAP, STAMP_SEC, START, SUM, TEAM_BONUS, TIP_WINDOW, WALK, WHISTLES, checksOf, gateZ, legAt, playCoach, wtOf } from './ticketless-shared.js';
+import { HOME, PITCH, zOf } from './coaches.js';
+const TV = 2;                                       // the shape of st.tl: a round of another shape is dropped, the coach goes on
 const JITTER = .25;                                 // s a press may come early: the page's clock is not exactly the engine's
 const SLACK = 2;                                    // s a simulated player's decision may wait for another wake-up
 const SIM_EVERY = [5, 9], TT_EVERY = [2.4, 3.6], TT_V = 2.4, TT_FROM = 20, TT_LAST = 30; // between decisions; the simulated TT's pace; its first check; so close to the end it takes whoever hiccuped last
+const GIVERS = .42, HEARD = 10;                      // share of the simulated riders who would give their ticket away, to somebody who has hiccuped so shortly before: a ticket changes hands in about one round in three
 const NEAR = 7;                                     // m at which a simulated rider minds the TT
 
 export function makeRules({ rnd, span, any, pay, tell, all, send, fail, find, humans, simSeats, pause, resume, arrival, ms }) {
@@ -40,9 +42,10 @@ export function makeRules({ rnd, span, any, pay, tell, all, send, fail, find, hu
     if (L.sum) o.sum = L.sum;
     return o;
   }
+  const canPass = y => PASS && y.pass && y.tk && !y.safe && !y.caught;
   function youBody(L, y) {
     if (y.tt) return { role: 'tt', checks: y.checks, whistles: y.whistles, tips: y.tips.map(x => ({ ...x })) };
-    return { role: 'rider', ticket: FOREHEAD ? null : y.tk, safe: y.safe, wt: bare(L).filter(q => !FOREHEAD || q !== y).map(q => q.seat), fakes: y.tk && !y.caught ? y.fakes : 0, stamps: y.stamps.slice(), last: y.last, tip: y.tip && !y.caught, bolt: y.bolt && !y.caught, caught: y.caught, blockAt: y.caught ? (y.bk === null ? L.at : ms(y.bk + BLOCK_GAP)) : null, excuses: y.ex ? { ids: y.ex.ids.slice(), until: y.ex.until } : null };
+    return { role: 'rider', ticket: FOREHEAD ? null : y.tk, safe: y.safe, wt: bare(L).filter(q => !FOREHEAD || q !== y).map(q => q.seat), fakes: y.tk && !y.caught ? y.fakes : 0, stamps: y.stamps.slice(), last: y.last, tip: y.tip && !y.caught, bolt: y.bolt && !y.caught, pass: canPass(y), caught: y.caught, blockAt: y.caught ? (y.bk === null ? L.at : ms(y.bk + BLOCK_GAP)) : null, excuses: y.ex ? { ids: y.ex.ids.slice(), until: y.ex.until } : null };
   }
   function view(s, p) { const L = round(s); if (!L) return null; const y = p && p.on ? mine(L, p.pid) : null; return JSON.parse(JSON.stringify({ ...body(s), you: y ? youBody(L, y) : null })); }
 
@@ -85,7 +88,7 @@ export function makeRules({ rnd, span, any, pay, tell, all, send, fail, find, hu
     if (k === 'act') { y.act = ms(c.now + span(s, y.tt ? TT_EVERY : SIM_EVERY)); return y.tt ? huntSim(c, y, c.now) : rideSim(c, y, c.now); }
   }
   function hiccup(c, y, t) {
-    news(c, 'hic', { seat: y.seat });
+    y.heard = ms(t);     news(c, 'hic', { seat: y.seat });
     const tt = ttOf(c.s.tl); if (!tt || tt.pid) return;                      // the simulated TT hears its own coach and the next one
     const a = coachAt(c, tt, t), b = coachAt(c, y, t); if (b !== null && Math.abs(a - b) > 1) return;
     const m = tt.mem.find(x => x.seat === y.seat); if (m) { m.n++; m.at = t; } else tt.mem.push({ seat: y.seat, n: 1, at: t, ok: false });
@@ -98,7 +101,7 @@ export function makeRules({ rnd, span, any, pay, tell, all, send, fail, find, hu
     if (ev.do === 'start') {
       if (L) return no('playing'); if (s.kind === 'pub' && humans(s).length > 1) return no('shared'); if (arrival(s) - t < LATE) return no('late'); if (humans(s).length + simSeats(s).length < FEWEST + 1) return no('few');
       s.tln = (s.tln || 0) + 1;
-      s.tl = { v: TV, id: s.tln, ph: 'join', n: 1, of: 2, by: p.pid, bys: p.seat, inn: [p.pid], no: [], at: ms(t), until: ms(t + JOIN), ring: null, shut: null, block: {}, sum: null, Y: [], who: [], hold: [], tips: [], ex: [], st: null };
+      s.tl = { v: TV, id: s.tln, ph: 'join', n: 1, of: 2, by: p.pid, bys: p.seat, inn: [p.pid], no: [], at: ms(t), until: ms(t + JOIN), ring: null, shut: null, block: {}, sum: null, Y: [], who: [], hold: [], tips: [], passes: [], ex: [], st: null };
       news(c, 'open', { tl: body(s) }); return answered(c, t);
     }
     if (ev.do === 'join' || ev.do === 'again' || ev.do === 'quit') {
@@ -111,13 +114,14 @@ export function makeRules({ rnd, span, any, pay, tell, all, send, fail, find, hu
       if (!yes && q) { q.out = true; you(c, q); release(c, [p.pid], t); }
       return answered(c, t);
     }
-    if (!['hic', 'stamp', 'tip', 'bolt', 'check', 'off', 'whistle', 'block', 'excuse'].includes(ev.do)) return no('what');
+    if (!['hic', 'stamp', 'tip', 'bolt', 'check', 'off', 'whistle', 'block', 'excuse', PASS && 'pass'].includes(ev.do)) return no('what');
     if (!y) return no('phase');
     const tt = ttOf(L), rider = !y.tt, free = rider && !y.caught, int = x => Number.isInteger(x), coach = int(ev.coach) && ev.coach >= LO && ev.coach <= HI;
     switch (ev.do) {
       case 'hic': if (!free || !y.tk) return no('phase'); if (y.fakes < 1) return no('spent'); return fake(c, y, t);
       case 'stamp': { if (!rider) return no('phase'); if (!coach) return no('pick'); if (y.last === ev.coach) return no('spent'); if (t < L.at + STAMP_SEC - JITTER || t < y.sat + STAMP_GAP - JITTER) return no('early'); const d = dist(pos(c, y, t), STAMPS[ev.coach]); if (d !== null && d - slack(c, y) > STAMP_FAR) return no('far'); return stamp(c, y, ev.coach, t); }
       case 'tip': { if (!free) return no('phase'); if (!y.tip) return no('spent'); const q = int(ev.seat) ? at(L, ev.seat) : null; if (!q || q === y || q.tt || q.caught) return no('seat'); return tip(c, y, q, t); }
+      case 'pass': { if (!free || !y.tk || y.safe) return no('phase'); if (!y.pass) return no('spent'); const q = int(ev.seat) ? at(L, ev.seat) : null; if (!q || q === y || q.tt || q.caught || q.tk) return no('seat'); const d = apart(c, y, q, t), seen = Number.isFinite(ev.d) && ev.d >= 0 && ev.d <= PASS_D + 2; if (d !== null && d - (seen ? slack(c, y, q) : 0) > CHECK_FAR) return no('far'); return pass(c, y, q, t); }
       case 'bolt': if (!free) return no('phase'); if (!y.bolt) return no('spent'); return bolt(c, y, t);
       case 'check': {
         if (rider || t >= L.until) return no('phase'); if (L.ring) return no('busy'); if (y.checks < 1) return no('spent'); if (t < L.at + HOLD - JITTER) return no('early');
@@ -156,9 +160,9 @@ export function makeRules({ rnd, span, any, pay, tell, all, send, fail, find, hu
     const spots = shuffle(s, START), sim = (seat, tt) => newSim(person(null, seat, tt), spots.pop(), t), tt = newTT(cap ? person(cap, seatOf(s, cap), true) : sim(free.shift(), true), checksOf(count), WHISTLES, []);
     if (!tt.pid) { tt.mem = []; tt.act = ms(t + span(s, [6, 9])); }
     const Y = [...people.map(pid => person(pid, seatOf(s, pid), false)), ...free.slice(0, sims).map(seat => { const y = sim(seat, false); y.act = ms(t + span(s, [3, 8])); return y; })].sort((a, b) => a.seat - b.seat), none = shuffle(s, Y.map(y => y.seat)).slice(0, wtOf(count));
-    for (const y of Y) { const wt = none.includes(y.seat); Object.assign(y, { tk: !wt, wt, safe: false, caught: false, hic: wt ? ms(t + gap(s)) : null, fakes: FAKES, stamps: [], last: null, sat: 0, tip: true, bolt: true, bu: 0, bk: null, ex: null, pick: null }); }
+    for (const y of Y) { const wt = none.includes(y.seat); Object.assign(y, { tk: !wt, wt, safe: false, caught: false, hic: wt ? ms(t + gap(s)) : null, fakes: FAKES, stamps: [], last: null, sat: 0, tip: true, bolt: true, pass: true, had: wt, heard: 0, gives: !y.pid && rnd(s) < GIVERS, bu: 0, bk: null, ex: null, pick: null }); }
     s.tln = (s.tln || 0) + (L.ph === 'sum' ? 1 : 0);
-    Object.assign(L, { id: s.tln, ph: 'play', n, of: Math.max(2, pids.length, n), inn: [], no: [], at: ms(t), until: ms(t + ROUND), ring: null, shut: null, block: {}, sum: null, Y: [tt, ...Y], tips: [], ex: [], st: { secs: 0, riders: count, sims, wt: none.length, catches: 0, wrong: 0, checks: 0, off: 0, far: 0, hics: 0, fakes: 0, stamps: 0, safe: 0, bolts: 0, whistles: 0, blocks: 0, tips: 0, left: 0 } });
+    Object.assign(L, { id: s.tln, ph: 'play', n, of: Math.max(2, pids.length, n), inn: [], no: [], at: ms(t), until: ms(t + ROUND), ring: null, shut: null, block: {}, sum: null, Y: [tt, ...Y], tips: [], passes: [], ex: [], st: { secs: 0, riders: count, sims, wt: none.length, catches: 0, wrong: 0, checks: 0, off: 0, far: 0, hics: 0, fakes: 0, stamps: 0, safe: 0, bolts: 0, whistles: 0, blocks: 0, tips: 0, passes: 0, left: 0 } });
     news(c, 'play', { tl: body(s) }); for (const y of L.Y) you(c, y);
     release(c, L.hold.map(h => h.pid).filter(pid => !pids.includes(pid)), t);
     const fresh = pids.filter(pid => !playing(s, pid)); for (const pid of fresh) L.hold.push({ pid, r: null, left: 0 }); // all of them first: no role is offered to somebody who plays
@@ -205,6 +209,14 @@ export function makeRules({ rnd, span, any, pay, tell, all, send, fail, find, hu
     const s = c.s, L = s.tl, tt = ttOf(L); y.tip = false; L.st.tips++; L.tips.push({ from: y.seat, to: q.seat, at: ms(t), wt: !q.tk, paid: false });
     tt.tips.push({ coach: coachAt(c, y, t), seat: q.seat }); if (!tt.pid && rnd(s) < .5) tt.hint = q.seat; you(c, y); you(c, tt);
   }
+  // The ticket goes over, and with it the place among those without one: how many they are, and what the round pays, stays the same.
+  function pass(c, y, q, t) {
+    const s = c.s, L = s.tl, coach = coachAt(c, y, t) ?? coachAt(c, q, t) ?? HOME, tt = ttOf(L); y.pass = false; L.st.passes++; L.passes.push({ from: y.seat, to: q.seat });
+    Object.assign(y, { tk: false, wt: true, had: true, stamps: [], hic: ms(t + span(s, GIVER_HIC)) }); Object.assign(q, { tk: true, wt: false, hic: null });
+    const to = humans(s).filter(p => p.pid === tt.pid || (coachAt(c, p, t) ?? coach) === coach).map(p => p.pid); if (to.length) send(c, to, { t: 'tl', ev: 'pass', coach });
+    if (tt.mem) for (const m of tt.mem) { const r = at(L, m.seat), p = r && pos(c, r, t); if (!p || Math.abs(p.z - zOf(coach)) < PITCH / 2 + PASS_D) { m.n = 0; m.ok = false; } } // what it has heard there counts no more, for a person's page neither
+    team(c);
+  }
   function bolt(c, y, t) { const L = c.s.tl; y.bolt = false; y.bu = ms(t + BOLT); L.st.bolts++; news(c, 'bolt', { seat: y.seat, until: y.bu }); if (L.ring && L.ring.seat === y.seat) broken(c, 'bolt', t); you(c, y); }
   function whistle(c, y, coach, t) { const L = c.s.tl; y.whistles--; L.st.whistles++; L.shut = { coach, until: ms(t + SHUT) }; news(c, 'whistle', { ...L.shut }); halt(c, t); you(c, y); }
   function block(c, y, gate, t) { const L = c.s.tl; y.bk = ms(t); L.st.blocks++; L.block[gate] = { seat: y.seat, until: ms(t + BLOCK) }; news(c, 'block', { seat: y.seat, gate, until: L.block[gate].until }); halt(c, t); you(c, y); }
@@ -231,18 +243,18 @@ export function makeRules({ rnd, span, any, pay, tell, all, send, fail, find, hu
     if (t >= L.until) settle(c, 'time', t);
   }
   function settle(c, why, t) {
-    const s = c.s, L = s.tl, R = riders(L), fate = y => y.caught ? 'caught' : y.safe ? 'safe' : y.out ? 'left' : 'free', fates = R.filter(y => y.wt).map(y => ({ seat: y.seat, fate: fate(y), stamps: y.ns, bolt: !y.bolt }));
-    const away = fates.some(f => f.fate === 'safe' || f.fate === 'free'), left = fates.filter(f => f.fate === 'left').length, tt = ttOf(L), sold = L.tips.filter(x => x.paid).map(x => x.from), pays = [], last = L.n >= L.of;
+    const s = c.s, L = s.tl, R = riders(L), fate = y => y.caught ? 'caught' : y.safe ? 'safe' : y.out ? 'left' : 'free', bareOnes = R.filter(y => y.wt).map(fate), fates = R.filter(y => y.wt || y.had).map(y => ({ seat: y.seat, fate: y.wt ? fate(y) : 'given', stamps: y.ns, bolt: !y.bolt }));
+    const away = bareOnes.some(f => f === 'safe' || f === 'free'), left = bareOnes.filter(f => f === 'left').length, tt = ttOf(L), sold = L.tips.filter(x => x.paid).map(x => x.from), pays = [], last = L.n >= L.of;
     for (const y of L.Y) {
       if (!y.pid && y.out) continue;                                         // a simulated passenger whose seat somebody took
       const parts = {}, add = (k, d) => { if (d) parts[k] = d; };
-      if (y.tt) { add('catch', y.c * PAY.catch); if (y === tt && !away && fates.length > left) add('all', PAY.all); add('wrong', y.w * PAY.wrong); if (y.out && !Object.keys(parts).length) continue; }
+      if (y.tt) { add('catch', y.c * PAY.catch); if (y === tt && !away && bareOnes.length > left) add('all', PAY.all); add('wrong', y.w * PAY.wrong); if (y.out && !Object.keys(parts).length) continue; }
       else { add('stamp', y.ns * PAY.stamp); if (!y.out) { if (sold.includes(y.seat)) add('samosa', PAY.samosa); else if (TEAM_BONUS && away) add('team', PAY.team); } }
       const sum = Object.values(parts).reduce((a, b) => a + b, 0), total = y.pid ? pay(c, find(s, y.pid), sum, 'ticketless') : sum, w = y.pid && L.who.find(w => w.pid === y.pid); if (w) w.tot += total;
       pays.push({ seat: y.seat, parts, total });
     }
     const st = { ...L.st, secs: Math.round((t - L.at) * 10) / 10 }, pids = live(L).filter(y => y.pid && on(s, y)).map(y => y.pid), next = last ? null : capOf(s, L, pids, L.n + 1);
-    L.sum = { why, fates, tips: L.tips.map(x => ({ from: x.from, to: x.to, kind: x.paid ? 'informer' : x.wt ? 'none' : 'decoy' })), excuses: L.ex.slice(), pay: pays, totals: L.who.map(w => ({ seat: seatOf(s, w.pid), total: w.tot })).filter(w => w.seat).sort((a, b) => b.total - a.total || a.seat - b.seat), next: next ? seatOf(s, next) : null, last, stats: st };
+    L.sum = { why, fates, passes: L.passes.slice(), tips: L.tips.map(x => ({ from: x.from, to: x.to, kind: x.paid ? 'informer' : x.wt ? 'none' : 'decoy' })), excuses: L.ex.slice(), pay: pays, totals: L.who.map(w => ({ seat: seatOf(s, w.pid), total: w.tot })).filter(w => w.seat).sort((a, b) => b.total - a.total || a.seat - b.seat), next: next ? seatOf(s, next) : null, last, stats: st };
     for (const y of L.Y) { y.hic = null; y.ex = null; y.act = 0; y.off = null; }
     Object.assign(L, { ph: 'sum', at: ms(t), until: ms(t + SUM), inn: [], no: [], ring: null, shut: null, block: {} });
     news(c, 'sum', { tl: body(s) }); for (const y of live(L)) you(c, y);
@@ -263,6 +275,7 @@ export function makeRules({ rnd, span, any, pay, tell, all, send, fail, find, hu
       if (y.tk && y.fakes > 0 && t > L.at + HOLD && (d === null || d < 20) && x < .22) return fake(c, y, t);
       if (y.tip && y.tk && x > .95) { const q = any(s, riders(L).filter(q => q !== y && !q.out && !q.caught)); if (q) return tip(c, y, q, t); }
     }
+    if (canPass(y) && y.gives) { const q = riders(L).filter(q => !q.out && !q.caught && !q.tk && q.heard && t - q.heard < HEARD && coachAt(c, q, t) === coach).map(q => [dist(me, pos(c, q, t)) ?? 0, q]).sort((a, b) => a[0] - b[0])[0]; if (q) { if (q[0] <= PASS_D) return pass(c, y, q[1], t); const p = pos(c, q[1], t), k = (q[0] - 1) / q[0]; walkTo(c, y, { x: me.x + (p.x - me.x) * k, z: me.z + (p.z - me.z) * k }, WALK, t); y.act = ms(Math.max(t + .5, Math.min(y.act, y.leg.to + .3))); return; } } // up to them, then the ticket
     const machines = [3, 4, 5].filter(k => k !== y.last && (y.tk || y.caught || !y.stamps.includes(k)) && !(foe && !y.tk && dist(foe, STAMPS[k]) < NEAR)), k = rnd(s) < (y.tk || y.caught ? .3 : .4) ? machines.sort((a, b) => dist(me, STAMPS[a]) - dist(me, STAMPS[b]))[0] : 0;
     if (k) { y.goal = k; walkTo(c, y, STAMPS[k], WALK, t); if (y.goal) y.act = ms(Math.max(t + 1.5, y.leg.to + STAMP_SEC)); }
     else if (rnd(s) < .6) { walkTo(c, y, any(s, SPOTS[rnd(s) < .7 ? coach : 3 + Math.floor(rnd(s) * 3)]), WALK, t); y.act = ms(Math.max(y.act, Math.min(y.leg.to, t + 15))); }

@@ -70,7 +70,7 @@ A place is forgotten when its rider's socket closes (`leave` says so), also afte
 
 The hiccup game (private parties and the solo coach). Its messages are the engine's, all of type `tl`; the host treats them like any other. The reference, with every field, is the comment at the top of `src/party/ticketless-shared.js`; `reduce()` there keeps a browser's copy of the round. The engine's version stays 1: an older page ignores `tl`, and a page that finds no key `tl` in `welcome` is on an older server and does not offer the game.
 
-**Browser to engine**, `{ t: "tl", do, ... }`: `start`; `join { on }`, `again { on }`; `quit`; riders: `hic`, `stamp { coach }`, `tip { seat }`, `bolt`, and once caught `block { gate }`, `excuse { pick }`; the TT: `check { seat, d }` (`d`: the distance on the TT's screen, optional), `whistle { coach }`; the TT or the rider in the ring: `off`. (`call` and `pass` are kept for later and answered `what`.)
+**Browser to engine**, `{ t: "tl", do, ... }`: `start`; `join { on }`, `again { on }`; `quit`; riders: `hic`, `stamp { coach }`, `tip { seat }`, `bolt`, `pass { seat, d }` (the ticket to somebody without one, once), and once caught `block { gate }`, `excuse { pick }`; the TT: `check { seat, d }` (`d`: the distance on the TT's screen, optional), `whistle { coach }`; the TT or the rider in the ring: `off`. (`call` is kept for later and answered `what`.)
 
 **Engine to browsers**, `{ t: "tl", ev, ... }`:
 
@@ -78,11 +78,12 @@ The hiccup game (private parties and the solo coach). Its messages are the engin
 |---|---|
 | everybody aboard | `open`, `play`, `sum` `{ tl }`: a phase begins, with the whole public round. `in { in }`, `left { seat }`, `tt { tt }`, `over`. `hic { seat }`, the same bytes real or fake. `go { seat, x0, z0, x, z, v, at, to }`: a simulated player walks. `ring { seat, until }`, then `off { seat, why }`, `valid { seat }` or `caught { seat, line }`. `excuse { seat, pick }`, `bolt { seat, until }`, `whistle { coach, until }`, `block { seat, gate, until }` |
 | the riders of the round | `stamp { seat, coach }` |
+| everybody in that coach, and the TT | `pass { coach }`: a ticket changed hands there. No names before the summary |
 | one player | `you { you }`: their own part, always whole; only a rider's says who has no ticket. `flash { coach }`: to the TT |
 
 - `welcome.tl` is null, or the public round plus `you`: whoever comes back within 10 s goes on from it.
 - Also `wallet` with `why: "ticketless"` once a round, and `err` with `playing`, `few`, `late`, `far`, `early`, `spent`, `phase` or `shared`.
-- **Secrets.** Who has a ticket is told to riders only. Nothing sent to the TT or to somebody who only watches may differ with it before `sum`.
+- **Secrets.** Who has a ticket is told to riders only. Nothing sent to the TT or to somebody who only watches may differ with it before `sum`; of a ticket that is given away they learn the coach.
 - **Places.** While `state.tl` is there the host calls `apply(state, ev, now, pl)` with `pl = { <rider id>: { x, z } }`: an estimate that moves towards the last `mv` at walking or running speed (`track` and `spotAt` in `src/party/coaches.js`); `stand` and `sit` count at once. A rider who has not said `mv` is not in it. It is kept with the socket, never in the engine's state. The estimate knows no furniture, no shut doors and no bolt, so it can be some metres behind for a few seconds; the browsers measure the short distances, the engine only refuses the impossible.
 - **Traffic.** The game needs no limits of its own. The busiest second is about 7 messages from one page (4 `mv` with the stick held down, 3 `tl`) and, with eight players, about 50 to each page (28 of them `mv`). `node server/test.mjs` plays that second.
 
