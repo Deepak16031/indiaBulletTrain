@@ -6,3 +6,23 @@ export const N = COACHES.length, zOf = i => (HOME - i) * PITCH, coachOf = z => M
 // A seat's number in the whole train: the Adda keeps 0, 1, 2 ..., the others count from 100 * (coach + 1). Pages from before the train was connected know no such seat and let the rider stand
 export const seatNo = (i, k) => i === HOME ? k : 100 * (i + 1) + k, seatOf = s => s < 0 ? null : s < 100 ? [HOME, s] : s < 100 * (N + 1) ? [Math.floor(s / 100) - 1, s % 100] : null;
 export const SEAT_MAX = 100 * (N + 1) - 1, Z_MAX = zOf(0) + 12.2, Z_MIN = zOf(N - 1) - 12.2;
+
+// Where a rider probably is. A page says where it is GOING (`mv`: a tap says it once, the stick every .28 s, a little ahead of itself), so whoever has to know the place
+// in between (the engine during a round of Ticketless, through its hosts) moves an estimate towards the last target. Straight on: no furniture, no shut doors, no bolt.
+//   tr = track(tr | null, mv, now)     a plain object, or null while nothing is known     spotAt(tr, now) -> { x, z } | null     now: seconds
+//   placeAt(tr, now) -> { x, z, slack } | null     for the engine: slack = how many metres further they may really be (a bolt goes at double speed), 0 for who stands
+// `stand` and `sit` are immediate, and so is the first word of a rider. The speeds are those of lounge.js.
+const TAP_WALK = 1.75 * 1.25, TAP_RUN = 3.2, LONG = 26, LONG_RUN = 4.4 /* a tap further away than LONG */, STEP = 2.5, BEAT = .8 /* m, s: two words of the stick are never further apart */;
+export function track(prev, mv, now) {
+  if (![mv?.x, mv?.z, now].every(Number.isFinite)) return prev || null;
+  const tx = mv.x, tz = mv.z, from = spotAt(prev, now); if (!from || mv.a === 'stand' || mv.a === 'sit') return { x: tx, z: tz, tx, tz, v: 0, at: now, stick: false };
+  const d = Math.hypot(tx - from.x, tz - from.z), stick = d <= STEP || prev.stick && now - prev.at <= BEAT && Math.hypot(tx - prev.tx, tz - prev.tz) <= STEP;
+  const o = d > STEP && stick ? { x: prev.tx, z: prev.tz } : from; // a stick that is faster than the estimate (a bolt): they have reached what they said last
+  return { x: o.x, z: o.z, tx, tz, v: mv.a === 'run' ? d > LONG ? LONG_RUN : TAP_RUN : TAP_WALK, at: now, stick };
+}
+export function placeAt(tr, now) { const p = spotAt(tr, now); return p && { ...p, slack: tr.v > 0 ? Math.round(100 * Math.min(Math.hypot(tr.tx - p.x, tr.tz - p.z), Math.max(0, now - tr.at) * tr.v)) / 100 : 0 }; }
+export function spotAt(tr, now) {
+  if (!tr) return null;
+  const d = Math.hypot(tr.tx - tr.x, tr.tz - tr.z), k = tr.v > 0 && d > 0 ? Math.max(0, Math.min(1, (now - tr.at) * tr.v / d)) : 1, cm = v => Math.round(v * 100) / 100;
+  return { x: cm(tr.x + (tr.tx - tr.x) * k), z: cm(tr.z + (tr.tz - tr.z) * k) };
+}

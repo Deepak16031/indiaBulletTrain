@@ -5,11 +5,12 @@
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), SRC = path.join(ROOT, 'src/party/content.js');
+const TL = await import(pathToFileURL(path.join(ROOT, 'src/party/ticketless-shared.js')).href);
 const mod = await import(pathToFileURL(SRC).href), LINE = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/line.json'), 'utf8')), SOURCE = fs.readFileSync(SRC, 'utf8');
 
 // ---------------------------------------------------------------- the rules
 const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/, ID_MAX = 32;
-const DATA = ['STATIONS', 'SEASONS', 'LIMITS', 'ROLES', 'TITLES', 'SAY', 'MENU', 'DRIVER', 'TICKETS', 'PANTRY', 'ANNOUNCE', 'QUESTIONS', 'BOTS', 'STAMPS', 'WELCOME', 'RULES', 'LOG'];
+const DATA = ['STATIONS', 'SEASONS', 'LIMITS', 'ROLES', 'TITLES', 'SAY', 'MENU', 'DRIVER', 'TICKETS', 'PANTRY', 'ANNOUNCE', 'QUESTIONS', 'BOTS', 'STAMPS', 'WELCOME', 'RULES', 'LOG', 'TICKETLESS'];
 const FUNCS = ['fill', 'find', 'pick', 'cleanTag', 'nameOf', 'seasonOf', 'menuAt', 'approachLines', 'questionOn'];
 const META = new Set(['id', 'when', 'answer', 'season', 'from', 'to', 'at', 'bridge', 'tunnel', 'shift', 'price']); // keys that hold no text for people
 const CONTROLS = ['horn', 'power', 'coast', 'brake', 'wipers'], STEMS = /\b(horn|power|coast|brak|wiper)/i;
@@ -30,6 +31,8 @@ const KIND = [
   [/^STAMPS\[\d+\]\.theme$/, 'theme'], [/^STAMPS\[\d+\]\.fact$/, 'fact'],
   [/^WELCOME\.what\[\d+\]$/, 'notice'], [/^WELCOME\.late$/, 'card'], [/^WELCOME\.(lateStanding|solo\.\w+|platform\.\w+|shift\.\w+|errors\.\w+)$/, 'short'],
   [/^RULES\.notices\[\d+\]\.title$/, 'label'], [/^RULES\.notices\[\d+\]\.text$/, 'notice'], [/^RULES\.voice\.\w+$/, 'card'], [/^RULES\.(money|simulated)$/, 'short'], [/^LOG\.\w+$/, 'log'],
+  [/^TICKETLESS\.names\.[\w-]+$/, 'tag'], [/^TICKETLESS\.buttons\.\w+$/, 'button'], [/^TICKETLESS\.(tool|count|labels|coaches)\.\w+$/, 'does'], [/^TICKETLESS\.(name|you)$/, 'does'], [/^TICKETLESS\.away\.\w+$/, 'short'], [/^TICKETLESS\.roles\.\w+\.(title|now)$/, 'short'], [/^TICKETLESS\.roles\.\w+\.line$/, 'log'], [/^TICKETLESS\.sum\.(parts|fate)\.\w+$/, 'label'],
+  [/^TICKETLESS\.sum\.(informer|decoy|none|pass)$/, 'log'], [/^TICKETLESS\.(tip|join)\.text$/, 'notice'], [/^TICKETLESS\.help\.lines\[\d+\]$/, 'card'], [/^TICKETLESS\.(events|errors|excuseCard|tip|help|join|sum)\.\w+$/, 'card'], [/^TICKETLESS\.sum\.why\.\w+$/, 'short'], [/^TICKETLESS\.(hints|excuses|caughtLines|calls)\[\d+\]\.text$/, 'card'],
 ];
 // placeholders a text may use, by where it sits (o = the entry that holds the text)
 const HOLDERS = [
@@ -38,8 +41,10 @@ const HOLDERS = [
   [/^TICKETS\.(faults|valid)/, () => ['station', 'time', 'n']], [/^TICKETS\.reactions/, () => ['name']], [/^TICKETS\.results/, () => ['seat', 'name', 'km0', 'km1', 'station']],
   [/^PANTRY\.orders/, () => ['item', 'seat']], [/^ANNOUNCE/, o => o.when === 'bridge' && !o.bridge ? ['bridge'] : []],
   [/^WELCOME/, () => ['kmh', 'time', 'n', 'role']], [/^LOG/, () => ['name', 'station', 'n', 'item', 'role']],
+  [/^TICKETLESS/, () => ['who', 'whom', 'coach', 'n', 'of', 'sec', 'have', 'team', 'pay', 'samosa', 'checks', 'whistles', 'text']],
 ];
-const VENDOR = /^PANTRY\.calls/; // the only place for an exclamation mark
+const VENDOR = /^PANTRY\.calls|^TICKETLESS\./; // the only places for an exclamation mark
+const CHASE = /^TICKETLESS\./, SHOUTS = new Set(['NO', 'ONE', 'HIC', 'THUNK', 'CAUGHT', 'SEETI', 'YOU']); // Ticketless may shout, and write + and =
 const CHARS = /^[A-Za-z0-9 .,:;?!%()\/\-’“”·{}]*$/, CAPS_OK = new Set(['TT', 'BKC', 'GI', 'UNESCO', 'PA']);
 
 // Words that break the tone rules or the play-money rule, whole words only, any case. `uncle` and `kid` are archetypes from the design and stay allowed.
@@ -75,7 +80,7 @@ const FIGURES = {
   85: 'pointing-and-calling study, % (culture.md)', 1994: 'the same study (culture.md)', 50: 'seats in the coach (game.md)', 48: 'hours a coach code lasts (game.md)', 2320: 'Vaitarna bridge, m (line.json)',
   720: 'Tapi and Mahi bridges, m (line.json)', 25: 'bridges in line.json', 20: 'Bharuch to Vadodara, 20 min 20 s (timetable.js)', 2: '2 hours 37 minutes (timetable.js)', 37: '2 hours 37 minutes (timetable.js)',
   3: 'departure hour; minutes of lockout (timetable.js, game.md)', 6: 'departure hour (timetable.js)', 9: 'departure hour; Platform 9 title (timetable.js)', 30: 'seconds of warning before a shift ends (game.md)',
-  4: 'phone battery, flavour only', 42: 'a seat number below 50, flavour only',
+  4: 'phone battery, flavour only', 0: 'a phone in an excuse, flavour only', 1: 'a phone in an excuse, flavour only', 42: 'a seat number below 50, flavour only',
 };
 const MIN = { TITLES: 60, calls: 40, lines: 10, results: 6, pours: 5, QUESTIONS: 60 };
 const FAULTS = ['passed', 'wrong-way', 'other-train', 'yesterday', 'seat', 'platform', 'souvenir'], RESULTS = ['wave', 'catch', 'falseCatch', 'bluff'], POURS = ['perfect', 'short', 'over', 'off'];
@@ -89,7 +94,7 @@ function check(C, line, source) {
   if (errors.length) return { errors, counts, texts };
   const stations = [...line.stations].sort((a, b) => a.s - b.s).map(s => s.id), isStation = id => stations.includes(id), bridges = line.bridges.map(b => b.name), tunnels = line.tunnels.map(t => t.name), L = C.LIMITS;
   const longest = a => a.reduce((m, x) => x.length > m.length ? x : m, ''), items = [...C.MENU.staples, ...C.MENU.regional, ...C.MENU.specials];
-  const WORST = { name: `${longest(C.TITLES.map(t => t.text))} · WWW`, station: 'Ahmedabad', bridge: longest(bridges), time: '12:30 pm', m: '12.5', seat: '8', km0: '505', km1: '505', n: '63', item: longest(items.map(i => i.name)), role: longest(C.ROLES.map(r => r.label)), kmh: '249' };
+  const WORST = { name: `${longest(C.TITLES.map(t => t.text))} · WWW`, station: 'Ahmedabad', bridge: longest(bridges), time: '12:30 pm', m: '12.5', seat: '8', km0: '505', km1: '505', n: '63', item: longest(items.map(i => i.name)), role: longest(C.ROLES.map(r => r.label)), kmh: '249', who: 'W'.repeat(16), whom: 'W'.repeat(16), coach: 'Dining car', of: '7', sec: '30', have: '2', team: '10', pay: '2', samosa: '5', checks: '3 checks', whistles: '2 whistles', text: longest(C.TICKETLESS.excuses.map(e => e.text)) };
 
   // the module itself: nothing but data
   for (const [re, what] of [[/^\s*import\s|\bimport\s*\(/m, 'an import'], [/\b(window|document|navigator|localStorage|process)\.\w/, 'a browser or Node global'], [/\bnew Date\b|\bDate\.now\b|\bperformance\.now\b/, 'the clock'], [/Math\.random|crypto\./, 'random numbers'], [/\bfetch\s*\(/, 'the network']]) if (re.test(source)) err('content.js', `uses ${what}: it must stay pure data`);
@@ -116,10 +121,10 @@ function check(C, line, source) {
     const full = C.fill(text, WORST); if (/[{}]/.test(full)) err(p, `a brace is left after filling: “${full}”`);
     if (full.length > L[kind]) err(p, `${full.length} characters, the limit for ${kind} is ${L[kind]}: “${full}”`);
     if (!['announce', 'notice', 'fact'].includes(kind)) { ui++; if (full.length <= 60) uiShort++; }
-    if (!CHARS.test(text)) err(p, `character not allowed (${[...new Set([...text].filter(c => !CHARS.test(c)))].join(' ')}): use ’ “ ” for quotes, no emoji, in “${text}”`);
+    if (!CHARS.test(CHASE.test(p) ? text.replace(/[+=]/g, '') : text)) err(p, `character not allowed (${[...new Set([...text].filter(c => !CHARS.test(c)))].join(' ')}): use ’ “ ” for quotes, no emoji, in “${text}”`);
     if (text.includes('!') && !VENDOR.test(p)) err(p, `exclamation mark outside a vendor call: “${text}”`);
     if (!/^[A-Z0-9“{]/.test(text)) err(p, `does not start with a capital: “${text}”`);
-    for (const w of text.match(/\b[A-Z]{2,}\b/g) || []) if (!CAPS_OK.has(w)) err(p, `“${w}” in capitals: sentence case, please`);
+    for (const w of text.match(/\b[A-Z]{2,}\b/g) || []) if (!CAPS_OK.has(w) && !(CHASE.test(p) && SHOUTS.has(w))) err(p, `“${w}” in capitals: sentence case, please`);
     for (const [w, re] of banned) if (re.test(text)) err(p, `banned word “${w}” in “${text}”`);
     for (const n of text.replace(/\{[^}]*\}/g, '').match(/\d[\d,.]*\d|\d/g) || []) { const v = n.replace(/,/g, ''); if (!(v in FIGURES)) err(p, `the figure ${n} is not on the list of sourced figures (FIGURES in the checker): “${text}”`); }
     if (/statue of unity/i.test(text) && !/cannot see/i.test(text)) err(p, 'the Statue of Unity is not visible from the line: the text must say so');
@@ -185,6 +190,12 @@ function check(C, line, source) {
   for (const k of ['up', 'left']) if (!C.WELCOME.shift[k]) err('WELCOME.shift', `“${k}” is missing`); if (!/cannot be bought or cashed out/.test(C.RULES.money)) err('RULES.money', 'must say: cannot be bought or cashed out');
   if (!C.RULES.notices.some(n => /simulated/i.test(n.text) && /independent/i.test(n.text))) err('RULES.notices', 'one notice must say the train is simulated and the site independent');
 
+  // Ticketless: an entry for every id of the contract, and a short name for every simulated passenger
+  { const K = C.TICKETLESS, same = (k, have, want) => { if ([...have].sort().join() !== [...want].sort().join()) err(`TICKETLESS.${k}`, `must be ${want.join(', ')}`); };
+    same('excuses', K.excuses.map(e => e.id), TL.EXCUSES); same('caughtLines', K.caughtLines.map(e => e.id), TL.CAUGHT_LINES); same('calls', K.calls.map(e => e.id), TL.CALLS); same('hints', K.hints.map(e => e.id), Object.values(TL.HINTS).flat()); same('errors', Object.keys(K.errors), TL.ERRORS); same('sum.parts', Object.keys(K.sum.parts), Object.keys(TL.PAY)); same('names', Object.keys(K.names), C.BOTS.map(b => b.id));
+    same('sum.why', Object.keys(K.sum.why), ['none', 'checks', 'time', 'left']); same('sum.fate', Object.keys(K.sum.fate), ['caught', 'safe', 'free', 'left', 'given']); if (new Set(Object.values(K.names)).size !== C.BOTS.length) err('TICKETLESS.names', 'two passengers have the same short name');
+    for (const e of K.hints) if (e.text.split(/\s+/).filter(w => /\w/.test(w)).length > (e.id === 'pass' ? 17 : 12)) err(`TICKETLESS.hints ${e.id}`, 'more than 12 words'); }
+
   // helpers
   if (C.fill('{a} to {b}, {c}', { a: 'Surat', b: 0 }) !== 'Surat to 0, {c}') err('fill', 'must replace known placeholders and leave unknown ones');
   if (C.cleanTag(' d-m!x9 ') !== 'DMX' || C.nameOf(C.TITLES[0].id, 'dm') !== `${C.TITLES[0].text} · DM`) err('nameOf', 'must give “<title> · <TAG>” with a tag of up to three letters or digits');
@@ -197,7 +208,7 @@ function check(C, line, source) {
     TICKETS: `faults ${C.TICKETS.faults.length}, reactions ${C.TICKETS.reactions.length}, results ${Object.entries(C.TICKETS.results).map(([k, a]) => `${k} ${a.length}`).join(', ')}`,
     PANTRY: `pours ${POURS.map(b => `${b} ${C.PANTRY.pours[b].length}`).join(', ')}; orders ${C.PANTRY.orders.length}, vendor calls ${C.PANTRY.calls.length}, labels ${Object.keys(C.PANTRY.labels).length}`,
     ANNOUNCE: `${C.ANNOUNCE.length} (${WHEN.announce.map(w => `${w} ${C.ANNOUNCE.filter(a => a.when === w).length}`).join(', ')})`, QUESTIONS: C.QUESTIONS.length,
-    BOTS: `${C.BOTS.length} with ${C.BOTS.reduce((n, b) => n + b.lines.length, 0)} lines`, STAMPS: C.STAMPS.length, ROLES: C.ROLES.length,
+    BOTS: `${C.BOTS.length} with ${C.BOTS.reduce((n, b) => n + b.lines.length, 0)} lines`, STAMPS: C.STAMPS.length, ROLES: C.ROLES.length, TICKETLESS: `${texts.filter(t => /^TICKETLESS/.test(t.path)).length} texts`,
     'WELCOME, RULES, LOG': `${texts.filter(t => /^(WELCOME|RULES|LOG)/.test(t.path)).length} texts`, 'all texts': `${texts.length}; ${uiShort} of ${ui} interface lines are 60 characters or less when filled in`,
   });
   return { errors, counts, texts };
@@ -221,6 +232,7 @@ function selftest() {
     ['menu that repeats an item', c => { c.menuAt = (...a) => { const m = mod.menuAt(...a); return [m[0], m[1], m[2], m[2]]; }; }, /items are not distinct/], ['menu of three', c => { c.menuAt = (...a) => mod.menuAt(...a).slice(0, 3); }, /did not return four items/],
     ['special sold out of season', c => { c.menuAt = (id, d, mo) => mod.menuAt(id, d, 12); }, /fourth item must be/], ['questions that do not cycle', c => { c.questionOn = d => mod.QUESTIONS[Math.abs(d) % 7]; }, /different questions/],
     ['regional gap', c => { c.MENU.regional[1].from = 'vapi'; }, /has 0 regional items/], ['two approach lines', c => { c.ANNOUNCE.splice(0, 1); }, /ANNOUNCE approach bkc/], ['stamp missing', c => { c.STAMPS.pop(); }, /one per station/],
+    ['a Ticketless excuse without words', c => { c.TICKETLESS.excuses.pop(); }, /TICKETLESS\.excuses: must be/], ['a hint of too many words', c => { c.TICKETLESS.hints[0].text = 'One two three four five six seven eight nine ten eleven twelve thirteen.'; }, /more than 12 words/], ['a button that is too long', c => { c.TICKETLESS.buttons.stamp = 'Go to the machine by the wall and stamp your card'; }, /the limit for button/],
   ];
   let ok = true; for (const [name, plant, expect] of plants) { const c = base(); plant(c); const found = check(c, LINE, SOURCE).errors.filter(e => expect.test(e)); if (!found.length) { ok = false; console.log(`selftest: NOT FOUND: ${name}`); } }
   for (const [src, expect] of [['import x from "./y.js";\n', /an import/], ['const t = Date.now();\n', /the clock/], ['const r = Math.random();\n', /random numbers/], ['document.title = 1;\n', /a browser or Node global/]]) if (!check(base(), LINE, SOURCE + src).errors.some(e => expect.test(e))) { ok = false; console.log(`selftest: NOT FOUND in the source: ${src.trim()}`); }

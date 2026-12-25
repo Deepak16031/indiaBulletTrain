@@ -42,6 +42,7 @@
 // LOG        { ... }                                  one-line coach log templates with {name} {station} {n} {item} {role}
 //              relieved: a holder lost the job for missing calls · guardSim: nobody waved the flag · stopBonus: {n} chillar to the coach for a good stop
 //              withdrawn: said to one player whose open call was taken back (the shift ended, the train arrived)
+// TICKETLESS { name, roles, buttons, hints, events, excuses, sum, errors ... }   the words of the hiccup game: see the block itself
 //
 // Helpers: fill(text, values), find(list, id), pick(list, n), nameOf(titleId, tag), cleanTag(tag), seasonOf(month),
 //          menuAt(lastStationId, dir, month), approachLines(stationId), questionOn(dayNumber), stationName(id)
@@ -53,7 +54,7 @@ export const STATIONS = freeze(['bkc', 'thane', 'virar', 'boisar', 'vapi', 'bili
 // The name to show for a station id: the English names of src/ui/names.js (this module imports nothing, so they are repeated here).
 export const STATION_NAMES = freeze({ bkc: 'Mumbai', thane: 'Thane', virar: 'Virar', boisar: 'Boisar', vapi: 'Vapi', bilimora: 'Bilimora', surat: 'Surat', bharuch: 'Bharuch', vadodara: 'Vadodara', anand: 'Anand', ahmedabad: 'Ahmedabad', sabarmati: 'Sabarmati' });
 export const SEASONS = freeze({ winter: [11, 12, 1, 2], summer: [4, 5, 6] });
-export const LIMITS = freeze({ title: 26, say: 40, label: 28, item: 40, card: 90, call: 60, log: 120, ticket: 90, announce: 159, question: 80, bot: 70, botName: 46, theme: 40, fact: 140, short: 60, notice: 160 });
+export const LIMITS = freeze({ title: 26, say: 40, label: 28, item: 40, card: 90, call: 60, log: 120, ticket: 90, announce: 159, question: 80, bot: 70, botName: 46, theme: 40, fact: 140, short: 60, notice: 160, tag: 16, button: 40, does: 24 });
 
 export const ROLES = freeze([
   { id: 'driver', label: 'Driver', aka: 'Loco pilot', does: 'Answer the cab’s calls. The computer keeps the train safe.', shift: true },
@@ -737,6 +738,75 @@ export const LOG = freeze({
   guardSim: 'Nobody waved the flag. The simulated guard did.',
   stopBonus: 'A fine stop at {station}: {n} chillar for the rest of the coach.',
   withdrawn: 'That call was withdrawn. Nothing counted.',
+});
+
+// ---------------------------------------------------------------------------------------------------- Ticketless, the hiccup game
+// The words of src/party/ticketless.js; the ids are those of ticketless-shared.js. Most lines were tested as they stand in playlab/games/ticketless: change them with care.
+// {who} is a rider, {coach} one of `coaches`, {n} and {sec} whole numbers. Exclamation marks and a few words in capitals are allowed here: it is a chase.
+export const TICKETLESS = freeze({
+  name: 'Ticketless',
+  tool: { play: 'Play', long: 'Play Ticketless' },
+  coaches: { games: 'Games room', adda: 'Adda', dining: 'Dining car' }, // coaches 3, 4 and 5 of coaches.js
+  names: { 'faster-route': 'Shortcut Uncle', 'bridge-kid': 'Bridge Kid', snorer: 'Snorer', tiffin: 'Tiffin', 'loud-call': 'Loud Call', 'window-negotiator': 'Window Seat', exam: 'Exam Student', 'first-timer': 'First-timer', 'timetable-expert': 'Timetable', 'charger-hunter': 'Charger Hunter' }, // the simulated passengers, short enough for a button
+  you: 'You',
+  join: { title: 'Ticketless starts. Join?', text: '{who} wears the TT cap. Some riders have no ticket, and they hiccup.', yes: 'Join', no: 'Not now', wait: 'You are in. It starts in {sec}.', with: 'You are in, with {n} more. It starts in {sec}.', late: 'Join the next round' },
+  roles: {
+    tt: { title: 'You are the TT', line: 'Find the riders with no ticket. They hiccup. A ticket holder can fake only ONE: twice = no ticket.', now: '{checks}, {whistles} left' },
+    wt: { title: 'You have NO ticket', line: 'You hiccup by yourself. Last the round or collect {n} stamps.', now: 'Last the round, or stamps: {have} of {n}' },
+    pakka: { title: 'You have a ticket', line: 'Riders are one team: +{team} each if a ticketless rider gets away. One fake hiccup. Or tip the TT for a samosa.', now: 'Help the ticketless. Stamps so far: {have}' },
+    safe: { title: 'Bach gaye!', line: 'Your stamps are as good as a ticket. The TT cannot catch you now.', now: 'You are safe. Stamps still pay +{pay}' },
+    caught: { title: 'You are caught', line: 'You serve chai now. You can still stamp, and block a door against the TT.', now: 'You serve chai. Block doors for a friend' },
+    watch: { title: 'Ticketless, round {n}', line: 'You are watching this round. The next one is open to you.', now: 'You are watching this round' },
+  },
+  away: { out: 'Ticketless is running: go Inside.', loading: 'Ticketless is running: you are on your way in.' },
+  count: { check: '{n} check', checks: '{n} checks', whistle: '{n} whistle', whistles: '{n} whistles' },
+  buttons: {
+    check: 'Check {who}', far: 'Walk up to a rider', early: 'First check in {sec}', checking: 'Stay close to {who}', none: 'No checks left',
+    fake: 'Fake a hiccup', fakeShort: 'Hiccup', blockShort: 'Block', stamp: 'Go and stamp', stampIn: '{coach}, +{pay}', stand: 'Stand still', standing: 'Stamping your card',
+    block: 'Block the door', blockTo: 'To the {coach}', blockSoon: 'Next block in {sec}',
+    whistle: 'Whistle', bolt: 'Bolt', tip: 'Tip', stampShort: 'Stamp', give: 'Give my ticket', giveTo: 'To {who}', run: 'Bolt now', runWhy: 'No check can land', off: 'Walk off', offWhy: 'Get away from the TT',
+  },
+  hints: [
+    { id: 'wrong', text: 'That check is gone. Watch a little longer before the next one.' },
+    { id: 'whistle', text: 'Whistle = nobody walks out. Watch who hiccups, then check.' },
+    { id: 'nextdoor', text: 'A hiccup next door: real or fake? Go and look.' },
+    { id: 'flash', text: 'Riders stamp for a ticket or for chillar. Go and look.' },
+    { id: 'bolt', text: 'The TT is here and can check. Bolt = no check catches you.' },
+    { id: 'fake', text: 'The TT can hear you now: a good moment to fake.' },
+    { id: 'stamp', text: 'When you stamp, the TT sees in which coach. Then move on.' },
+    { id: 'pass', text: 'You can give your ticket to a friend who has none. Then you are the one hiccuping.' },
+    { id: 'block', text: 'The TT is near: block a door, and a friend can run.' },
+  ],
+  labels: { hic: 'HIC!', thunk: 'THUNK!', bolt: 'Bolt!', caught: 'CAUGHT!', times: 'Hic x{n}', whistle: 'SEETI!', bare: 'Has no ticket' },
+  events: {
+    ask: 'Ticket dikhaiye!', ring: 'The TT checks {who}', ringYou: 'Ticket dikhaiye! Walk off, or bolt.', ran: '{who} walked out of the check', ranTT: '{who} got away. No check is spent.', ranYou: 'You walked out of the check', bolted: '{who} bolts!', boltYou: 'You bolt! No check can land.',
+    valid: 'Valid ticket. Happy journey.', validTT: '{who} has a ticket. That check is spent.', validYou: 'The TT found your ticket. One check less!', caught: '{who} is caught: no ticket', caughtYou: 'Pakde gaye! You are caught. Pick your excuse.', excuse: '{who}: “{text}”',
+    whistle: 'SEETI! The doors of the {coach} are shut.', block: '{who} blocks a door against the TT', blockYou: 'You hold the door for {sec} seconds', stampYou: 'THUNK! +{pay} chillar', safe: 'Bach gaye! {n} stamps are a ticket.', flash: 'Somebody has just stamped in the {coach}',
+    tip: 'A tip from the {coach}: somebody points at {who}.', tipFar: 'A tip: somebody points at {who}.', tipped: 'Only the TT knows that you pointed at {who}.', tt: '{who} wears the TT cap now', left: '{who} has left the round', out: 'You are out of this round', reach: 'Walk closer to {who} to check',
+    pass: 'A ticket changed hands in the {coach}.', gave: 'You gave your ticket to {who}. Now YOU hiccup.', got: 'A friend gave you a ticket. You are out of danger.',
+    staff: 'Staff only during Ticketless', shut: 'The whistle: this door is shut', blocked: '{who} holds this door shut',
+  },
+  excuseCard: { title: 'Pakde gaye! Pick your excuse.', note: 'The whole train hears it.' },
+  tip: { title: 'Point the TT at a rider', text: 'Once a round, and the summary shows it. If the TT catches them soon: +{samosa} for a samosa, but no +{team} for you.', none: 'Nobody is left to point at.', no: 'Keep quiet' },
+  help: { title: 'Ticketless', lines: ['Riders without a ticket hiccup. Their friends see a sweat drop on them, the TT does not.', 'A ticket holder can fake one hiccup, to fool the TT.', 'Once, they can also give the ticket to a rider close by, and hiccup instead.', 'Stamps in {n} visits are as good as a ticket. Each one pays +{pay} chillar.', 'The TT walks up to a rider and checks. Walk off or bolt before the ring closes.'], leave: 'Leave the round', back: 'Back to the round', close: 'Close' },
+  excuses: [
+    { id: 'chai', text: 'Ticket chai mein gir gaya. It fell in the chai!' }, { id: 'pant', text: 'My ticket is in the other pant.' }, { id: 'mummy', text: 'Mummy has the ticket. Mummy is at home.' }, { id: 'drop', text: 'I am only here to drop my friend.' },
+    { id: 'phone', text: 'Phone is at 1%. Ticket is at 0%.' }, { id: 'platform', text: 'This is not the platform?' }, { id: 'asleep', text: 'I was asleep when I boarded.' }, { id: 'waitlist', text: 'The ticket is waitlisted. So am I, emotionally.' },
+    { id: 'goat', text: 'A goat ate it. A very fast goat.' }, { id: 'yesterday', text: 'Sir, you checked me yesterday!' }, { id: 'cousin', text: 'I am the window seat’s cousin.' }, { id: 'bas', text: 'Bas next station, sir. Just one stop!' },
+  ],
+  caughtLines: [{ id: 'story', text: 'Very nice story. Now the ticket.' }, { id: 'face', text: 'Your face says ticket. Your pocket says no.' }],
+  calls: [{ id: 'notme', text: 'Not me!' }, { id: 'thatone', text: 'That one!' }, { id: 'help', text: 'Help!' }, { id: 'ttaagaya', text: 'TT aa gaya!' }], // not used yet
+  sum: {
+    title: 'Round {n} of {of} is over', last: 'The match is over',
+    why: { none: 'No ticketless rider is left to catch.', checks: 'The TT has no checks left.', time: 'Time is up.', left: 'Too few players are left.' },
+    yours: 'Your round', got: '{n} chillar', bare: 'Who had no ticket', fate: { caught: 'Caught', safe: 'Earned a ticket with stamps', free: 'Never caught', left: 'Left the round', given: 'Got a ticket from a friend' },
+    passes: 'Tickets given', pass: '{who} gave a ticket to {whom}.',
+    tips: 'Tips', informer: '{who} gave {whom} away with a secret tip. Informer!', decoy: '{who} pointed the TT at {whom}, who had a ticket. Decoy!', none: '{who} pointed the TT at {whom}, but it led to no catch.',
+    excuses: 'Excuses', pay: 'Chillar, play money', total: 'The match so far', next: 'Next TT: {who}', nextSim: 'Next TT: a simulated passenger',
+    again: 'Again', more: 'Play another match', leave: 'Leave', in: 'You are in. Next round in {sec}.', wait: 'Next round in {sec}', waitLast: 'This closes in {sec}',
+    parts: { stamp: 'Stamps', team: 'A ticketless rider got away', samosa: 'Samosa for a tip', catch: 'Catches', all: 'All ticketless riders caught', wrong: 'Wrong checks' }, nothing: 'Nothing this time',
+  },
+  errors: { playing: 'Not during a round of Ticketless.', few: 'Ticketless needs at least two riders.', late: 'The train arrives soon. Play on the next trip.', far: 'Too far away. Walk closer.', early: 'Not yet. Give it a moment.', spent: 'You have used that up for this round.', phase: 'That does not work right now.', shared: 'Ticketless is for private parties.' },
 });
 
 // ---------------------------------------------------------------------------------------------------- helpers

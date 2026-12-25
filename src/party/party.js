@@ -2,7 +2,7 @@
 // It talks to the session (what is true), the host (camera, share sheet, souvenir), the stage (3D, may be null) and talk (voice, may be null).
 // The call cards and role pads are src/party/calls.js: this file only gives their root its place above the dock.
 //
-//   const party = makeParty({ session, host, stage, talk, mount, calls })
+//   const party = makeParty({ session, host, stage, talk, mount, calls, tl })     // tl: the game Ticketless (ticketless.js), may be null
 //   party.open(code?)   the boarding card; with a code, that private party       party.close()   step off and go away
 //   party.update(dt)    every frame: moves name tags, and four times a second the countdowns
 //   party.aboard        party.on('open' | 'close', fn)       party.show('chart' | 'menu' | 'say' | 'log' | 'you' | 'voice')
@@ -96,7 +96,7 @@ function keyed(box, items, key, make, paint) {
 let css = null; // resolves when the stylesheet is there: nothing is shown before, or the card would flash unstyled
 const styles = () => css ||= new Promise(done => { const l = h('link', { rel: 'stylesheet', href: new URL('./party.css', import.meta.url).href, onload: done, onerror: done }); document.head.append(l); });
 
-export function makeParty({ session: S, host, stage = null, talk = null, mount, calls = null, game, train = null }) {
+export function makeParty({ session: S, host, stage = null, talk = null, mount, calls = null, game, train = null, tl = null }) {
   const ready = styles();
   const st = S.state, table = makeTimetable(ROUTE.stations), L = new Map(), still = matchMedia('(prefers-reduced-motion:reduce)');
   const emit = t => { for (const f of L.get(t) || []) f(); };
@@ -115,10 +115,10 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
   let panel = null, opener = null, hiding = 0;
   function sheet(p, from) {
     if (!panel) opener = from || document.activeElement;
-    clearTimeout(hiding); panel = p; sheetEl.className = `pt-sheet pt-is-${p.id}${p.paper ? ' pt-paper' : ''}${p.mid ? ' pt-mid' : ''}${sheetEl.classList.contains('in') ? ' in' : ''}`; setText(sTitle, p.title); sX.replaceChildren(icon(p.back ? 'prev' : 'close')); sX.setAttribute('aria-label', p.back ? T.back : T.close); sBody.replaceChildren(p.el); sBody.scrollTop = 0; p.paint?.();
-    if (!sheetEl.classList.contains('in')) { /* hidden, or still on its way out */ sheetEl.hidden = scrim.hidden = false; sheetEl.offsetWidth; /* start of the entrance */ sheetEl.classList.add('in'); scrim.classList.add('in'); }
-    const entry = p.mid && !riding(); sheetEl.setAttribute('aria-modal', String(!entry)); /* the site's bar stays in reach beside the boarding card */ if (entry) p.back ? route.step(() => panel?.back?.()) : route.unstep();
-    hud.inert = true; (p.focus?.() || sTitle).focus({ preventScroll: true });
+    clearTimeout(hiding); const free = !!p.free; /* a sheet of a running game: the dock and the plan stay in reach */ panel = p; sheetEl.className = `pt-sheet pt-is-${p.id}${free ? ' pt-free' : ''}${p.paper ? ' pt-paper' : ''}${p.mid ? ' pt-mid' : ''}${sheetEl.classList.contains('in') ? ' in' : ''}`; setText(sTitle, p.title); sX.replaceChildren(icon(p.back ? 'prev' : 'close')); sX.setAttribute('aria-label', p.back ? T.back : T.close); sBody.replaceChildren(p.el); sBody.scrollTop = 0; p.paint?.();
+    if (!sheetEl.classList.contains('in')) { /* hidden, or still on its way out */ sheetEl.hidden = false; sheetEl.offsetWidth; /* start of the entrance */ sheetEl.classList.add('in'); } if (scrim.hidden !== free || !scrim.classList.contains('in')) { scrim.hidden = free; scrim.offsetWidth; scrim.classList.toggle('in', !free); }
+    const entry = p.mid && !riding(); sheetEl.setAttribute('aria-modal', String(!entry && !free)); /* the site's bar stays in reach beside the boarding card */ if (entry) p.back ? route.step(() => panel?.back?.()) : route.unstep();
+    hud.inert = !free; (p.focus?.() || sTitle).focus({ preventScroll: true });
   }
   function hide(back = true) {
     if (!panel) return; panel = null; sheetEl.classList.remove('in'); scrim.classList.remove('in'); hud.inert = false; hiding = setTimeout(() => { sheetEl.hidden = scrim.hidden = true; }, 170);
@@ -129,7 +129,7 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
   const keys = e => {
     if (!opened) return;
     if (e.key === 'Escape' && panel) { e.preventDefault(); e.stopImmediatePropagation(); return dismiss(); }
-    if (e.key === 'Tab' && panel && !(route.on() && panel.mid && !riding())) { const f = [...sheetEl.querySelectorAll('button,input,a[href],[tabindex="0"]')].filter(x => !x.disabled && !x.closest('[hidden]')); if (!f.length) return; const a = document.activeElement, i = f.indexOf(a); if (e.shiftKey ? i <= 0 : i < 0 && !sheetEl.contains(a) || i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } }
+    if (e.key === 'Tab' && panel && !panel.free && !(route.on() && panel.mid && !riding())) { const f = [...sheetEl.querySelectorAll('button,input,a[href],[tabindex="0"]')].filter(x => !x.disabled && !x.closest('[hidden]')); if (!f.length) return; const a = document.activeElement, i = f.indexOf(a); if (e.shiftKey ? i <= 0 : i < 0 && !sheetEl.contains(a) || i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } }
   };
   addEventListener('keydown', keys, true);
 
@@ -249,13 +249,13 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
   // the thumb stick, for touch screens: as far as the thumb goes, so fast one walks
   const knob = h('i'), stick = h('div', { class: 'pt-stick', 'aria-hidden': true }, knob); { let id = null, x0 = 0, y0 = 0; const R = 44, set = (x, y) => { const l = Math.hypot(x, y), k = l > R ? R / l : 1; knob.style.transform = `translate(${x * k}px,${y * k}px)`; stage?.stick?.(x * k / R, -y * k / R); }, end = e => { if (e.pointerId !== id) return; id = null; stick.classList.remove('held'); knob.style.transform = ''; stage?.stick?.(0, 0); };
     stick.addEventListener('pointerdown', e => { if (id !== null) return; e.preventDefault(); e.stopPropagation(); id = e.pointerId; stick.setPointerCapture?.(id); const b = stick.getBoundingClientRect(); x0 = b.left + b.width / 2; y0 = b.top + b.height / 2; stick.classList.add('held'); set(e.clientX - x0, e.clientY - y0); }); stick.addEventListener('pointermove', e => { if (e.pointerId === id) set(e.clientX - x0, e.clientY - y0); }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) stick.addEventListener(t, end); }
-  const dock = h('div', { class: 'pt-dock', role: 'toolbar', 'aria-label': 'Coach' }, mic, dOrder, dChart, dSay, dView, seg);
+  const dock = h('div', { class: 'pt-dock', role: 'toolbar', 'aria-label': 'Coach' }, mic, dOrder, dChart, dSay, tl?.play, dView, seg);
   const viewList = () => st.you?.role === 'driver' ? ['cab', ...VIEWS] : VIEWS, viewNext = () => { const l = viewList(); return l[(l.indexOf(view) + 1) % l.length]; };
   function setView(v) { view = v; hud.classList.toggle('inside', v === 'seat'); host.view?.(v); paintDock(); }
   const waitFor = role => { const R = st.roles?.[role], i = R?.queue?.indexOf(st.you.seat) ?? -1; return i < 0 || !R.ends ? null : Math.max(0, R.ends - S.now()) + i * SHIFT; };
   function paintDock() {
-    const y = st.you; if (!y) return; const R = y.role && st.roles?.[y.role], w = y.queue ? waitFor(y.queue) : null; dock.inert = st.status !== 'aboard'; dock.classList.toggle('grey', st.status === 'reconnecting');
-    setText(dChart.lastChild, y.role ? `${roleOf(y.role)} ${R?.ends ? mmss(R.ends - S.now()) : ''}`.trim() : y.queue ? w === null ? fill(T.jobDrawn, { role: roleOf(y.queue) }) : w > 0 ? fill(T.jobNext, { role: roleOf(y.queue), time: mmss(w) }) : fill(T.jobSoon, { role: roleOf(y.queue) }) : T.job); dChart.classList.toggle('main', !y.role && !y.queue && !y.offer && !talk?.blocked); attr(dChart, 'aria-label', `${T.chart}. ${dChart.lastChild.textContent}`);
+    const y = st.you; if (!y) return; const R = y.role && st.roles?.[y.role], w = y.queue ? waitFor(y.queue) : null; dock.inert = st.status !== 'aboard'; hud.classList.toggle('tl-on', !!tl?.playing); dock.classList.toggle('grey', st.status === 'reconnecting');
+    setText(dChart.lastChild, y.role ? `${roleOf(y.role)} ${R?.ends ? mmss(R.ends - S.now()) : ''}`.trim() : y.queue ? w === null ? fill(T.jobDrawn, { role: roleOf(y.queue) }) : w > 0 ? fill(T.jobNext, { role: roleOf(y.queue), time: mmss(w) }) : fill(T.jobSoon, { role: roleOf(y.queue) }) : T.job); dChart.classList.toggle('main', !y.role && !y.queue && !y.offer && !talk?.blocked && !tl?.card); show(dChart, !tl?.busy); /* jobs rest while you play Ticketless */ attr(dChart, 'aria-label', `${T.chart}. ${dChart.lastChild.textContent}`);
     { const why = voiceWhy(), live = !why && talk.listening, s = talk?.state || 'off', m = live && s !== 'on' ? 'micoff' : 'mic'; setText(mic.lastChild, live ? T.mic[s] : why === 'muted' ? T.hushed : T.talk); if (mic._m !== m) { mic._m = m; mic.replaceChild(mark(m), mic.firstChild); } attr(mic, 'aria-pressed', live ? String(s === 'on') : null); mic.className = `pt-tool pt-mic ${live ? s : ''}${live && talk.speaking ? ' talking' : ''}`; }
     setText(dView.lastChild, T.views[view]); attr(dView, 'aria-label', fill(T.view, { now: T.views[view], next: T.views[viewNext()] })); const vi = view === 'cab' ? 'outside' : view; if (dView._v !== vi) { dView._v = vi; dView.replaceChild(mark(vi), dView.firstChild); }
     keyed(seg, viewList(), v => v, v => h('button', { type: 'button', onclick: () => setView(v), text: T.views[v] }), (b, v) => attr(b, 'aria-pressed', String(v === view)));
@@ -269,7 +269,7 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
   function paintVoice() {
     let t = '', b = '', f = null, no = false; const why = voiceWhy(), live = !why && talk.listening, near = why ? [] : others(), on = near.filter(p => p.voice); if (live) { const s = talk.state, n = talk.failed || 0, all = n > 0 && n >= talk.peers.size;
       if (talk.blocked) { t = VOICE.blocked; b = VOICE.hear; f = () => talk.unlock(); } else if (s === 'denied' || s === 'none' || s === 'error') { t = VOICE[s]; b = T.retry; f = () => talk.toggle(); } else if (s === 'held') t = VOICE.held; else if (n) { t = all ? VOICE.failedAll : n === 1 ? VOICE.failed1 : fill(VOICE.failed, { n }); b = T.retry; f = () => talk.retry(); } }
-    else if (!asked && near.length && st.status === 'aboard' && performance.now() - boardedAt > 1200) { askedAt ||= performance.now(); if (performance.now() - askedAt > 45000) asked = true; else { const l = on.length ? on : near; t = fill(VOICE[(on.length ? 'join' : 'invite') + (l.length > 1 ? 'N' : '')], { who: listOf(l) }); b = T.talk; f = micTap; no = true; } }
+    else if (!asked && !tl?.playing && near.length && st.status === 'aboard' && performance.now() - boardedAt > 1200) { askedAt ||= performance.now(); if (performance.now() - askedAt > 45000) asked = true; else { const l = on.length ? on : near; t = fill(VOICE[(on.length ? 'join' : 'invite') + (l.length > 1 ? 'N' : '')], { who: listOf(l) }); b = T.talk; f = micTap; no = true; } }
     show(vBar, t); if (t) { setText(vText, t); show(vBtn, b); if (b) label(vBtn, b); show(vNo, no); vBtn.classList.toggle('main', live && !!talk.blocked); vDo = f; } if (t !== vSaid) { vSaid = t; if (t) speak(t, 3); }
     show(vWho, live); if (live) { const now = performance.now(), l = on.filter(p => talk.peers.get(p.seat)?.speaking && !hushed(p)); if (l.length) { spoke = fill(l.length > 1 ? VOICE.speakN : VOICE.speaks, { who: listOf(l) }); spokeAt = now; } const say = now - spokeAt < 1200; /* a pause between two words is no silence */ setText(vWho.lastChild, say ? spoke : on.length ? fill(VOICE.with, { who: listOf(on) }) : VOICE.nobody); vWho.classList.toggle('talking', say); attr(vWho, 'aria-label', `${vWho.lastChild.textContent}. ${VOICE.see}`); }
   }
@@ -277,10 +277,12 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
   const oText = h('p'), oDoes = h('p', { class: 'pt-small' }), oBar = h('i'), offer = h('div', { class: 'pt-offer', role: 'group', 'aria-label': WELCOME.shift.up, hidden: true }, h('div', { class: 'pt-time', 'aria-hidden': true }, oBar), h('b', { text: WELCOME.shift.up }), oText, oDoes, h('div', { class: 'pt-two' }, btn(T.pass, () => S.send({ t: 'hand', role: null })), btn(T.up, () => S.send({ t: 'accept' }), 'main'))); let offerId = '';
   function paintOffer() { const o = st.status === 'aboard' && st.you?.offer, id = o && o.until > S.now() ? `${o.role}${o.until}` : ''; if (id === offerId) return; offerId = id; show(offer, id); if (!id) return; const role = roleOf(o.role); setText(oText, fill(WELCOME.shift.offer, { role })); setText(oDoes, find(ROLES, o.role).does); speak(`${WELCOME.shift.up}. ${fill(WELCOME.shift.offer, { role })}`, 5);
     const left = Math.max(.1, o.until - S.now()); oBar.getAnimations?.().forEach(a => a.cancel()); oBar.animate([{ transform: `scaleX(${Math.min(1, left / OFFER_TTL)})` }, { transform: 'scaleX(0)' }], { duration: left * 1000, fill: 'forwards', easing: still.matches ? 'steps(10)' : 'linear' }); floor(); }
-  const foot = h('div', { class: 'pt-foot' }, vBar, offer, calls?.root, game?.pad, moves, dock), hud = h('div', { class: 'pt-hud inside', hidden: true }, train?.over, tags, top, line, game?.banner, stampEl, stick, foot);
+  const foot = h('div', { class: 'pt-foot' }, tl?.pad, vBar, offer, calls?.root, game?.pad, moves, dock), hud = h('div', { class: 'pt-hud inside', hidden: true }, train?.over, tags, tl?.tags, top, tl?.banner, line, game?.banner, stampEl, stick, foot);
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (!vBar.hidden) hud.style.setProperty('--vbar', `${Math.round(hud.clientHeight - vBar.getBoundingClientRect().top)}px`); }).observe(foot); // the thumb stick stands above it
   // something with a clock on it has arrived: a sheet must not hide it, unless the rider is typing
-  function floor() { if (panel && !panel.mid && !(document.activeElement?.tagName === 'INPUT' && sheetEl.contains(document.activeElement))) hide(false); }
+  const typing = () => document.activeElement?.tagName === 'INPUT' && sheetEl.contains(document.activeElement);
+  tl?.wire({ open: from => sheet(tl.panel, from), close: () => { if (panel === tl.panel) hide(); }, isOpen: p => panel === p, typing, floor: () => floor(), inside: again => { if (view !== 'seat' || again) setView('seat'); }, seated: () => view === 'seat', note: (t, rank) => note(t, true, rank), speak: t => speak(t, 5) });
+  function floor() { if (panel && !panel.mid && !typing()) hide(false); }
 
   // ================================================================ the chart
   const cHead = h('p', { class: 'pt-chead' }), cStamp = h('p', { class: 'pt-prepared', text: T.prepared }), cRoles = h('ul', { class: 'pt-crew' }), cList = h('ol', { class: 'pt-riders' }), cHint = h('p', { class: 'pt-chint' });
@@ -360,18 +362,19 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
   S.on('said', m => { if (muted.has(m.seat)) return; const p = st.seats.find(s => s.seat === m.seat), who = m.pa ? roleOf('announcer') : m.seat === st.you?.seat ? T.you : m.sim ? find(BOTS, m.bot)?.name || RULES.simulated : personName(p); note(`${who}: ${textOf(m.src, m.line, {})}`, false, 2); const e = tagEls.get(m.seat); if (e && !m.pa) { setText(e.lastChild, textOf(m.src, m.line, {})); e.classList.add('says'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('says'), 5000); } });
   S.on('fx', m => { if (m.kind === 'chart') note(WELCOME.platform.chart, true, 4); });
   let told = null; S.on('result', m => { if (m.call && m.line) told = { key: `${m.line.src} ${m.line.id}`, at: performance.now() }; if (!m.order) return; if (m.item) book.add('foods', m.item); if (m.by) stage?.act?.('chai', m.by); note(fill(T.served, { item: itemOf(m.item).name, line: m.line ? textOf(m.line.src, m.line.id, m.v) : '' }).replace(/: $/, ''), true); });
-  S.on('err', m => { if (ERR[m.code]) { note(ERR[m.code], true); if (panel && panel.id !== 'board') host.toast?.(ERR[m.code]); } });
+  S.on('err', m => { const text = tl?.error(m.code) || ERR[m.code]; if (text) { note(text, true); if (panel && panel.id !== 'board') host.toast?.(text); } });
   S.on('stamp', m => { book.add('stamps', m.station); const s = find(STAMPS, m.station), n = new Set([...(book.read().stamps || []), ...st.you.stamps]).size, text = textOf('LOG', 'stamp', { station: m.station, n });
+    if (tl?.playing) return note(`${text} ${fill(T.payStamp, { n: m.pay })}`, true); // the large card would lie over the game: one line, the rest is in the book
     stampEl.replaceChildren(h('div', { class: 'pt-seal' }, h('b', { text: stationName(m.station) }), h('span', { text: clockText(S.now()) })), h('div', {}, h('b', { text }), h('p', { text: s?.fact || '' }), h('p', { class: 'pt-pay', text: fill(T.payStamp, { n: m.pay }) }))); stampEl.hidden = false; stampEl.classList.remove('in'); requestAnimationFrame(() => requestAnimationFrame(() => stampEl.classList.add('in'))); clearTimeout(stampTimer); stampTimer = setTimeout(() => { stampEl.classList.remove('in'); stampTimer = setTimeout(() => { stampEl.hidden = true; }, 200); }, 9000); speak(text, 4); });
   S.on('call', () => floor());
   S.on('status', s => { if (!opened) return; if (s === 'moved' || s === 'version' || s === 'off') { hud.hidden = true; boarding(s); } else if (s === 'reconnecting') { if (panel && !panel.mid) hide(false); note(WELCOME.errors.reconnecting, true, 5); } });
   S.on('end', () => ended());
 
   // ================================================================ painting
-  let due = 0, last = 0, warned = 0; const out = { x: 0, y: 0, visible: false }, tagEls = new Map();
+  let due = 0, last = 0, warned = 0, logAt = 0, solid = []; const out = { x: 0, y: 0, visible: false }, tagEls = new Map();
   function queue() { if (!due) due = requestAnimationFrame(() => { due = 0; paint(); }); }
   function paint() {
-    if (!opened) return; const on = riding(); show(hud, on); if (on) { paintTip(); if (st.status === 'ended' && panel?.id !== 'done' && !panel?.mid) ended(); if (stage) keyed(tags, st.seats, p => `${p.seat}${p.sim ? 's' : 'p'}`, p => { const e = h('p', { class: 'pt-over' }, h('span'), h('b')); tagEls.set(p.seat, e); return e; }, (e, p) => { const y = p.seat === st.you.seat, pr = talk?.peers.get(p.seat), hush = p.muted || muted.has(p.seat) || pr?.muted; setText(e.firstChild, p.role ? `${roleOf(p.role)}${p.sim ? '' : `, ${short(p)}`}` : p.sim ? '' : short(p)); /* simulated passengers carry no name: touch one to read who it is */ e.classList.toggle('duty', !!p.role); e.classList.toggle('you', y); e.classList.toggle('hush', !!hush && !y); e.classList.toggle('voice', !y && !!p.voice); e.classList.toggle('mic', !y && !!pr?.hasMic); e.classList.toggle('talking', !!(y ? talk?.speaking : pr?.speaking && !hush)); });
+    if (!opened) return; const on = riding(); show(hud, on); if (on) { paintTip(); if (st.status === 'ended' && panel?.id !== 'done' && !panel?.mid) ended(); if (stage) keyed(tags, st.seats, p => `${p.seat}${p.sim ? 's' : 'p'}`, p => { const e = h('p', { class: 'pt-over' }, h('span'), h('b')); tagEls.set(p.seat, e); return e; }, (e, p) => { const y = p.seat === st.you.seat, pr = talk?.peers.get(p.seat), hush = p.muted || muted.has(p.seat) || pr?.muted, inn = tl?.nameTag(p.seat); /* in a round everybody has a name to point at */ setText(e.firstChild, inn ? inn.text : p.role ? `${roleOf(p.role)}${p.sim ? '' : `, ${short(p)}`}` : p.sim ? '' : short(p)); /* simulated passengers carry no name: touch one to read who it is */ e.classList.toggle('duty', inn ? inn.tt : !!p.role); e.classList.toggle('you', y); e.classList.toggle('hush', !!hush && !y); e.classList.toggle('voice', !y && !!p.voice); e.classList.toggle('mic', !y && !!pr?.hasMic); e.classList.toggle('talking', !!(y ? talk?.speaking : pr?.speaking && !hush)); });
       for (const [s, e] of tagEls) if (!e.isConnected) tagEls.delete(s); }
     tick();
   }
@@ -388,7 +391,7 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
     show(id, from) { const p = { chart, menu, say: sayP, log: logP, voice: id === 'voice' && riding() ? voicePanel() : null, train: train?.panel }[id]; if (!riding()) return; if (id === 'you') person(st.you.seat, from); else if (p) sheet(p, from); }, person,
     update() {
       if (!opened) return; const t = performance.now(); if (t - last > 250) { last = t; tick(); }
-      if (stage && !hud.hidden) for (const [seat, e] of tagEls) { stage.tag(seat, out); const v = !!out.visible; if (e._v !== v) { e._v = v; e.classList.toggle('on', v); } if (v) e.style.transform = `translate(${out.x.toFixed(1)}px,${out.y.toFixed(1)}px) translate(-50%,-100%)`; }
+      if (stage && !hud.hidden) { if (t - logAt > 200) { logAt = t; solid = [tl?.banner, line].filter(q => q && !q.hidden && (q !== line || q.classList.contains('on'))).map(q => q.getBoundingClientRect()); for (const e of tagEls.values()) e._w = e.offsetWidth / 2; } for (const [seat, e] of tagEls) { stage.tag(seat, out); const v = !!out.visible; if (e._v !== v) { e._v = v; e.classList.toggle('on', v); } if (v) { const w = e._w || 50; let y = out.y; for (const r of solid) if (y - 24 < r.bottom + 3 && y > r.top && out.x + w > r.left && out.x - w < r.right) y = r.bottom + 27; /* not behind the banner of a game or the line of the log */ e.style.transform = `translate(${out.x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; } } }
     },
   };
   return api;

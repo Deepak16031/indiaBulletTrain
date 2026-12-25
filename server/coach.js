@@ -14,6 +14,7 @@ import { DurableObject } from 'cloudflare:workers';
 import * as E from './engine.js';
 import * as L from './logic.js';
 import { bump } from './stats.js';
+import { track, placeAt } from '../src/party/coaches.js';
 
 const HOST_ONLY = new Set(['hello', 'join', 'gone', 'tick']); // what only the host may tell the engine: never taken from a browser
 const KEEPALIVE = '{"t":"ka"}';                               // answered by Cloudflare itself: no wake-up, not billed
@@ -34,8 +35,8 @@ export class Coach extends DurableObject {
   name() { return this.h ? `coach ${this.h.dep}/${this.h.kind === 'pub' ? this.h.coach : 'p'}` : 'coach'; }
   now() { return (Date.now() + (this.h?.opts?.skew || 0)) / 1000; } // seconds, as the engine wants them; skew is 0 outside the tests
   train() { bump(this.name(), 'trainCalls'); return this.env.TRAIN.get(this.env.TRAIN.idFromName(String(this.h.dep))); }
-  session(ws, a) { const s = { ws, t0: a.t0 || Date.now(), pid: a.pid || null, seat: a.seat || null, pl: a.pl || null, addr: a.addr || null, at: a.at || null, opts: a.opts || {}, hot: a.hot || null, b: {}, strikes: 0, struck: 0, busy: false, dead: false, iceAt: 0 }; this.socks.set(ws, s); return s; }
-  keep(s) { try { s.ws.serializeAttachment({ t0: s.t0, pid: s.pid, seat: s.seat, pl: s.pl, addr: s.addr, at: s.at, opts: s.opts, hot: s.hot }); return true; } catch { return false; } }
+  session(ws, a) { const s = { ws, t0: a.t0 || Date.now(), pid: a.pid || null, seat: a.seat || null, pl: a.pl || null, tr: a.tr || null, addr: a.addr || null, at: a.at || null, opts: a.opts || {}, hot: a.hot || null, b: {}, strikes: 0, struck: 0, busy: false, dead: false, iceAt: 0 }; this.socks.set(ws, s); return s; }
+  keep(s) { try { s.ws.serializeAttachment({ t0: s.t0, pid: s.pid, seat: s.seat, pl: s.pl, tr: s.tr, addr: s.addr, at: s.at, opts: s.opts, hot: s.hot }); return true; } catch { return false; } }
 
   // --- waking up ----------------------------------------------------------------------------------------------------
   // Runs once per life of this object in memory, before the first event is handled: finds the sockets and the state again.
@@ -120,7 +121,9 @@ export class Coach extends DurableObject {
   }
 
   // --- the engine ---------------------------------------------------------------------------------------------------
-  run(ev) { let out; try { out = E.apply(this.state, ev, this.now()); } catch (e) { console.error('coach: the engine threw', e?.name); } return Array.isArray(out) ? out : []; }
+  run(ev) { let out; try { const now = this.now(); out = E.apply(this.state, ev, now, this.where(now)); } catch (e) { console.error('coach: the engine threw', e?.name); } return Array.isArray(out) ? out : []; }
+  // Where everybody probably is, for a round of Ticketless and only while there is one: { pid: { x, z } }. Handed to the engine with each event, never kept in its state.
+  where(now) { if (!this.state?.tl) return undefined; const pl = {}; for (const [pid, s] of this.byPid) { const at = placeAt(s.tr, now); if (at) pl[pid] = at; } return pl; }
   deliver(out, skip) {
     for (const o of out) {
       if (!o || !o.m || o === skip) continue; const j = JSON.stringify(o.m);
@@ -152,13 +155,13 @@ export class Coach extends DurableObject {
     } catch (e) { console.error('coach: a message failed', e?.name); }
   }
   // Where a rider is (`mv`) and what they do (`em`), passed to everybody else in the coach under their seat number.
-  // The last place stays with the socket (its attachment), so it is there after a sleep and gone when the socket is.
+  // The last place (`pl`) stays with the socket (its attachment), so it is there after a sleep and gone when the socket is; so does the estimate of the way there (`tr`).
   relay(s, m, t) {
     if (!s.seat) return;
     let out;
     if (m.t === 'mv') {
       const pl = L.moveOf(m); if (!pl || !L.take(s.b.mv ||= {}, t, L.MOVES)) return;
-      s.pl = pl; this.keep(s); out = { t: 'mv', seat: s.seat, ...pl };
+      s.pl = pl; s.tr = track(s.tr, pl, this.now()); this.keep(s); out = { t: 'mv', seat: s.seat, ...pl };
     } else {
       const k = L.gestureOf(m); if (!k || !L.take(s.b.em ||= {}, t, L.EMOTES)) return;
       out = { t: 'em', seat: s.seat, k };
@@ -200,7 +203,7 @@ export class Coach extends DurableObject {
       this.deliver([o]);
     }
     try { seat = E.view(this.state, pid, this.now())?.you?.seat || null; } catch { /* the engine's own business */ } // did the engine seat them
-    if (old) { s.pl = old.pl; if (!moved) this.send(old, { t: 'moved' }); old.pid = null; this.keep(old); this.close(old, 4001, 'moved'); }
+    if (old) { s.pl = old.pl; s.tr = old.tr; if (!moved) this.send(old, { t: 'moved' }); old.pid = null; this.keep(old); this.close(old, 4001, 'moved'); }
     if (seat) { s.seat = seat; this.keep(s); this.places(s); if (!this.h.seen.includes(pid)) { this.h.seen.push(pid); if (this.h.seen.length > 64) this.h.seen.shift(); } } // the seat is remembered with the socket
     else { this.byPid.delete(pid); s.pid = null; if (why === 'full') this.close(s, 4003, 'full'); else if (why === 'closed' || why === 'ended') this.close(s, 4004, 'ended'); else this.close(s, 4008, 'refused'); }
     await this.after();

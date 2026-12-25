@@ -49,6 +49,7 @@ Host errors, all `{ t: "err", code }` (the engine has codes of its own; `version
 ## Walking about
 
 The host's own messages: the engine never sees them and its version does not change. There are none in the solo coach.
+(During a round of Ticketless the host tells the engine where riders probably are, which it works out from their `mv`: see below. The messages stay as they are.)
 
 | A browser sends | Everybody else in the coach gets |
 |---|---|
@@ -64,6 +65,27 @@ The host's own messages: the engine never sees them and its version does not cha
 
 After `welcome` a rider gets `{ t: "at", list: [{ seat, x, z, r, a, s }] }`: the last place of everybody else aboard who has sent an `mv` (an empty list when nobody has). Replace what you knew with it.
 A place is forgotten when its rider's socket closes (`leave` says so), also after a restart of the coach that dropped the sockets: whoever comes back says `mv` again. A second tab with the same key takes the rider's place over for the others; it is not told it itself.
+
+## Ticketless
+
+The hiccup game (private parties and the solo coach). Its messages are the engine's, all of type `tl`; the host treats them like any other. The reference, with every field, is the comment at the top of `src/party/ticketless-shared.js`; `reduce()` there keeps a browser's copy of the round. The engine's version stays 1: an older page ignores `tl`, and a page that finds no key `tl` in `welcome` is on an older server and does not offer the game.
+
+**Browser to engine**, `{ t: "tl", do, ... }`: `start`; `join { on }`, `again { on }`; `quit`; riders: `hic`, `stamp { coach }`, `tip { seat }`, `bolt`, `pass { seat, d }` (the ticket to somebody without one, once), and once caught `block { gate }`, `excuse { pick }`; the TT: `check { seat, d }` (`d`: the distance on the TT's screen, optional), `whistle { coach }`; the TT or the rider in the ring: `off`. (`call` is kept for later and answered `what`.)
+
+**Engine to browsers**, `{ t: "tl", ev, ... }`:
+
+| To | `ev` |
+|---|---|
+| everybody aboard | `open`, `play`, `sum` `{ tl }`: a phase begins, with the whole public round. `in { in }`, `left { seat }`, `tt { tt }`, `over`. `hic { seat }`, the same bytes real or fake. `go { seat, x0, z0, x, z, v, at, to }`: a simulated player walks. `ring { seat, until }`, then `off { seat, why }`, `valid { seat }` or `caught { seat, line }`. `excuse { seat, pick }`, `bolt { seat, until }`, `whistle { coach, until }`, `block { seat, gate, until }` |
+| the riders of the round | `stamp { seat, coach }` |
+| everybody in that coach, and the TT | `pass { coach }`: a ticket changed hands there. No names before the summary |
+| one player | `you { you }`: their own part, always whole; only a rider's says who has no ticket. `flash { coach }`: to the TT |
+
+- `welcome.tl` is null, or the public round plus `you`: whoever comes back within 10 s goes on from it.
+- Also `wallet` with `why: "ticketless"` once a round, and `err` with `playing`, `few`, `late`, `far`, `early`, `spent`, `phase` or `shared`.
+- **Secrets.** Who has a ticket is told to riders only. Nothing sent to the TT or to somebody who only watches may differ with it before `sum`; of a ticket that is given away they learn the coach.
+- **Places.** While `state.tl` is there the host calls `apply(state, ev, now, pl)` with `pl = { <rider id>: { x, z } }`: an estimate that moves towards the last `mv` at walking or running speed (`track` and `spotAt` in `src/party/coaches.js`); `stand` and `sit` count at once. A rider who has not said `mv` is not in it. It is kept with the socket, never in the engine's state. The estimate knows no furniture, no shut doors and no bolt, so it can be some metres behind for a few seconds; the browsers measure the short distances, the engine only refuses the impossible.
+- **Traffic.** The game needs no limits of its own. The busiest second is about 7 messages from one page (4 `mv` with the stick held down, 3 `tl`) and, with eight players, about 50 to each page (28 of them `mv`). `node server/test.mjs` plays that second.
 
 ## Close codes
 
@@ -95,7 +117,7 @@ A place is forgotten when its rider's socket closes (`leave` says so), also afte
 - Per coach: the engine's state, until the trip is over: deleted when the engine says `phase closed` (4 min after the arrival; everybody still connected is closed with 4004), or 5 min after the arrival if nobody is there to hear it. After a crash or a forced update a coach goes on from its last write, which is at most 25 seconds old; riders whose join was lost are closed with 4010 and join again.
 - Per train: how many people sit in which coach. A private party appears there under a mark from which it cannot be joined.
 - An address is counted in memory under a mark, never written to storage and never logged. No names, keys, codes, signalling or movements are logged.
-- Where riders are on the floor is kept with their sockets only: never in storage, never in the engine's state.
+- Where riders are on the floor is kept with their sockets only: never in storage, never in the engine's state. The same goes for the estimate a round of Ticketless uses.
 
 ## For tests only
 

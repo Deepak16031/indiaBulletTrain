@@ -8,7 +8,7 @@
 //   S.on('change', fn)  S.on('status', fn)  S.on('<message type>', m => ...)  S.on('*', m => ...)   -> each returns an unsubscribe function
 //   await S.join({ kind: 'pub' | 'pvt' | 'solo', code, name })   // nothing connects before this is called
 //   S.send({ t: 'hand', role: 'tt' })             // any player event of the engine
-//   S.send({ t: 'mv', x, z, r, a, s })  S.send({ t: 'em', k })   // walking about and gestures (server/PROTOCOL.md); nothing in 'solo'
+//   S.send({ t: 'mv', x, z, r, a, s })  S.send({ t: 'em', k })   // walking about and gestures (server/PROTOCOL.md); in 'solo' only a round of Ticketless hears of them
 //                                                 // heard as 'mv', 'em', 'at': no 'change', nothing kept in the state
 //   S.leave()   S.next()                          // next(): the same kind of coach on the next train
 //   S.now()                                       // seconds since 1970 by the server's clock (the device's may be wrong)
@@ -19,15 +19,19 @@
 //               you: { seat, name, wallet, role, queue, offer, ticket, stamps, tasted, voice, muted, mutes, lock },
 //               seats: [{ seat, name, role, voice, muted } | { seat, sim, bot }], roles, menu, orders, log, phase,
 //               calls: Map(id -> call),            // open calls for you, removed by their `result`
-//               summary }                          // after `end`
+//               summary,                           // after `end`
+//               tl }                               // the round of Ticketless with your own part in `tl.you` (ticketless-shared.js); null: none; undefined: this coach does not know the game
+//   S.on('tl', m => ...)                          // every message of the game, `S.state.tl` already up to date; then `change`, as after any other message
 // The store is kept up to date from the messages before listeners hear them. Listeners must not keep references into
 // arrays of the state across messages: `welcome` replaces them.
 import { rider, roomOf } from './id.js';
+import { reduce } from './ticketless-shared.js';
+import { track, placeAt } from './coaches.js';
 const API = '/api', KA = '{"t":"ka"}', HALF = 10800, LOG_MAX = 30, RETRY = [1, 2, 4, 8, 15, 30];
 const FLOOR = new Set(['mv', 'em']), QUIET = new Set(['pong', 'rtc', 'mv', 'em', 'at']); // FLOOR: riders walking about, only the room server passes it on; QUIET: changes nothing in the state
 const nowLocal = () => Date.now() / 1000;
 export function makeSession({ table, api = API, wsBase } = {}) {
-  const L = new Map(), st = { status: 'idle', mode: null, kind: null, code: null, why: null, flags: { party: true, voice: false, publicVoice: false }, you: null, seats: [], roles: null, menu: null, orders: [], log: [], phase: null, calls: new Map(), summary: null };
+  const L = new Map(), st = { status: 'idle', mode: null, kind: null, code: null, why: null, flags: { party: true, voice: false, publicVoice: false }, you: null, seats: [], roles: null, menu: null, orders: [], log: [], phase: null, calls: new Map(), summary: null, tl: undefined };
   const S = { state: st, skew: 0, now: () => nowLocal() + S.skew, on(t, f) { (L.get(t) || L.set(t, new Set()).get(t)).add(f); return () => L.get(t)?.delete(f); }, join, leave, next, send, tripOf, get room() { return want?.room || null; }, get dep() { return want?.dep || st.dep || null; }, api };
   const emit = (t, m) => { for (const f of [...(L.get(t) || [])]) try { f(m); } catch (e) { console.error('party', t, e); } };
   const status = (s, why = st.why) => { if (st.status === s && st.why === why) return; st.status = s; st.why = why; emit('status', s); emit('change'); };
@@ -41,7 +45,7 @@ export function makeSession({ table, api = API, wsBase } = {}) {
   function take(m) {
     const y = st.you;
     switch (m.t) {
-      case 'welcome': { for (const k of ['v', 'kind', 'cap', 'dep', 'dir', 'arr', 'voice', 'you', 'seats', 'menu', 'orders', 'log', 'phase']) st[k] = m[k]; st.calls = new Map((m.you?.calls || []).map(c => [c.id, c])); st.summary = null; roles(m.roles); clock(m.now, 0); status(m.phase?.p === 'ended' ? 'ended' : 'aboard'); break; }
+      case 'welcome': { for (const k of ['v', 'kind', 'cap', 'dep', 'dir', 'arr', 'voice', 'you', 'seats', 'menu', 'orders', 'log', 'phase', 'tl']) st[k] = m[k]; st.calls = new Map((m.you?.calls || []).map(c => [c.id, c])); st.summary = null; roles(m.roles); clock(m.now, 0); status(m.phase?.p === 'ended' ? 'ended' : 'aboard'); break; }
       case 'join': st.seats = st.seats.filter(p => p.seat !== m.seat).concat({ seat: m.seat, name: m.name, role: null, voice: false, muted: false }).sort((a, b) => a.seat - b.seat); break;
       case 'leave': st.seats = st.seats.filter(p => p.seat !== m.seat); if (m.bot) st.seats = st.seats.concat({ seat: m.seat, sim: true, bot: m.bot }).sort((a, b) => a.seat - b.seat); break;
       case 'rename': { const p = st.seats.find(q => q.seat === m.seat); if (p) p.name = m.name; if (y?.seat === m.seat) y.name = m.name; break; }
@@ -61,6 +65,7 @@ export function makeSession({ table, api = API, wsBase } = {}) {
       case 'ticket': if (y) y.ticket = m.tk ? m : null; break;
       case 'pong': clock(m.now, pinged ? nowLocal() - pinged : 0); pinged = 0; break;
       case 'flags': st.flags = { party: !!m.party, voice: !!m.voice, publicVoice: !!m.publicVoice }; if (!m.party && st.mode === 'coach') toSolo('off'); break;
+      case 'tl': st.tl = reduce(st.tl, m); break;
       case 'end': st.summary = m.summary; status('ended'); break;
     }
   }
@@ -96,23 +101,24 @@ export function makeSession({ table, api = API, wsBase } = {}) {
     const me = ++gen, w = want; closeSocket(); if (!w) return; let E; try { E = await import('./engine.js'); } catch (e) { console.error('party engine', e); want = null; return status('off', 'broken'); } if (me !== gen) return;
     const pid = 'solo' + rider.key.slice(0, 20), dep = tripOf(nowLocal()); S.skew = 0; best = Infinity; st.mode = 'solo'; st.why = why; st.kind = 'solo';
     const state = E.create({ seed: crypto.getRandomValues(new Uint32Array(1))[0], dep, kind: 'pub', cap: 6, voice: false });
+    let tr = null; const apply = ev => { const now = nowLocal(), at = state.tl && placeAt(tr, now); return E.apply(state, ev, now, state.tl ? at ? { [pid]: at } : {} : undefined); }; // as server/coach.js does it
     const deliver = out => { for (const o of out) if (o.to === '*' || o.to === pid || Array.isArray(o.to) && o.to.includes(pid)) hear(JSON.parse(JSON.stringify(o.m))); plan(); };
-    const plan = () => { clearTimeout(timer); if (!solo || me !== gen) return; const d = E.due(state); if (d !== Infinity) timer = setTimeout(() => { if (me === gen) deliver(E.apply(state, { t: 'tick' }, nowLocal())); }, Math.min(2 ** 31 - 1, Math.max(0, (d - nowLocal()) * 1000 + 5))); };
-    solo = { send: ev => deliver(E.apply(state, { ...ev, pid }, nowLocal())), stop() { solo = null; } };
-    deliver(E.apply(state, { t: 'join', pid, name: w.name, v: E.V }, nowLocal()));
+    const plan = () => { clearTimeout(timer); if (!solo || me !== gen) return; const d = E.due(state); if (d !== Infinity) timer = setTimeout(() => { if (me === gen) deliver(apply({ t: 'tick' })); }, Math.min(2 ** 31 - 1, Math.max(0, (d - nowLocal()) * 1000 + 5))); };
+    solo = { send: ev => deliver(apply({ ...ev, pid })), walk(mv) { tr = track(tr, mv, nowLocal()); }, stop() { solo = null; } };
+    deliver(apply({ t: 'join', pid, name: w.name, v: E.V }));
   }
   function closeSocket() { clearTimeout(timer); clearInterval(ka); const s = ws; ws = null; if (s) { s.onclose = s.onmessage = s.onerror = s.onopen = null; try { s.close(1000); } catch { } } if (solo) solo.stop(); }
   // ---- the rider's side
   async function join({ kind = 'pub', code = null, name }) {
-    const me = ++gen; want = null; closeSocket(); tries = 0; best = Infinity; st.kind = kind; st.code = kind === 'pvt' ? code : null; st.summary = null; st.you = null; st.seats = []; st.calls = new Map(); st.log = []; st.orders = []; st.roles = st.menu = st.phase = null; st.mode = kind === 'solo' ? 'solo' : 'coach'; st.why = null; status('connecting');
+    const me = ++gen; want = null; closeSocket(); tries = 0; best = Infinity; st.kind = kind; st.code = kind === 'pvt' ? code : null; st.summary = null; st.you = null; st.seats = []; st.calls = new Map(); st.log = []; st.orders = []; st.roles = st.menu = st.phase = null; st.tl = undefined; st.mode = kind === 'solo' ? 'solo' : 'coach'; st.why = null; status('connecting');
     let V = 0; try { V = (await import('./engine.js')).V; } catch { } // also warms the engine for the solo coach
     const room = kind === 'pvt' ? await roomOf(code) : null; if (me !== gen) return; // the rider has changed their mind
     want = { kind, code, name, engineV: V, dep: tripOf(nowLocal()), room };
     if (kind === 'solo') return toSolo('asked'); return connect(true);
   }
-  function leave() { ++gen; want = null; closeSocket(); st.mode = null; st.you = null; st.seats = []; st.calls = new Map(); st.summary = null; S.skew = 0; st.why = null; status('idle'); }
+  function leave() { ++gen; want = null; closeSocket(); st.mode = null; st.you = null; st.seats = []; st.calls = new Map(); st.summary = null; st.tl = undefined; S.skew = 0; st.why = null; status('idle'); }
   function next() { const w = want || { kind: st.kind || 'pub', code: st.code, name: rider.name }; return join({ kind: st.mode === 'solo' && st.why === 'asked' ? 'solo' : w.kind === 'solo' ? 'pub' : w.kind, code: w.code, name: w.name }); }
-  function send(ev) { if (!ev || typeof ev.t !== 'string') return false; if (solo) { if (FLOOR.has(ev.t)) return false; /* nobody else there to see it */ solo.send(ev); return true; } if (ws && ws.readyState === 1 && st.status !== 'connecting') { if (ev.t === 'ping') pinged = nowLocal(); ws.send(JSON.stringify(ev)); return true; } return false; }
+  function send(ev) { if (!ev || typeof ev.t !== 'string') return false; if (solo) { if (FLOOR.has(ev.t)) { if (ev.t === 'mv') solo.walk(ev); return false; } /* nobody else there to see it */ solo.send(ev); return true; } if (ws && ws.readyState === 1 && st.status !== 'connecting') { if (ev.t === 'ping') pinged = nowLocal(); ws.send(JSON.stringify(ev)); return true; } return false; }
   // the page comes back from the background: phones cut sockets silently, so ask right away
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden && ws && ws.readyState === 1) { ws.kaSent ||= nowLocal() - 45; ws.send(KA); } else if (!document.hidden && want && !ws && !solo && st.status === 'reconnecting') { clearTimeout(timer); connect(false); } });
   return S;
