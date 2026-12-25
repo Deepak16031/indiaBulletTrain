@@ -15,15 +15,14 @@ const VIEWPORTS = [
 const SHEET = '#sheet', STATES = [
   { name: 'home', hash: '', expect: '.home' },
   { name: 'place-surat', hash: 'surat', expect: SHEET, sheet: 1 }, { name: 'place-narmada', hash: 'narmada', expect: SHEET, sheet: 1 }, { name: 'place-tunnel', hash: 'undersea-tunnel', expect: SHEET, sheet: 1 }, { name: 'place-gantry', hash: 'gantry', expect: SHEET, sheet: 1 },
-  { name: 'places', hash: 'places', expect: SHEET, sheet: 1 }, { name: 'timeline', hash: 'timeline', expect: '#sheet, .dock .strip', sheet: 1 }, { name: 'progress', hash: 'progress', expect: SHEET, sheet: 1 }, { name: 'sky', hash: 'sky', expect: SHEET, sheet: 1 }, { name: 'about', hash: 'about', expect: SHEET, sheet: 1 },
-  { name: 'first', hash: 'first', expect: SHEET, sheet: 1 }, { name: 'today', hash: 'today', expect: '.ride' }, { name: 'puzzle', hash: 'puzzle', expect: '.pz .btn:enabled', wait: 3500 },
-  { name: 'ride', hash: 'ride', expect: '.ride' }, { name: 'ride-cab', hash: 'cab', expect: '.ride' }, { name: 'ride-window', hash: 'window', expect: '.ride' }, { name: 'ride-options', hash: 'ride', click: '.opt', expect: SHEET, sheet: 1 },
-  { name: 'film', hash: 'film', expect: '.caption', wait: 1500 },
+  { name: 'places', hash: 'places', expect: SHEET, sheet: 1 }, { name: 'progress', hash: 'progress', expect: SHEET, sheet: 1 }, { name: 'about', hash: 'about', expect: SHEET, sheet: 1 },
+  { name: 'today', hash: 'today', expect: '.ride' }, { name: 'cab', hash: 'cab', expect: '.ride' },
+  { name: 'party', hash: 'party', expect: '.pt-sheet', wait: 1500 }, { name: 'party-friends', hash: 'party=friends', expect: '.pt-sheet', wait: 1500 },
 ];
 
 // ---------------------------------------------------------------- the audit, run inside the page
 function audit({ touch, phone, full, end }) {
-  const COMPS = '.pz,.tabs,.utils,#sheet,.home,.here,.ride,.leave,.dock,.strip,.caption,.end,.toast,.datechip,.brand,#opening', COVERS = '#sheet,#opening,[data-covers]', CTRL = 'button,a[href],input:not([type=hidden]),select,textarea,summary,[role=button],[role=slider]';
+  const COMPS = '.tabs,.utils,#sheet,.home,.here,.ride,.dock,.strip,.toast,.brand,.pt-sheet,#opening', COVERS = '#sheet,.pt-scrim,.pt-sheet,#opening,[data-covers]', CTRL = 'button,a[href],input:not([type=hidden]),select,textarea,summary,[role=button],[role=slider]';
   const W = innerWidth, H = innerHeight, ui = document.getElementById('ui'), found = [], pixel = []; if (!ui) return { found: [{ kind: 'missing', level: 'error', msg: '#ui does not exist' }], pixel, clear: 0, drag: 0, leaves: 0 };
   const styles = new Map(), S = e => { let s = styles.get(e); if (!s) styles.set(e, s = getComputedStyle(e)); return s; };
   const ops = new Map(), op = e => { if (!e || e === document) return 1; if (ops.has(e)) return ops.get(e); const v = +S(e).opacity * op(e.parentElement); ops.set(e, v); return v; };
@@ -134,7 +133,7 @@ async function runViewport(browser, vp, states, o) {
   const res = { viewport: vp.name, w: vp.w, h: vp.h, states: [] }, cx = await browser.newContext({ viewport: { width: vp.w, height: vp.h }, deviceScaleFactor: vp.dpr, hasTouch: vp.touch, isMobile: vp.touch, reducedMotion: o.motion ? 'no-preference' : 'reduce' }), log = [];
   const dir = path.join(o.out, vp.name); fs.mkdirSync(dir, { recursive: true });
   try {
-    const pg = await cx.newPage(); if (o.route) await pg.route('**/*', o.route); pg.on('console', m => { if (m.type() === 'error') log.push(`${m.text().slice(0, 300)} ${(m.location().url || '').split('/').slice(3).join('/')}`.trim()); }); pg.on('pageerror', e => log.push(`uncaught: ${e.message.slice(0, 300)}`));
+    const pg = await cx.newPage(); if (o.route) await pg.route('**/*', o.route); pg.on('console', m => { if (m.type() === 'error' && !/\/api\//.test(m.location().url) /* the dev server has no /api */) log.push(`${m.text().slice(0, 300)} ${(m.location().url || '').split('/').slice(3).join('/')}`.trim()); }); pg.on('pageerror', e => log.push(`uncaught: ${e.message.slice(0, 300)}`));
     await pg.goto(o.url, { timeout: 45000 }); let fatal = null;
     try { await pg.waitForFunction('window.LINE && LINE.ready', null, { timeout: 90000 }); } catch { fatal = 'LINE.ready never came'; }
     if (!fatal) { try { await pg.waitForFunction(() => document.querySelector('#ui.ready'), null, { timeout: 9000 }); } catch { fatal = '#ui never got the class "ready"'; } }

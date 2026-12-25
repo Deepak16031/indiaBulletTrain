@@ -1,8 +1,8 @@
 // Pictures for shared links, 1200 x 630: node tools/share-pictures.mjs [id ...]   (no id: all of them, about a minute)
 // Needs Chrome and the dev server (npm run dev; PORT for another port). What each picture shows stands in tools/share.mjs. Writes public/share/<id>.jpg. OUT=folder writes somewhere else.
 // The size limits matter: WhatsApp leaves out large pictures, and the set travels with the site.
-import { chromium } from 'playwright'; import fs from 'node:fs'; import { HOME, PAGES, CARDS, SIZE, NAME } from './share.mjs'; import { NAMES } from '../src/ui/names.js';
-const cards = process.argv.includes('--cards') /* the small pictures of the first screen: public/home/<id>.webp, no words */, ask = process.argv.slice(2).filter(a => a !== '--cards'), all = cards ? CARDS : [HOME, ...PAGES], todo = ask.length ? all.filter(p => ask.includes(p.id)) : all, out = process.env.OUT || (cards ? 'public/home' : 'public/share'), base = `http://localhost:${process.env.PORT || 5080}`, [w, h] = cards ? [720, 480] : SIZE;
+import { chromium } from 'playwright'; import fs from 'node:fs'; import { HOME, PAGES, SIZE, NAME } from './share.mjs'; import { NAMES } from '../src/ui/names.js';
+const ask = process.argv.slice(2), all = [HOME, ...PAGES], todo = ask.length ? all.filter(p => ask.includes(p.id)) : all, out = process.env.OUT || 'public/share', base = `http://localhost:${process.env.PORT || 5080}`, [w, h] = SIZE;
 const lost = ask.filter(id => !all.some(p => p.id === id)); if (lost.length) throw Error(`not in tools/share.mjs: ${lost.join(', ')}`); fs.mkdirSync(out, { recursive: true });
 const KB = p => p.id === 'home' ? 230 : 135, QUALITY = [88, 84, 80, 76, 72, 68, 64, 60, 56, 52, 48];
 const b64 = f => fs.readFileSync(f).toString('base64'), face = (name, f, more = '') => `@font-face{font-family:"${name}";src:url(data:font/woff2;base64,${b64(`src/ui/fonts/${f}.woff2`)}) format("woff2");${more}}`;
@@ -35,7 +35,6 @@ try {
       let n = 0, calm = 0; while (n < 700 && calm < 24) { still(); L.step(1 / 30); n++; calm = L.mods.terrain.idle && !(L.busy > 0) ? calm + 1 : 0; if (n % 2) await new Promise(r => setTimeout(r, 4)); } return n;
     }, p.view); if (n >= 700) log.push(`${p.id}: the land had not finished loading`);
     const raw = (await pg.screenshot()).toString('base64');
-    if (cards) { const webp = Buffer.from(await art.evaluate(async raw => { const i = new Image(); i.src = 'data:image/png;base64,' + raw; await i.decode(); const c = document.createElement('canvas'); c.width = 432; c.height = 288; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, 432, 288); return c.toDataURL('image/webp', .8).split(',')[1]; }, raw), 'base64'); fs.writeFileSync(`${out}/${p.id}.webp`, webp); sum += webp.length; console.log(`${p.id} ${(webp.length / 1000).toFixed(0)} KB`); continue; }
     await art.evaluate(async ([raw, words]) => { const i = document.getElementById('pic'); i.src = 'data:image/png;base64,' + raw; await i.decode(); const e = document.querySelector('.words'); e.innerHTML = words; await document.fonts.ready;
       const t = e.querySelector(':scope > h1'); if (t) for (let s = 116; s >= 84; s -= 4) { t.style.fontSize = `${s}px`; if (t.offsetHeight < s * 1.3) break; if (s <= 100 && t.offsetHeight < s * 2.2) break; } /* one line if it can be big, or else two */ }, [raw, words(p)]);
     let q, jpg; for (q of QUALITY) { jpg = await art.screenshot({ type: 'jpeg', quality: q }); if (jpg.length <= KB(p) * 1000) break; } if (jpg.length > KB(p) * 1000) log.push(`${p.id}: ${jpg.length} bytes is over the limit`);

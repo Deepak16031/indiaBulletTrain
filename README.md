@@ -7,7 +7,8 @@ What has been built is concrete. What has not been built is light.
     npm run dev        # http://localhost:5080
     npm run pack       # writes dist/, which any static host can serve
 
-Ride it from outside, the driver's seat, a window seat, the nose, the trackside or a drone. The driver's cab hides 12 surprises.
+One simulated train runs by the clock in India, and everybody who opens the site is on the same one. Get on it with whoever is there, or bring friends with a link.
+The rest is there to look around: the train from outside and from the driver's cab, the places on the map, and how much of the line is built.
 The train is a simulation: no trains run on this line yet.
 
 ## What is real and what is modelled
@@ -39,7 +40,6 @@ A plain `/#surat` link always shows the home picture, because browsers never sen
 - **Address of the site:** `homepage` in `package.json`, the only place. After changing it: `node tools/share.mjs`.
 - **Titles, lines, words on the pictures, list of places:** `tools/share.mjs`. Run it after a change; `npm run pack` writes the pages.
 - **Pictures:** `node tools/share-pictures.mjs [id ...]` with the dev server running. They show the line on the day they were made, so make them again after updating the progress figures.
-- **Pictures on the first screen:** `node tools/share-pictures.mjs --cards [id ...]` writes `public/home/`.
 - **Icons:** `public/icons/icon.svg`, then `node tools/icons.mjs`.
 
 ## Rebuilding from scratch
