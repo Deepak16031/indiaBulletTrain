@@ -97,7 +97,7 @@ export const NEXT = {
   party: [
     {"url":"public/models/lounge.glb","kb":430.6,"bytes":430600},
     {"url":"public/models/people.glb","kb":144.8,"bytes":144816},
-    {"url":"src/party/party.css","kb":10.7,"bytes":47400},
+    {"url":"src/party/party.css","kb":10.7,"bytes":47469},
     {"url":"src/party/calls.css","kb":4.4,"bytes":16798},
     {"url":"src/party/index.js","kb":3.3,"bytes":8833},
     {"url":"src/party/session.js","kb":5.4,"bytes":15815},
