@@ -22,7 +22,7 @@ const LOOK = {
  diffuseColor.rgb *= 1.0 + rushTone( vRush.z, vRush.x * 0.9 ) * 0.34 * go;`,
   wall: `float s = max( uSmear + fwidth( vRush.z ), 0.004 ), out1 = vRush.w; if ( vRush.y > 1.99 ) diffuseColor.rgb *= 0.45;
  else { diffuseColor.rgb *= ( 1.0 - 0.62 * rushBar( vRush.z + 0.03, 1.0, 0.06, s ) ) * ( 1.0 - 0.55 * rushBar( vRush.z + 0.14, 10.0, 0.28, s ) ); float pl = rushBar( vRush.z + 0.75, 1.0, 0.5, s ) * out1 * step( abs( vRush.y - 0.42 ), 0.08 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.19, 0.21, 0.23 ), pl ); }
- diffuseColor.rgb *= 1.0 + rushTone( vRush.z, vRush.y * 0.55 ) * ( 0.10 + 0.62 * go );`,
+ diffuseColor.rgb *= max( 0.42, 1.0 + rushTone( vRush.z, vRush.y * 0.55 ) * ( 0.10 + ( 0.58 - 0.26 * out1 + 0.3 * ( 1.0 - out1 ) * smoothstep( 1.35, 1.8, vRush.y ) ) * go ) ); /* most where the rain runs off the coping: from the lounge only that strip is seen */`,
   girder: `float s = max( uSmear + fwidth( vRush.z ), 0.004 ); if ( vRush.y > - 0.6 && abs( vRush.x ) > 4.0 ) { float lid = step( abs( abs( vRush.x ) - 4.53 ), 0.31 ); diffuseColor.rgb *= 1.0 - 0.5 * lid * rushBar( vRush.z, 1.0, 0.03, s ); diffuseColor.rgb *= 1.0 + rushTone( vRush.z, vRush.x * 0.8 + vRush.y * 0.6 ) * 0.34 * go; }`,
 };
 // the same material, bent to the curve of the line (track and girder) and drawn as the shutter sees it. aBend: curvature, slope, where the piece begins along the line, its sense
@@ -40,7 +40,7 @@ export function postMaterial(m) { const c = m.clone(); c.name = m.name; c.vertex
 // vPost: how thick the part is along the line, and where across the smear we are, -1 to 1
 // and how long the smear is from here: straight ahead a mast grows but does not cross the picture, and stays solid
 export const POST = `{ vec4 at = modelMatrix * instanceMatrix * vec4( 5.42, 0.0, 0.0, 1.0 ); vec2 to = normalize( at.xz - cameraPosition.xz ), go = normalize( ( modelMatrix * instanceMatrix )[ 2 ].xz ); float w = position.x > 5.1 && position.x < 5.75 ? 0.30 : 0.09, l = uSmear * abs( to.x * go.y - to.y * go.x ); transformed.z += sign( position.z ) * 0.5 * l; vPost = vec3( w, sign( position.z ), l ); }`,
-  FADE = 'float post = vPost.x / ( vPost.x + vPost.z ); post = mix( post, post * 1.5 * ( 1.0 - vPost.y * vPost.y * 0.9 ), smoothstep( 0.0, 0.3, vPost.z ) );';
+  FADE = 'vec3 pq = clamp( vPost, vec3( 0.09, - 1.0, 0.0 ), vec3( 0.3, 1.0, 2.0 ) ); /* at the rim of an arm thinner than a pixel the value runs far past its ends */ float post = pq.x / ( pq.x + pq.z ); post = mix( post, post * 1.5 * ( 1.0 - pq.y * pq.y * 0.9 ), smoothstep( 0.0, 0.3, pq.z ) );';
 
 // ---- the other train: whole cars in two draws. Its colours are averaged along its length by the same rule
 export function createPassing(ctx, kit, T, TRACK) {
