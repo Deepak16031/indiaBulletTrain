@@ -212,9 +212,10 @@ DW, DH = .60, 2.10                                                       # half 
 def arch(w, h, z, r=.26, n=6): return [(w, F, z), (w, F + h - r, z)] + [(w - r + r*cos(a), F + h - r + r*sin(a), z) for a in np.linspace(0, HP, n)[1:]] + [(-(w - r + r*cos(a)), F + h - r + r*sin(a), z) for a in np.linspace(HP, 0, n)] + [(-w, F, z)]
 def doorway(q):
     """The frame round the opening and its threshold, in the frame of the front wall (z = 0 is the wall, the room lies at -z)."""
-    a, b, c, d, e = arch(DW, DH, .012, .05), arch(DW, DH, -.045, .05), arch(DW + .02, DH + .02, -.06, .07), arch(DW + .085, DH + .085, -.06, .14), arch(DW + .10, DH + .10, 0, .15); n = len(a)
+    a, b, c, d, e = arch(DW, DH, .08, .05), arch(DW, DH, -.045, .05), arch(DW + .02, DH + .02, -.06, .07), arch(DW + .085, DH + .085, -.06, .14), arch(DW + .10, DH + .10, 0, .15); n = len(a)
     q.poly(a + b + c + d + e, [[k*n + i, k*n + i + 1, (k + 1)*n + i + 1, (k + 1)*n + i] for k in range(4) for i in range(n - 1)], 'sill', 40, flip=False)
-    box(q, (0, F + .003, -.02), (2*DW + .02, .012, .20), 'brass', .004)
+    o = [(x + (.75 if x > 0 else -.75), y + (.55 if y > F + .1 else 0), z) for x, y, z in a]; q.poly(a + o, [[i, i + 1, n + i + 1, n + i] for i in range(n - 1)], 'wall', 20, flip=True)       # the outside of the wall, seen from the gangway; the leaves run between the two
+    quad(q, (-DW, F + .001, .08), (2*DW, 0, 0), (0, 0, -.14), 'brass', 3, 1)
 def leaf_door(q, s, col, pane='glass_c'):
     """One sliding leaf; s = 1: at x 0 .. 0.62, s = -1: its mirror image. A round window is shared by the pair, and both faces are finished."""
     w, z0, z1 = DW + .02, .024, .062; h = Part(); y0, y1 = F - .01, F + DH + .02; R, yc = .33, F + 1.30
@@ -233,6 +234,7 @@ LEAVES = []
 def leaf_light():
     """The leaves touch each other and stand in the frame's shadow, so rays from their few corners say nothing: they take the light of the wall beside them, a little less near the frame."""
     v, nn, t, m = next(n for n in NODES if n['name'] == 'coach_shell')['arr']; col = next(n for n in NODES if n['name'] == 'coach_shell')['col']
+    out = np.abs(v[:, 2]) > Z1 + .07; col[out] = [.8, .42, .72]                # what one sees from the gangway only
     for n in NODES:
         if not n['name'].startswith('door_'): continue
         e = 1 if 'front' in n['name'] else -1; w = (np.abs(v[:, 2] - e*Z1) < .001) & (np.abs(nn[:, 2] + e) < .01) & (np.abs(np.abs(v[:, 0]) - 1.1) < .35) & (v[:, 1] < F + 2.3); fit = [np.polyfit(v[w, 1], col[w, k], 1) for k in (1, 2)]
@@ -462,7 +464,7 @@ def bake():
     t0 = time.time(); S = [n for n in NODES if n['kind'] == 'static']; BV, BT, RHO, k = [], [], [], 0
     for n in S: n['arr'] = v, nn, t, m = n['part'].arrays(); n['at'] = k; BV.append(v); BT.append(t + k); RHO.append(np.array([ALBEDO.get(q, .3) for q in n['part'].names])[m]); k += len(v)
     nt = sum(len(t) for t in BT[:-1]); BV, BT, RHO = map(np.concatenate, (BV, BT, RHO)); NV = np.concatenate([n['arr'][1] for n in S]); bvh = BVHTree.FromPolygons([tuple(v) for v in BV], [tuple(t) for t in BT[:nt].tolist()], all_triangles=True)      # the decals come last and cast nothing
-    P = np.array([c + R[:, 2]*.012 for _, c, R, w, h in PLACES]); PN = np.array([R[:, 2] for _, c, R, w, h in PLACES]); r = cast(np.concatenate([BV, P]), np.concatenate([NV, PN]), bvh); print(f'bake: {len(BV)} vertices, {len(BT)} triangles, {len(Q.LAMPS)} lamps, leak {r["leak"]*100:.2f} %, {time.time() - t0:.0f} s', flush=True)
+    P = np.array([c + R[:, 2]*.012 for _, c, R, w, h in PLACES]).reshape(-1, 3); PN = np.array([R[:, 2] for _, c, R, w, h in PLACES]).reshape(-1, 3); r = cast(np.concatenate([BV, P]), np.concatenate([NV, PN]), bvh); print(f'bake: {len(BV)} vertices, {len(BT)} triangles, {len(Q.LAMPS)} lamps, leak {r["leak"]*100:.2f} %, {time.time() - t0:.0f} s', flush=True)
     b0 = Q.lamps_direct(r['O'], np.concatenate([NV, PN]), bvh); tot = []
     for a in (r['g0'], b0):
         s, cur = a.copy(), a
@@ -501,9 +503,12 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True); p, f, g, d = Part(), Part(), Part(), Part(); room(p, g); print('room', sum(len(t) for t in p.T)); count = lambda: sum(len(t) for q in (p, f, d) for t in q.T); was = count()
     for q, fn in ((p, lambda q: (ends(q, d), route(q))), (d, lambda q: (runner(q, 11.55, ADDA[1] + RUG + .02), runner(q, ADDA[1] - RUG - .02, -11.55), rug(q))), (f, booths), (f, window_side), (f, adda), (f, signs), (f, chai), (f, rear)): fn(q); print(f'  {getattr(fn, "__name__", "")}: {count() - was} triangles'); was = count()
     node('coach_shell', p); node('coach_furniture', f); [node(k, q) for k, q in LEAVES]; node('decals', d); node('coach_glass', g, 'glass'); pcol, bvh = bake(); leaf_light(); check(bvh)
-    names = sorted({m for n in NODES if n['kind'] == 'static' for m in n['part'].names} | {'glass'}); looks = {k: LOOKS.get(k, [0xbfd0d0, .5]) for k in names}; mat = bpy.data.materials.new('lounge'); mat.use_backface_culling = True; gmat = bpy.data.materials.new('glass_lounge'); gmat.use_backface_culling = False
+    export(dict(floor=F, hw=HW, z0=Z0, z1=Z1, ceil=CEIL, seats=SEATS, home=[4, 5, 6, 7, 8, 9, 10, 11], tables=TABLES, blocks=BLOCKS, spots=SPOTS, doors=dict(front=True, rear=True), windows=[[round(z - WW/2, 3), round(z + WW/2, 3), WY0, WY1] for z in WINZ], glass_x=GX, skylights=dict(x=SKY_X, w=SKY_W, y=round(vault(1.22), 3))), pcol)
+def export(plan, pcol, out=None, name='lounge'):
+    out = out or OUT
+    names = sorted({m for n in NODES if n['kind'] == 'static' for m in n['part'].names} | {'glass'}); looks = {k: LOOKS.get(k, [0xbfd0d0, .5]) for k in names}; mat = bpy.data.materials.new(name); mat.use_backface_culling = True; gmat = bpy.data.materials.new('glass_' + name); gmat.use_backface_culling = False
     root = bpy.data.objects.new('coach', None); bpy.context.collection.objects.link(root); root['palette'] = ','.join(names); root['looks'] = json.dumps(looks, separators=(',', ':'))
-    root['plan'] = json.dumps(dict(floor=F, hw=HW, z0=Z0, z1=Z1, ceil=CEIL, seats=SEATS, home=[4, 5, 6, 7, 8, 9, 10, 11], tables=TABLES, blocks=BLOCKS, spots=SPOTS, doors=dict(front=True, rear=True), windows=[[round(z - WW/2, 3), round(z + WW/2, 3), WY0, WY1] for z in WINZ], glass_x=GX, skylights=dict(x=SKY_X, w=SKY_W, y=round(vault(1.22), 3))), separators=(',', ':'))
+    root['plan'] = json.dumps(plan, separators=(',', ':'))
     def matrix(c, R, s=(1, 1, 1)): B = np.eye(4); B[:3, :3] = C @ (R*np.asarray(s)) @ C.T; B[:3, 3] = C @ c; return Matrix(B.tolist())
     tot = 0; lo, hi = np.full(3, 9.), np.full(3, -9.)
     dn = NODES.pop([n['name'] for n in NODES].index('decals'))
@@ -517,7 +522,7 @@ def main():
         ca = me.color_attributes.new('Color', 'BYTE_COLOR', 'POINT'); k = np.ones((len(v), 4), np.float32); k[:, :3] = col; ca.data.foreach_set('color', k.ravel()); me.color_attributes.active_color = ca
         uv = me.uv_layers.new(name='UVMap'); li = np.zeros(len(me.loops), int); me.loops.foreach_get('vertex_index', li); U = np.zeros((len(li), 2), np.float32); U[:, 0] = (mi[li] + .5)/len(names); U[:, 1] = .5; uv.data.foreach_set('uv', U.ravel())
         o = bpy.data.objects.new(n['name'], me); bpy.context.collection.objects.link(o); o.parent = root; tot += len(t); print(f'{n["name"]:18s} tris {len(t):6d} verts {len(v):6d}  ao {col[:, 0].mean():.2f} day {col[:, 1].mean():.2f} lamp {col[:, 2].mean():.2f}')
-    for name, c, R, w, h in PLACES: o = bpy.data.objects.new(name, None); bpy.context.collection.objects.link(o); o.parent = root; o.matrix_basis = matrix(c, R, (w, h, 1)); o['bake'] = [round(float(x), 3) for x in pcol[name]]
-    bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_yup=True, export_apply=False, export_texcoords=True, export_normals=True, export_extras=True, export_tangents=False, export_animations=False, export_cameras=False, export_lights=False, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True)
-    print(f'GLB {OUT} {os.path.getsize(OUT)/1e3:.0f} KB, {tot} triangles, extent {np.round(lo, 2)} {np.round(hi, 2)}, palette {len(names)}')
+    for nm, c, R, w, h in PLACES: o = bpy.data.objects.new(nm, None); bpy.context.collection.objects.link(o); o.parent = root; o.matrix_basis = matrix(c, R, (w, h, 1)); o['bake'] = [round(float(x), 3) for x in pcol[nm]]
+    bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_yup=True, export_apply=False, export_texcoords=True, export_normals=True, export_extras=True, export_tangents=False, export_animations=False, export_cameras=False, export_lights=False, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True)
+    print(f'GLB {out} {os.path.getsize(out)/1e3:.0f} KB, {tot} triangles, extent {np.round(lo, 2)} {np.round(hi, 2)}, palette {len(names)}')
 if __name__ == '__main__': main()
