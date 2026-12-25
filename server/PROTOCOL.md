@@ -2,7 +2,8 @@
 
 What a browser needs to reach a coach. The game messages themselves (everything a coach says and understands after
 `hello`) belong to the engine: see the message reference at the top of `src/party/engine.js`. The server only hosts the
-engine: it adds nothing to those messages and removes nothing.
+engine: it adds nothing to those messages and removes nothing. The one thing it does by itself is to pass on where
+riders are on the floor and their gestures (`mv`, `em`, `at`: see "Walking about" below).
 
 Times are seconds since 1970 (fractions allowed). `<dep>` is a train: its departure in seconds, as `timetable.at(now).dep` gives it.
 All addresses are on the site's own origin. Everything is JSON.
@@ -37,13 +38,31 @@ First message, within 15 seconds:
 
 The server answers with `{ t: "flags", party, voice, publicVoice, v }` and then whatever the engine says to a join: `welcome`, or `full` (close 4003), or an `err` (close 4004 for `closed`, else 4008). From then on:
 
-- every message is one JSON object with a string `t`, at most 16 KB (16,384 bytes of UTF-8). It goes to the engine as it is. The types `hello`, `join`, `gone` and `tick` are the host's own and are refused from a browser. A `pid` field is overwritten.
+- every message is one JSON object with a string `t`, at most 16 KB (16,384 bytes of UTF-8). It goes to the engine as it is (`mv` and `em` do not: see below). The types `hello`, `join`, `gone` and `tick` are the host's own and are refused from a browser. A `pid` field is overwritten.
 - the text `{"t":"ka"}` (exactly these 10 characters) is answered with the same text by Cloudflare itself. It does not wake the coach and costs nothing: use it as the keepalive, every 25 to 30 seconds, and to notice a dead connection. The engine's `ping` is for the clock (`pong { now }`): once after joining is enough.
 - `flags` comes again when the owner has moved a switch (within about five minutes of the change, or at the next thing that happens in the coach). Obey it at once. While the switch for this coach's voice is off the server refuses `voice` and `rtc` with `{ t: "err", code: "voice" }`, whatever the coach was told when it began.
 - the same key on a second socket: the first one gets `moved` and is closed with 4001. The seat stays.
 - a closed socket is a `gone` for the engine. The rider's record (wallet, stamps, ...) waits for the return with the same key to the same coach; the seat only while nobody else has taken it.
 
 Host errors, all `{ t: "err", code }` (the engine has codes of its own; `version` and `ended` exist on both sides and mean the same): `hello` (something else came before hello), `bad` (not JSON, no `t`, a host-only type, binary), `big` (over 16 KB), `garbage` (the fifth bad or big message; one is forgiven per minute), `flood`, `key`, `version`, `busy` (`why: "train"`: the train is full; `why: "addr"`: too many boardings from this address in ten minutes), `off`, `voice`, `ended`. Every other `err` comes from the engine.
+
+## Walking about
+
+The host's own messages: the engine never sees them and its version does not change. There are none in the solo coach.
+
+| A browser sends | Everybody else in the coach gets |
+|---|---|
+| `{ t: "mv", x, z, r, a, s }`: "I am going to (or am at) this point of the floor". A target, not a stream | `{ t: "mv", seat, x, z, r, a, s }` |
+| `{ t: "em", k }`: a gesture | `{ t: "em", seat, k }` |
+
+- `x`, `z`: finite numbers, cut to `|x| <= 2.4` and `|z| <= 12.2`. `r`: facing, radians, brought into -PI..PI. All three rounded to 2 decimals.
+- `a`: `walk`, `stand`, `sit` or `run`. `s`: a whole number 0..63, or -1. `k`: `wave`, `yes`, `no`, `jump`, `dance`, `clap`, `cheers` or `sit`.
+- `seat` is the sender's seat in the engine (1..8), set by the server. Anything else in the message is left out.
+- All five fields of `mv` are needed. A message with a missing or wrong value, or from a socket without a seat, is dropped without an answer.
+- Per socket: `mv` a burst of 8, then 5 a second; `em` a burst of 3, then 1 a second. More are dropped without an answer and without a strike (the limits for all messages, below, count them too). Send the newest target later rather than every step.
+
+After `welcome` a rider gets `{ t: "at", list: [{ seat, x, z, r, a, s }] }`: the last place of everybody else aboard who has sent an `mv` (an empty list when nobody has). Replace what you knew with it.
+A place is forgotten when its rider's socket closes (`leave` says so), also after a restart of the coach that dropped the sockets: whoever comes back says `mv` again. A second tab with the same key takes the rider's place over for the others; it is not told it itself.
 
 ## Close codes
 
@@ -74,7 +93,8 @@ Host errors, all `{ t: "err", code }` (the engine has codes of its own; `version
 
 - Per coach: the engine's state, until the trip is over: deleted when the engine says `phase closed` (4 min after the arrival; everybody still connected is closed with 4004), or 5 min after the arrival if nobody is there to hear it. After a crash or a forced update a coach goes on from its last write, which is at most 25 seconds old; riders whose join was lost are closed with 4010 and join again.
 - Per train: how many people sit in which coach. A private party appears there under a mark from which it cannot be joined.
-- An address is counted in memory under a mark, never written to storage and never logged. No names, keys, codes or signalling are logged.
+- An address is counted in memory under a mark, never written to storage and never logged. No names, keys, codes, signalling or movements are logged.
+- Where riders are on the floor is kept with their sockets only: never in storage, never in the engine's state.
 
 ## For tests only
 

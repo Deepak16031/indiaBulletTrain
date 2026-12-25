@@ -60,6 +60,7 @@ A plain `/#surat` link always shows the home picture, because browsers never sen
 - Map data: © OpenStreetMap contributors, ODbL
 - Elevation: Mapzen terrain tiles on AWS (SRTM, GMTED2010, ETOPO1)
 - Night lights: NASA Earth Observatory, Black Marble 2016
+- Riders of the party coach: Mini Characters by Kenney (kenney.nl), CC0
 - Progress figures: NHSRCL, PIB and Parliament replies as reported; each figure links to its source
 
 Not affiliated with NHSRCL or Indian Railways.
