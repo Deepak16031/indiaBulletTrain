@@ -12,6 +12,8 @@ Feel tests for multiplayer game rules, before any graphics exist.
 
 Node 22 or later. No dependencies. MIT licence.
 
+A second game, *Chain pulling*, was designed in the lab from pilots alone: six versions in 15 games, with the remark that caused each change, in [games/chain/SPEC.md](games/chain/SPEC.md). To seat real people on their phones, see [HUMANS.md](HUMANS.md).
+
 ## Quick start
 
 ```sh

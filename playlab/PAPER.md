@@ -249,6 +249,17 @@ Our second game, *Chain pulling*, shows what bot sweeps leave out. One traveller
 - **TTs seem to accept passing when they can see it.** With silent passing 2 of 4 TTs preferred that round, and one complained that "tickets were being passed behind my back". With a sign 7 of 8 did: "I had to listen to what people said and work out who gave it to whom". The sign was not compared directly with silence.
 - **The TT's job gets solved.** One TT called "counting to two hiccups" "nearly solved". Passing brings doubt back: 6 of 14 checks were wrong, against 18 of 80 under the normal rules.
 
+### 8.1 A second game, designed from pilots only (exploratory)
+
+To see what the lab is like when used the way a designer would use it, we designed a second game in it from nothing: *Chain pulling* (`games/chain/`), in which one player secretly stops the train and the others have a few steps of talk to name who. It went through six versions in 15 pilot games of four personas each (60 seats), with no mutants, no pre-registration and no trust check. So nothing here is evidence about the game; it is a record of what the method does in ordinary use.
+
+- **Every change came from something a persona said, and none from the bots' numbers.** The sweep tuned each version's balance (how often the puller escapes); the pilots said which tuned versions were dull. `games/chain/SPEC.md` lists each version with the remark that caused the next.
+- **The bots' numbers did not warn of a game dying.** In version 3's sweep the puller's chance of escape fell from 52% in the first round to 22% in the fourth, which read as a mild slope. In one of its two pilots three of four players quit and none would play again: a rule that let each player pull once had made the last rounds a matter of elimination.
+- **A fix that looked obviously right made the game worse.** Players had complained that a shared plate looked like an alibi and was not. Making it a true alibi (version 5) let them solve rounds by subtraction: 4 of 5 pullers were caught in one game and 2 of 4 players would not play again.
+- **The comparison could not separate two good versions.** In four two-round games, 11 of 16 players preferred the round they played second (7 of 8 in the last pair), and 7 of the 8 players who were the puller in one of the two rounds preferred that round. Version 6 was preferred by 3 of 8 against version 4. This is the same position and role effect as in sections 5.3 and 6.3, here in a second game.
+
+In the last version 16 of 16 persona seats would play again. Given sections 4 to 6, we read that as "no persona found it broken", not as "people will like it".
+
 ## 9. Limits
 
 - **There are no humans yet.** Nothing here shows that people would feel or choose as these agents did.
