@@ -94,17 +94,17 @@ What worked, in their words: "the CAUGHT stamp with the stupid excuses" (6 of 8 
 
 | # | Found | Who | Checked by hand | State |
 | --- | --- | --- | --- | --- |
-| 18 | A stamp refused while standing on the machine: "circle was full, then it said too far away, walk closer"; "my stamp once did not happen" | Riya, Arjun, Kabir | Riya's log, steps 31 to 34: "Stamping your card" and "Too far away. Walk closer." on the same screen, twice | Being fixed |
-| 19 | The TT's round is still short: "over in about fifteen seconds, both were standing right next to me", "it said two hiccups but one was enough" | Kabir, Sunil, Riya, Zoya | | Being changed |
-| 20 | "Go and stamp" stops at every door and has to be pressed again; it walks into the coach where the TT is | Riya, Sana, Kabir; Sana, Dev | | Being fixed |
-| 21 | Nothing to do once safe: "half a minute of nothing", "almost a minute except wait for Block the door" | Kabir, Zoya, Dev, Sana | | Being changed |
+| 18 | A stamp refused while standing on the machine: "circle was full, then it said too far away, walk closer"; "my stamp once did not happen" | Riya, Arjun | Riya's log, steps 31 to 34: "Stamping your card" and "Too far away. Walk closer." on the same screen, twice | Being fixed |
+| 19 | The TT's round is still short: "over in about fifteen seconds, both were standing right next to me", "it said two hiccups but one was enough" | Kabir, Sunil, Riya | | Being changed |
+| 20 | "Go and stamp" stops on the way and has to be pressed again; it walks into the coach where the TT is | Riya, Kabir; Sana, Dev | | Being fixed |
+| 21 | Nothing to do once safe: "half a minute of nothing", "almost a minute except wait for Block the door" | Kabir, Zoya, Dev | | Being changed |
 | 22 | Blocking a door shows nothing: "I could not see whether it helped anyone" | Meera, Kabir, Dev, Sunil, Zoya | | Being fixed |
 | 23 | The summary and the CAUGHT card get in the way: "it said press Again but there was no Again button", the card "sat in the middle of the screen while I was chasing", "the match just ended and I do not know if my last check happened" | Arjun, Kabir, Riya, Zoya | | Being fixed |
 | 24 | While stamping the view looks at a window: "I miss the whole chase" | Riya, Kabir | | Being fixed |
 | 25 | Words: "tally" (of what?), "hide" (there is no hiding place), "the team" (what team?), why stamp or play at all with a ticket | Riya, Sana, Sunil, Dev | | Being fixed |
 | 26 | A snitch's result is not seen: "I snitched and saw nothing happen" | Zoya, Sana | | Being fixed |
 | 27 | The Stage is in the coach list but shut: "Staff only during Ticketless", a dead end beside the dining car | Sana, Dev | Both logs show the line | Being fixed |
-| 28 | The big yellow button plays for you: "I mostly just pressed the yellow button without knowing why it worked"; "too little to decide" | Arjun, Dev, Sana | | Open: it is what made the game playable for the others |
+| 28 | The big yellow button plays for you: "I mostly just pressed the yellow button without knowing why it worked"; "too little to decide" | Arjun, Dev | | Open: it is what made the game playable for the others |
 | 29 | No winner: "it only gives chillar, no ranking, nothing to rub in" | Riya | | Open |
 
 Two things about the method. The list still changes kind from run to run: thrown out of the game, then rules that did not work, then a round that was empty, and now mostly things that happen where the player is not looking. And one persona's complaint has not moved in three runs, which is either the truest finding here or a property of that persona; only people can say.
