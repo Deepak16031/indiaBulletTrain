@@ -153,7 +153,7 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
   }
 
   // ================================================================ boarding
-  const tk = { route: h('b', { class: 'pt-route' }), when: h('p', { class: 'pt-when' }), code: h('p', { class: 'pt-code' }), talk: h('p', { class: 'pt-many', text: T.talkToo }), many: h('p', { class: 'pt-many', hidden: true }) }, name = nameField({ onList: () => sheet(titlesPanel(() => boarding(at), true)) });
+  const tk = { route: h('b', { class: 'pt-route' }), when: h('p', { class: 'pt-when' }), code: h('p', { class: 'pt-code' }), talk: h('p', { class: 'pt-many pt-talk', text: T.talkToo }), many: h('p', { class: 'pt-many', hidden: true }) }, name = nameField({ onList: () => sheet(titlesPanel(() => boarding(at), true)) });
   const ticket = h('div', { class: 'pt-ticket' }, h('div', { class: 'pt-stub' }, h('p', { class: 'pt-print' }, h('span', { text: 'Line 508' }), h('span', { text: T.simTrain })), tk.route, tk.when, tk.many, tk.code, tk.talk), h('div', { class: 'pt-perf', 'aria-hidden': true }), h('div', { class: 'pt-counter' }, name.el), h('i', { class: 'pt-punch', 'aria-hidden': true }));
   const acts = h('div', { class: 'pt-acts' }), words = h('div', { class: 'pt-words' }), boardEl = h('div', { class: 'pt-boarding' }, ticket, words, acts);
   const codeIn = h('input', { type: 'text', class: 'pt-codein', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'XXXX-XXXX', 'aria-describedby': 'pt-codehint', 'aria-label': T.codeLabel }), codeHint = h('p', { class: 'pt-hint', id: 'pt-codehint', text: T.codeHint });
