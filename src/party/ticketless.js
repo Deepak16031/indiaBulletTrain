@@ -52,7 +52,7 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
   const keysEl = h('div', { class: 'tl-keys', role: 'group', 'aria-label': W.name, hidden: true }, give, side, main), pad = h('div', { class: 'tl-pad' }, join, excuse, hint, keysEl), tags = h('div', { class: 'tl-tags', 'aria-hidden': true });
 
   // ================================================================ what can be done now: one main thing, and the rest
-  let cur = { main: null, side: [] }, target = 0, stand = null, sentStamp = 0, stampAt = -1e4, off = 0; const lock = {}; // lock: just pressed, the answer is on its way
+  let cur = { main: null, side: [] }, target = 0, stand = null, sentStamp = 0, stampAt = -1e4, off = -1e4; const lock = {}; // lock: just pressed, the answer is on its way
   const free = k => !(lock[k] > performance.now()), take = (k, o) => { lock[k] = performance.now() + 900; say(o); paint(); };
   let friend = 0, gaveTo = ''; // the nearest rider who could have my ticket
   function bareNear(d0 = PASS_D) { const y = you(), me = person(seat()); let best = 0; if (y?.pass && me) for (const n of y.wt) { const d = active(n) && n !== seat() ? apart(me, person(n)) : Infinity; if (d <= d0) { d0 = d; best = n; } } return best; }
@@ -61,7 +61,8 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
   // a ticket has gone over in that coach: what was heard and shown there counts no more, and "twice = no ticket" stays true from now on
   function forget(i) { cleared.clear(); for (const n of [...tally.keys()]) { const p = person(n); if (!p || abs(p.z - zOf(i)) < PITCH / 2 + PASS_D) tally.delete(n); } }
   const cleared = new Set(); // who has shown a valid ticket this round: a second check of them would only be thrown away
-  function nearest() { const me = person(seat()); let best = 0, d0 = CHECK_D; for (const r of T().riders) { if (r.caught || r.out || r.seat === seat() || cleared.has(r.seat) || (T().bolts[r.seat] || 0) > now()) continue; const d = apart(me, person(r.seat)); if (d <= d0) { d0 = d; best = r.seat; } } return best; }
+  const doorTo = n => { const a = person(seat()), b = person(n); return a && b ? GATES.find(g => (a.z - gateZ(g)) * (b.z - gateZ(g)) < 0 && reason(g)) || 0 : 0; }; // the shut door between us, or 0: nobody is checked through one
+  function nearest() { const me = person(seat()); let best = 0, d0 = CHECK_D; for (const r of T().riders) { if (r.caught || r.out || r.seat === seat() || cleared.has(r.seat) || (T().bolts[r.seat] || 0) > now()) continue; const d = apart(me, person(r.seat)); if (d <= d0 && !doorTo(r.seat)) { d0 = d; best = r.seat; } } return best; }
   const machine = () => { const c = coach(); if (c?.onMachine) return c.onMachine() || 0; const p = person(seat()); if (!p || p.sit >= 0) return 0; for (let c = LO; c <= HI; c++) if (hypot(p.x - STAMPS[c].x, p.z - STAMPS[c].z) < STAMP_R) return c; return 0; };
   function nextStamp() { const y = you(), p = person(seat()), z = p ? p.z : 0; let best = 0, d0 = 1e9; for (let c = LO; c <= HI; c++) { if (c === y.last) continue; const d = abs(STAMPS[c].z - z); if (d < d0) { d0 = d; best = c; } } return best; }
   function gateNear() { const p = person(seat()), c = p ? coachOf(p.z) : 0, l = GATES.filter(g => g === c || g + 1 === c); return l.sort((a, b) => abs(gateZ(a) - p.z) - abs(gateZ(b) - p.z))[0] || 0; }
@@ -159,7 +160,7 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
   let refusedAt = 0; const limit = { lo: LO, hi: HI, shut: g => !!reason(g), refuse(g) { const n = performance.now(), k = reason(g) || 'staff'; if (n - refusedAt < 2500) return; refusedAt = n; note(fill(W.events[k], { who: called(T()?.block[g]?.seat) })); } };
   function figures() {
     const c = coach(), t = T(); if (!c?.people) return; const live = !!t && t.ph !== 'join' && !!seat();
-    const lim = playing() ? limit : null; if (limited !== lim || c.limit !== lim) { if (lim && limited !== lim) { const i = c.here?.().coach; if (i < LO || i > HI) c.arrive ? c.arrive() : c.goCoach?.(HOME); } c.limit = limited = lim; c.machines?.(!!lim); } // whoever stands outside is put into the Adda first
+    const lim = playing() ? limit : null; if (limited !== lim || c.limit !== lim) { if (lim && limited !== lim) { c.report?.(); /* the engine must know where you are before you can press anything */ const i = c.here?.().coach; if (i < LO || i > HI) c.arrive ? c.arrive() : c.goCoach?.(HOME); } c.limit = limited = lim; c.machines?.(!!lim); } // whoever stands outside is put into the Adda first
     if (hushed !== playing()) { hushed = playing(); host.plan?.hush?.(hushed); }
     if (!live) { if (dressed) { dressed = false; legs.clear(); for (const p of c.people) { if (!p?.tl) continue; p.tl = false; p.hat?.(p.role || null); if (p.sim) p.slot = -1; } } return; }
     dressed = true; for (const p of c.people) { if (!p?.on) continue; const r = riderOf(p.seat), inn = p.seat === t.tt || !!r && !r.out; if (!inn) { if (p.tl) { p.tl = false; p.hat?.(p.role || null); if (p.sim) p.slot = -1; } continue; } if (!p.tl) { p.tl = true; p.hired = p.frozen = false; if (p.gest === 'dance') p.gt = 0; } p.hat?.(p.seat === t.tt ? 'tt' : r.caught ? 'pantry' : null); }
@@ -173,7 +174,7 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
     if (!ok) { if (stand) { stand = null; dialRun(0); paint(); } return; }
     if (!stand || stand.c !== c) { stand = { c, t: 0, sent: false }; dialRun(STAMP_SEC); paint(); return; } stand.t += dt; if (stand.t >= STAMP_SEC && !stand.sent) { stand.sent = true; sentStamp = performance.now(); say({ do: 'stamp', coach: c }); paint(); } else if (stand.sent && performance.now() - sentStamp > 2500) { stand = null; dialRun(0); } // no answer: try again
   }
-  function ringWatch() { const t = T(), r = t?.ring; if (!r || !playing() || off === r.until) return; const tt = isTT(), me = r.seat === seat(); if (!tt && !me) return; const a = person(t.tt), b = person(r.seat); if (a && b && apart(a, b) > BREAK_D) { off = r.until; say({ do: 'off' }); } }
+  function ringWatch() { const t = T(), r = t?.ring; if (!r || !playing() || performance.now() - off < 350) return; const tt = isTT(), me = r.seat === seat(); if (!tt && !me) return; const a = person(t.tt), b = person(r.seat); if (a && b && apart(a, b) > BREAK_D) { off = performance.now(); S.send({ t: 'tl', do: 'off' }); } /* again until the ring is gone: the engine may still think them nearer. Nobody has pressed anything, so no words if it says no */ }
 
   // ================================================================ the sheet: the summary, whom to point at, how it goes
   const panel = { id: 'ticketless', free: true, mode: '', title: W.name, el: h('div', { class: 'tl-sheet' }), key: '', only: 0,
@@ -234,7 +235,7 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
       case 'sum': dialRun(0); stand = null; hintUntil = 0; sound('chime'); if (t?.you) { remember({ why: t.sum.why, ...t.sum.stats }); openPanel('sum'); } break;
       case 'over': if (panelMode()) shell.close?.(); dialRun(0); stand = null; break;
     }
-    paint();
+    figures(); paint();
   });
 
   // ================================================================
@@ -242,8 +243,8 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
   return {
     banner, pad, tags, play, panel, wire(o) { shell = o || {}; }, get busy() { return joined(); }, get playing() { return playing(); }, get card() { return !join.hidden || !excuse.hidden; },
     nameTag(n) { const t = T(); return t && t.ph !== 'join' && (n === t.tt || riderOf(n)) ? { text: n === t.tt ? `TT, ${called(n)}` : called(n), tt: n === t.tt } : null; },
-    error(code) { return W.errors[code] && code !== 'busy' ? W.errors[code] : performance.now() - asked < 1500 ? W.errors.phase : ''; },
-    tap(n) { const t = T(); if (!playing() || n === seat() || !active(n)) return false; if (isTT()) { if (t.ring) return true; if (now() < t.at + HOLD) note(W.errors.early); else if (!you().checks) note(W.buttons.none); else if (apart(person(seat()), person(n)) <= CHECK_D) { if (free('check')) check(n); } else note(fill(W.events.reach, { who: called(n) })); return true; } if (you().tip && !you().caught) { openPanel('tip', null, n); return true; } return false; },
+    error(code) { if (code === 'far' && performance.now() - off < 1500 && off > asked) return ''; return W.errors[code] && code !== 'busy' ? W.errors[code] : performance.now() - asked < 1500 ? W.errors.phase : ''; },
+    tap(n) { const t = T(); if (!playing() || n === seat() || !active(n)) return false; if (isTT()) { if (t.ring) return true; if (now() < t.at + HOLD) note(W.errors.early); else if (!you().checks) note(W.buttons.none); else if (doorTo(n)) limit.refuse(doorTo(n)); else if (apart(person(seat()), person(n)) <= CHECK_D) { if (free('check')) check(n); } else note(fill(W.events.reach, { who: called(n) })); return true; } if (you().tip && !you().caught) { openPanel('tip', null, n); return true; } return false; },
     update(dt) {
       if (!st.you) { if (dressed || limited || hushed) { const c = coach(); if (c) { c.limit = null; c.machines?.(false); } limited = null; for (const p of c?.people || []) if (p?.tl) { p.tl = false; p.hat?.(p.role || null); } dressed = false; if (hushed) host.plan?.hush?.(false); hushed = false; } if (!banner.hidden || !play.hidden || !pad.firstChild.hidden) paint(); return; }
       const n = performance.now(); stamping(dt || 0); ringWatch(); moveTags(); if (playing() && cur.main && !cur.main.on && !cur.main.live && !cur.side.some(o => o.on)) idle += dt || 0; if (n - last < 125) return; last = n; figures(); paint(); if (over.size) solids(); if (playing()) { part ||= isTT() ? 'tt' : you().ticket ? 'pakka' : 'wt'; /* back after a reload */ lookForHints(); }
