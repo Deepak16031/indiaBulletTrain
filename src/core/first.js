@@ -86,7 +86,7 @@ export const NEXT = {
     {"url":"vendor/three/addons/utils/BufferGeometryUtils.js","kb":8.7,"bytes":39153},
     {"url":"vendor/three/addons/utils/SkeletonUtils.js","kb":3,"bytes":11535},
     {"url":"vendor/meshopt/meshopt_decoder_reference.js","kb":3.9,"bytes":15535},
-    {"url":"src/world/train.js","kb":10,"bytes":26714},
+    {"url":"src/world/train.js","kb":10.4,"bytes":27900},
     {"url":"src/world/cockpit_list.js","kb":0.6,"bytes":1008},
     {"url":"src/world/cockpit_cams.js","kb":1.4,"bytes":2946},
     {"url":"src/world/life.js","kb":11.1,"bytes":32215},
@@ -110,6 +110,8 @@ export const NEXT = {
     {"url":"src/party/plan.js","kb":1.9,"bytes":3995},
     {"url":"src/party/calls.js","kb":13.2,"bytes":40640},
     {"url":"src/party/statue.js","kb":3.2,"bytes":8475},
-    {"url":"src/party/lounge.js","kb":14.5,"bytes":39841},
+    {"url":"src/party/lounge.js","kb":14,"bytes":38148},
+    {"url":"src/party/cars.js","kb":9.8,"bytes":25965},
+    {"url":"src/party/coaches.js","kb":0.8,"bytes":1452},
   ],
 };

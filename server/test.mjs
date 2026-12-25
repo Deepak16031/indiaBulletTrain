@@ -192,11 +192,11 @@ async function walking(S) {
     return same(at1.list, [place]) && order === 'welcome,at' && own.list.length === 0 && same(at2.list, [place]) && at3.list.length === 0 && at4.list.length === 0 || { at1, order, own, at2, at3, at4 }; });
   await check('walking about: bad values are dropped, odd ones cut to the floor, with no `err` and no strike; before `hello` too', async () => {
     const U = train(), a = await join(S, U.coach('c1')), b = await join(S, U.coach('c1'));
-    for (const x of [{ x: '1' }, { a: 'fly' }, { s: 64 }, { z: null }]) a.send({ ...MV, ...x });
+    for (const x of [{ x: '1' }, { a: 'fly' }, { s: 900 }, { z: null }]) a.send({ ...MV, ...x });
     a.send('{"t":"mv","x":1e999,"z":0,"r":0,"a":"walk","s":0}'); a.send({ t: 'em', k: 'kick' }); a.send({ t: 'em' }); await sleep(300);
-    a.send({ ...MV, x: 50, z: -50, r: 7 }); const m = await b.next('mv'), quiet = await b.none(floor, 300), mine = await a.none(floor, 0);
+    a.send({ ...MV, x: 50, z: -500, r: 7, s: 812 }); const m = await b.next('mv'), quiet = await b.none(floor, 300), mine = await a.none(floor, 0);
     const n = new Client(S.base, U.coach('c1')); await n.opened; for (let i = 0; i < 7; i++) n.send(MV); n.send({ t: 'em', k: 'wave' }); const silent = await n.none('err', 400), unseen = await b.none(floor, 0); await n.hello(); for (const x of [a, b, n]) await x.close();
-    return same(m, { t: 'mv', seat: 1, x: 2.4, z: -12.2, r: .72, a: 'walk', s: -1 }) && quiet && mine && silent && unseen || { m, quiet, mine, silent, unseen, got: b.got }; });
+    return same(m, { t: 'mv', seat: 1, x: 2.4, z: -87.2, r: .72, a: 'walk', s: 812 }) && quiet && mine && silent && unseen || { m, quiet, mine, silent, unseen, got: b.got }; });
   await check('walking about: 30 `mv` at once pass as 8 (then 5 a second), 10 `em` as 3; the rest are dropped without `err`, and the rider stays', async () => {
     const U = train(), a = await join(S, U.coach('c1')), b = await join(S, U.coach('c1'));
     for (let i = 0; i < 30; i++) a.send({ ...MV, z: i / 10 }); for (let i = 0; i < 10; i++) a.send({ t: 'em', k: 'clap' }); await sleep(600);
