@@ -32,7 +32,7 @@ function gridGeometry(N) { // unit grid plus a skirt ring; aSkirt = 1 on lowered
 export async function create(ctx) {
   const { scene, renderer, origin } = ctx, man = await json('public/data/tiles.json'), S0 = man.s0, TOP = man.top;
   const have = new Set(); for (const k in man.levels) for (const t of man.levels[k]) have.add(`${k}/${t}`);
-  const geo = gridGeometry(N), coarse = ctx.mobile ? gridGeometry(N / 2) : geo /* a phone draws the tiles further away with a quarter of the triangles; the ground under the line stays exact */, group = new THREE.Group(); group.name = 'terrain'; scene.add(group);
+  const grids = [N, N / 2, N / 4, N / 8].map(gridGeometry) /* flat land needs few triangles: every tile takes the coarsest grid that cannot be told from the full one, see grid() */, group = new THREE.Group(); group.name = 'terrain'; scene.add(group);
   const linear = renderer.extensions.has('OES_texture_float_linear'), tiles = new Map(), thrifty = ctx.mobile || matchMedia('(pointer:coarse)').matches, aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const cv = new OffscreenCanvas(257, 257), cx = cv.getContext('2d', { willReadFrequently: true }); let loading = 0;
   // SITES HOOK: up to three oriented boxes cut out of the ground (undersea trench, tunnel portal, station pit). sites.js owns the values.
@@ -142,13 +142,13 @@ vec3 normal = normalize( ( viewMatrix * vec4( nW, 0.0 ) ).xyz ); vec3 nonPerturb
       if (small) { for (let j = 0; j < 257; j += 2) for (let i = 1, r = j * 257; i < 257; i += 2) H[r + i] = (H[r + i - 1] + H[r + i + 1]) / 2; for (let j = 1; j < 257; j += 2) for (let i = 0, r = j * 257; i < 257; i++) H[r + i] = (H[r + i - 257] + H[r + i + 257]) / 2; }
       if (t.k < 2) for (const st of ctx.line.stations) { const p = st.pos ||= ctx.line.at(st.s), c = t.S / 256; if (p.x < t.x - 500 || p.x > t.x + t.S + 500 || p.z < t.z - 500 || p.z > t.z + t.S + 500) continue; // level the ground under a station
         for (let j = 0; j < 257; j++) for (let i = 0; i < 257; i++) { const dx = t.x + i * c - p.x, dz = t.z + j * c - p.z, u = Math.abs(dx * p.tx + dz * p.tz), v = Math.abs(dx * p.nx + dz * p.nz); if (u > 420 || v > 300) continue; const f = Math.max(0, 1 - Math.max(0, u - 270) / 150) * Math.max(0, 1 - Math.max(0, v - 120) / 180), q = j * 257 + i; H[q] += ((p.y - (st.id === 'bkc' ? -25 : 16)) - .12 - H[q]) * f * f * (3 - 2 * f); } }
-      t.lo = lo - 2; t.hi = hi + 2; await turn();
+      t.lo = lo - 2; t.hi = hi + 2; t.bend = bends(H, t.S); await turn();
       t.hTex = linear ? new THREE.DataTexture(H, 257, 257, THREE.RedFormat, THREE.FloatType) : new THREE.DataTexture(Uint16Array.from(H, THREE.DataUtils.toHalfFloat), 257, 257, THREE.RedFormat, THREE.HalfFloatType);
       t.hTex.minFilter = t.hTex.magFilter = THREE.LinearFilter; t.hTex.needsUpdate = true;
       const m = t.map = new THREE.Texture(); m.colorSpace = THREE.SRGBColorSpace; m.flipY = false; m.generateMipmaps = true; m.minFilter = THREE.LinearMipmapLinearFilter; m.anisotropy = aniso; if (c) upload(m, c); else { m.image = speck; m.needsUpdate = true; }
       t.fade = { value: 1 }; t.pMap = { value: blank }; t.pRect = { value: new THREE.Vector4(0, 0, 1, 0) };
       const p = t.parent; if (p && p.map) { const u = (t.i - p.i * 2) / 2, v = (t.j - p.j * 2) / 2, r = p.pRect.value; if (p.bare) { t.pMap.value = p.pMap.value; t.pRect.value.set(r.x + u * r.z, r.y + v * r.z, r.z / 2, 0); } else { t.pMap.value = p.map; t.pRect.value.set(u, v, .5, 0); } t.fade.value = 0; }
-      const mesh = t.mesh = new THREE.Mesh(t.k ? coarse : geo, material(t)); mesh.scale.set(t.S, 1, t.S); mesh.frustumCulled = false; mesh.receiveShadow = t.k < 2; mesh.visible = false; mesh.renderOrder = t.k; group.add(mesh); t.serial = ++serial; t.state = 2; if (t.k === 0) ctx.groundRev = (ctx.groundRev | 0) + 1;
+      const mesh = t.mesh = new THREE.Mesh(grids[0], material(t)); mesh.scale.set(t.S, 1, t.S); mesh.frustumCulled = false; mesh.receiveShadow = t.k < 2; mesh.visible = false; mesh.renderOrder = t.k; group.add(mesh); t.serial = ++serial; t.state = 2; if (t.k === 0) ctx.groundRev = (ctx.groundRev | 0) + 1;
     } catch (e) { t.state = 3; t.tries = (t.tries | 0) + 1; const wait = Math.min(30000, 800 * 2 ** t.tries); if (t.tries === 5) console.warn('tile', t.key, e.message); setTimeout(() => { if (t.state === 3) { t.state = 0; if (t.k === TOP) load(t); } }, wait); }
     loading--;
   }
@@ -165,16 +165,20 @@ vec3 normal = normalize( ( viewMatrix * vec4( nW, 0.0 ) ).xyz ); vec3 nonPerturb
   const wide = new THREE.Frustum(), P4 = new THREE.Matrix4(), fr = new THREE.Frustum(), M4 = new THREE.Matrix4(), box = new THREE.Box3(), cam = new THREE.Vector3();
   const dist = t => Math.hypot(Math.max(t.x - cam.x, cam.x - t.x - t.S, 0), Math.max(cam.y - t.hi * uniforms.uExag.value, 0), Math.max(t.z - cam.z, cam.z - t.z - t.S, 0));
   const bound = (t, d) => { const ex = uniforms.uExag.value, drop = 2 + (d * d) / 1.2742e7; box.min.set(t.x - origin.x, t.lo * ex - t.S * .02 - drop - (t.S > 3e5 ? 3e5 : 0), t.z - origin.z); box.max.set(t.x + t.S - origin.x, t.hi * ex + 2, t.z + t.S - origin.z); return box; };
+  // How far each coarser grid strays from the full one, in metres: 3.5 times the mean square, so that one odd height does not decide, and the bend of the Earth inside one cell
+  function bends(H, S) { return [2, 4, 8].map(m => { let s = 0, n = 0, top = 0; for (let j = 0; j < N; j += m) for (let i = 0; i < N; i += m) { const q = (j * 257 + i) * 2, a = H[q], b = H[q + 2 * m], c = H[q + 514 * m], d = H[q + 516 * m], odd = (i / m ^ j / m) & 1; for (let v = 0; v < m; v++) for (let u = 0; u < m; u++) { const f = u / m, g = v / m, h = odd ? f + g < 1 ? a + (b - a) * f + (c - a) * g : d + (c - d) * (1 - f) + (b - d) * (1 - g) : f > g ? a + (b - a) * f + (d - b) * g : a + (d - c) * f + (c - a) * g, e = Math.abs(H[q + v * 514 + u * 2] - h); s += e * e; n++; if (e > top) top = e; } } return Math.min(top, 3.5 * Math.sqrt(s / n)) + (S * m / N) ** 2 / 5.1e7; }); }
+  let lod = 1, perM = 1000; // perM: pixels a metre covers at a distance of one metre
+  function grid(t, d) { if (t.k === 0 && d < ctx.quality.exact) return grids[0]; /* what stands and lies on the land was seated on this surface */ let g = thrifty && ctx.mobile ? 1 : 0; const far = ctx.quality.bend * Math.max(d, 1) / perM, ex = Math.max(1, uniforms.uExag.value); while (g < 3 && t.bend[g] * ex < far) g++; return grids[g]; }
   function visit(t, show) {
     t.used = frame; const d = dist(t);
     const kidsExist = t.k > 0 && have.has(`${t.k - 1}/${t.i * 2}_${t.j * 2}`);
-    if (kidsExist && d < t.S * ctx.quality.lod && (!thrifty || d < NEAR || wide.intersectsBox(bound(t, d)))) {
+    if (kidsExist && d < t.S * lod && (!thrifty || d < NEAR || wide.intersectsBox(bound(t, d)))) {
       const K = t.kids || (t.kids = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => node(t.k - 1, t.i * 2 + a, t.j * 2 + b, t))); let ok = true;
       for (const c of K) { c.used = frame; if (c.state === 0) { queue.push([d / c.S, c]); const dc = dist(c), near = !thrifty || wide.intersectsBox(bound(c, dc)); c.sharp = !thrifty || !flying && !diving && near && (ctx.ready || dc < c.S) /* what is loaded ahead takes little memory: full size only where it will show */; c.bare = !near || diving; } if (c.state !== 2) ok = false; }
       if (ok) { for (const c of K) visit(c, show); return; }
     }
     if (t.state !== 2 || !show) return;
-    if (fr.intersectsBox(bound(t, d))) { t.seen = frame; if (!diving && (t.bare || !t.sharp && !flying && d < t.S * (ctx.ready ? 2 : 1))) blurred.push(t); t.mesh.visible = true; if (coarse !== geo) t.mesh.geometry = t.k || d > 1200 ? coarse : geo; t.mesh.position.set(t.x - origin.x, 0, t.z - origin.z); visible++; }
+    if (fr.intersectsBox(bound(t, d))) { t.seen = frame; if (!diving && (t.bare || !t.sharp && !flying && d < t.S * (ctx.ready ? 2 : 1))) blurred.push(t); t.mesh.visible = true; t.mesh.geometry = grid(t, d); t.mesh.position.set(t.x - origin.x, 0, t.z - origin.z); visible++; }
   }
   // Height of the surface that is really drawn: the mesh uses every second height sample, with alternating diagonals (see gridGeometry).
   function tileHeight(t, x, z) { const u = clamp01((x - t.x) / t.S) * N, v = clamp01((z - t.z) / t.S) * N, i = Math.min(u | 0, N - 1), j = Math.min(v | 0, N - 1), f = u - i, g = v - j, H = t.H, q = (j * 257 + i) * 2, a = H[q], b = H[q + 2], c = H[q + 514], d = H[q + 516];
@@ -187,14 +191,14 @@ vec3 normal = normalize( ( viewMatrix * vec4( nW, 0.0 ) ).xyz ); vec3 nonPerturb
   const eyes = [], eyeCam = new THREE.PerspectiveCamera(); let until = 0;
   const eye = () => { const c = ctx.camera; eyes.push({ x: c.position.x + origin.x, y: c.position.y, z: c.position.z + origin.z, q: c.quaternion.clone(), fov: c.fov, ex: uniforms.uExag.value, lod: ctx.quality.lod }); };
   const keep = sec => { until = performance.now() + sec * 1000; }, done = () => { if (ctx.ready) eyes.length = 0; }; ctx.bus.on('mode', done); ctx.bus.on('place', v => v !== 'hero' && done());
-  function lookAhead() { if (ctx.ready && performance.now() > until) return done(); const ex = uniforms.uExag.value, lod = ctx.quality.lod, was = [flying, diving]; flying = diving = false;
-    for (const e of eyes) { eyeCam.fov = e.fov; eyeCam.aspect = ctx.camera.aspect; eyeCam.near = ctx.camera.near; eyeCam.far = ctx.camera.far; eyeCam.position.set(e.x - origin.x, e.y, e.z - origin.z); eyeCam.quaternion.copy(e.q); eyeCam.updateMatrixWorld(); eyeCam.updateProjectionMatrix(); cam.set(e.x, e.y, e.z); uniforms.uExag.value = e.ex; ctx.quality.lod = e.lod;
+  function lookAhead() { if (ctx.ready && performance.now() > until) return done(); const ex = uniforms.uExag.value, own = lod, was = [flying, diving]; flying = diving = false;
+    for (const e of eyes) { eyeCam.fov = e.fov; eyeCam.aspect = ctx.camera.aspect; eyeCam.near = ctx.camera.near; eyeCam.far = ctx.camera.far; eyeCam.position.set(e.x - origin.x, e.y, e.z - origin.z); eyeCam.quaternion.copy(e.q); eyeCam.updateMatrixWorld(); eyeCam.updateProjectionMatrix(); cam.set(e.x, e.y, e.z); uniforms.uExag.value = e.ex; lod = e.lod;
       P4.copy(eyeCam.projectionMatrix); P4.elements[0] *= .5; P4.elements[5] *= .6; wide.setFromProjectionMatrix(M4.multiplyMatrices(P4, eyeCam.matrixWorldInverse), eyeCam.coordinateSystem, eyeCam.reversedDepth); for (const r of roots) visit(r, false); }
-    uniforms.uExag.value = ex; ctx.quality.lod = lod; [flying, diving] = was; }
-  return { tiles, night, eye, keep, get stats() { return { loaded: [...tiles.values()].filter(t => t.state === 2).length, visible, loading, queued: queue.length }; },
+    uniforms.uExag.value = ex; lod = own; [flying, diving] = was; }
+  return { tiles, night, eye, keep, heightOf: tileHeight, get stats() { return { loaded: [...tiles.values()].filter(t => t.state === 2).length, visible, loading, queued: queue.length }; },
     get idle() { return loading === 0 && queue.length === 0; },
     update(dt) {
-      frame++; visible = 0; queue.length = blurred.length = 0; { const q = thrifty && ctx.director?.trip; flying = !!q && q.t < .85; diving = thrifty && !q && ctx.director?.blend < .8 && ctx.director.mode !== 'orbit'; } const c = ctx.camera; cam.set(c.position.x + origin.x, c.position.y, c.position.z + origin.z); M4.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); fr.setFromProjectionMatrix(M4, c.coordinateSystem, c.reversedDepth);
+      frame++; visible = 0; lod = ctx.quality.lod; perM = (ctx.renderSize?.y || 1080) / 2 / Math.tan(ctx.camera.fov * Math.PI / 360); queue.length = blurred.length = 0; { const q = thrifty && ctx.director?.trip; flying = !!q && q.t < .85; diving = thrifty && !q && ctx.director?.blend < .8 && ctx.director.mode !== 'orbit'; } const c = ctx.camera; cam.set(c.position.x + origin.x, c.position.y, c.position.z + origin.z); M4.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); fr.setFromProjectionMatrix(M4, c.coordinateSystem, c.reversedDepth);
       if (thrifty) { P4.copy(c.projectionMatrix); P4.elements[0] *= .5; P4.elements[5] *= .6; wide.setFromProjectionMatrix(M4.multiplyMatrices(P4, c.matrixWorldInverse), c.coordinateSystem, c.reversedDepth); }
       for (const t of tiles.values()) if (t.mesh) { if (t.mesh.visible && !t.bare && t.fade.value < 1) t.fade.value = Math.min(1, t.fade.value + dt * 2.2); t.mesh.visible = false; }
       for (const r of roots) visit(r, true);

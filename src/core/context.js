@@ -16,7 +16,7 @@ export function guardContext(ctx, canvas) {
   const stop = () => { if (lost) return; lost = true; run++; was = !!ctx.paused; ctx.paused = true; notice('Restoring the 3D view'); ctx.bus.emit('context', 'lost'); wait(); };
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); stop(); });
   canvas.addEventListener('webglcontextrestored', async () => {
-    const me = run; clearTimeout(timer); timer = setTimeout(failed, 20000); if (ctx.mobile) ctx.quality.lod = Math.max(.6, ctx.quality.lod * .85); // it was probably memory: ask for less
+    const me = run; clearTimeout(timer); timer = setTimeout(failed, 20000); if (ctx.mobile) ctx.gfx.less(); // it was probably memory: ask for less
     try { for (const f of ctx.restore) await f(); } catch (e) { if (me !== run) return; console.error('context', e); clearTimeout(timer); failed(); return; }
     if (me !== run || gl.isContextLost()) return; clearTimeout(timer); lost = false; ctx.paused = was; notice(null); ctx.bus.emit('context', 'back');
   });

@@ -8,6 +8,7 @@ class KeyShadow extends THREE.LightShadow {
     this.cams = [0, 1].map(() => new THREE.OrthographicCamera()); this.mats = [new THREE.Matrix4(), new THREE.Matrix4()]; this.frs = [new THREE.Frustum(), new THREE.Frustum()]; this._cascadeData = [new THREE.Vector4(), new THREE.Vector4()];
     this._viewports = [new THREE.Vector4(0, 0, 1, 1), new THREE.Vector4(1, 0, 1, 1)]; this.dir = new THREE.Vector3(0, 1, 0); this.focus = { x: 0, y: 0, z: 0 }; this.half = [120, 700]; this.origin = null; this.normalBias = 1; this.radius = 1.6; this.X = new THREE.Vector3(); this.Y = new THREE.Vector3();
   }
+  resize(size) { if (this.mapSize.x === size) return; this.mapSize.set(size, size); this.map?.depthTexture?.dispose(); this.map?.dispose(); this.map = null; this.needsUpdate = true; } // the maps are made again at the next picture, before anything is drawn with them
   getCamera(i = 0) { return this.cams[i]; } getMatrix(i = 0) { return this.mats[i]; } getFrustum(i = 0) { return this.frs[i]; }
   updateMatrices() {
     const { dir: L, X, Y, focus: f, origin: o } = this; X.set(0, 1, 0).cross(L); if (X.lengthSq() < 1e-4) X.set(1, 0, 0); X.normalize(); Y.crossVectors(L, X);

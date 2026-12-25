@@ -1,6 +1,7 @@
 // Clouds: half-resolution ray-marched cumulus / monsoon deck with temporal accumulation, plus analytic far cumulus,
 // synoptic fields and cirrus drawn at full resolution. Composited in the scene with a real depth, so hills and trains occlude them.
 import * as THREE from 'three';
+import { most } from '../core/graphics.js';
 import { A, LIB } from './atmo_glsl.js';
 import { Pass, fullscreenTriangle } from './atmo_lut.js';
 export const RAY_VERTEX = `varying vec3 vRay; varying vec4 vClip;
@@ -27,10 +28,10 @@ void main() {
   else t1 = rd.y < 0.0 && sb.x < sb.y && sb.x > 0.0 ? sb.x : st.y;
   vec4 o = vec4( 0.0 ); float tr = 1.0, tm = 0.0, wm = 0.0; const float FAR = 75000.0; t1 = min( t1, t0 + 26000.0 );
   if ( t1 > t0 && t0 < FAR ) {
-    vec3 K = mix( uASun.xyz, uAMoon.xyz, uAMoon.w ), EK = mix( uASunE.rgb, uAMoonE.rgb, uAMoon.w ); float t = t0, cs = dot( rd, K ), deck = smoothstep( 1.0, 1.4, uACloud.x ), fine = mix( 26.0, ( t1 - t0 ) / float( CSTEPS ), deck ) * ( 1.0 + t0 / 9000.0 ), j0 = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) + uJit.y );
-    fine = max( fine, ( t1 - t0 ) / float( CSTEPS * 4 ) ); t += j0 * fine; vec3 amb = vec3( 0.0 ), L = vec3( 0.0 );
+    vec3 K = mix( uASun.xyz, uAMoon.xyz, uAMoon.w ), EK = mix( uASunE.rgb, uAMoonE.rgb, uAMoon.w ); float t = t0, cs = dot( rd, K ), deck = smoothstep( 1.0, 1.4, uACloud.x ), fine = mix( 26.0, ( t1 - t0 ) / uSteps, deck ) * ( 1.0 + t0 / 9000.0 ), j0 = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) + uJit.y );
+    fine = max( fine, ( t1 - t0 ) / ( uSteps * 4.0 ) ); t += j0 * fine; vec3 amb = vec3( 0.0 ), L = vec3( 0.0 );
     float p0 = mix( aHG( cs, 0.8 ), aHG( cs, - 0.15 ), 0.45 ), p1 = mix( aHG( cs, 0.45 ), aHG( cs, - 0.1 ), 0.5 ), p2 = 0.0795775;
-    for ( int i = 0; i < CSTEPS; i ++ ) { if ( t > t1 ) break;
+    for ( int i = 0; i < CSTEPS; i ++ ) { if ( t > t1 || float( i ) >= uSteps ) break;
       float h = aAlt( h0, rd.y, t ), hf = ( h - base ) / uACloud.z, dt = fine; vec2 q = uACam.xz + rd.xz * t; float px = t * uPrj.y * 2.0 / uSizeH, k = aCumulusLod( q, uACloud.x, log2( max( px / 32.0, 1.0 ) ) );
       if ( k <= - deck ) dt = fine * clamp( - k * 9.0, 1.0, 5.0 ); // empty air: longer strides, shorter near a cloud
       else { float d = dens( vec3( q.x, h, q.y ), hf, k, px + 1.5 );
@@ -98,11 +99,11 @@ void main() { vec4 o = texture2D( tVolume, vClip.xy * 0.5 + 0.5 ); vec3 rd = nor
   gl_FragColor = o; }`;
 export function createClouds(ctx, vol) {
   const { renderer, camera } = ctx, mk = () => new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, depthBuffer: false }), T = [mk(), mk()]; let flip = 0, n = 0, warm = 0; const last = { x: 0, y: 0, z: 0 }, vp = new THREE.Matrix4(), m4 = new THREE.Matrix4(), size = new THREE.Vector2();
-  const syn = new THREE.Vector4(.3, .5, 0, 0), u = { ...A, tVol: { value: vol }, tPrev: { value: null }, uCamM: { value: new THREE.Matrix3() }, uPrj: { value: new THREE.Vector4() }, uJit: { value: new THREE.Vector4() }, uPrevVP: { value: new THREE.Matrix4() }, uMove: { value: new THREE.Vector4() }, uSizeH: { value: 450 } };
-  const pass = new Pass(`#define CSTEPS ${ctx.mobile ? 34 : 80}\n` + MARCH, u), cu = { ...A, tVolume: { value: null }, uSyn: { value: syn } };
+  const syn = new THREE.Vector4(.3, .5, 0, 0), u = { ...A, tVol: { value: vol }, tPrev: { value: null }, uCamM: { value: new THREE.Matrix3() }, uPrj: { value: new THREE.Vector4() }, uJit: { value: new THREE.Vector4() }, uPrevVP: { value: new THREE.Matrix4() }, uMove: { value: new THREE.Vector4() }, uSizeH: { value: 450 }, uSteps: { value: 34 } };
+  const pass = new Pass(`#define CSTEPS ${most(ctx.mobile, 'steps')}\nuniform float uSteps;\n` + MARCH, u), cu = { ...A, tVolume: { value: null }, uSyn: { value: syn } };
   const mesh = new THREE.Mesh(fullscreenTriangle, new THREE.ShaderMaterial({ vertexShader: RAY_VERTEX, fragmentShader: 'precision highp float;\n' + COMP, uniforms: cu, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })); mesh.frustumCulled = false; mesh.renderOrder = -900; mesh.name = 'clouds'; ctx.scene.add(mesh);
   const low = ctx.mobile && !ctx.query.has('fullsky') ? mesh.clone() : null; if (low) { low.material = mesh.material.clone(); Object.assign(low.material, { vertexShader: LOW_VERTEX, fragmentShader: 'precision highp float;\n' + LOW, uniforms: cu }); low.name = 'clouds low'; low.visible = false; ctx.scene.add(low); }
-  return { mesh, syn, vol, reset() { warm = 0; }, render(scale = .5) {
+  return { mesh, syn, vol, reset() { warm = 0; }, render(scale, steps) { u.uSteps.value = steps;
     if (low) { low.visible = camera.position.y < A.uACloud.value.y - 60; mesh.visible = !low.visible; }
     if (camera.position.y > 46e3) { warm = 0; return; } renderer.getDrawingBufferSize(size); const w = Math.max(8, Math.round((ctx.renderSize?.x || size.x) * scale)), h = Math.max(8, Math.round((ctx.renderSize?.y || size.y) * scale)); if (T[0].width !== w || T[0].height !== h) { T.forEach(t => t.setSize(w, h)); warm = 0; }
     const P = camera.projectionMatrix.elements, o = ctx.origin, x = camera.position.x + o.x, y = camera.position.y, z = camera.position.z + o.z; u.uCamM.value.setFromMatrix4(camera.matrixWorld); u.uPrj.value.set(1 / P[0], 1 / P[5], P[8], P[9]);
