@@ -1,50 +1,50 @@
-# Can a panel of AI personas be trusted to playtest a party game? Two pre-registered checks, both failed
+# Can a panel of AI personas be trusted to playtest a party game? Three pre-registered checks, all three failed
 
 ## Abstract
 
-Only play can test a party-game idea. We built a small lab in which AI agents play personas through a text version of a multiplayer game before any graphics exist, and write how each move feels. To test the panel itself, we let it play, blind, rules that we had broken on purpose. We ran two pre-registered experiments on one game: 32 games with 128 agent players, then 28 games with 112. The panel failed its trust check both times: 1 of 3 gross faults was noticed where 2 were needed, then 2 of 4 predictions were met where 3 were needed. Its opinion of our candidate designs is therefore not evidence. We learned that which model plays can matter more than which rules are played, that a quit must be scored, that chance roles can drive preferences, and that a broken variant must reach the player who is asked. No human has played yet.
+Only play can test a party-game idea. We built a small lab in which AI agents play personas through a text version of a multiplayer game before any graphics exist, and write how each move feels. To test the panel itself, we let it play, blind, rules that we had broken on purpose. We ran three pre-registered experiments on one game: 32, 28 and 52 games, with 128, 112 and 208 agent players. The panel failed its trust check all three times: 1 of 3 gross faults noticed where 2 were needed, then 2 of 4 and again 2 of 4 where 3 were needed. Its opinion of our designs is therefore not evidence. Afterwards we saw a pattern: the panel registered faults that take away a player's part in the game, but not most changes to chance and information. Without people we cannot tell a blind panel from a wrong mutant. No human has played yet.
 
 ## 1. Introduction
 
-A party game often sounds fun when somebody describes it. Whether it is fun shows only when people play. People are expensive to gather, and graphics cost still more.
+A party game often sounds fun when somebody describes it. Only play can show whether it is, and people and graphics are expensive.
 
-Language-model agents offer a cheap substitute. An agent can be given a persona and a text screen, and asked how it feels. It will answer fluently, but a fluent answer need not track anything.
+Language-model agents offer a cheap substitute. Given a persona and a text screen, an agent will say how it feels, but a fluent answer need not track anything.
 
-This paper asks two questions. Can a panel of persona agents be trusted to judge the rules of a multiplayer game? And how would we know?
+Can a panel of persona agents be trusted to judge the rules of a multiplayer game? And how would we know?
 
-Our approach to the second question is to give the panel games whose faults we already know, because we put them there. If it does not rate them worse than the normal game, its praise means nothing. We wrote down beforehand what would count as a pass. The panel did not pass, twice.
+To find out, we give the panel games that we broke ourselves. If it does not rate them worse than the normal game, its praise means nothing. We wrote down beforehand what would count as a pass. The panel did not pass, three times.
 
 ## 2. Related work
 
-We searched for prior work on 25 December 2026, with about 20 searches and 18 fetches. We read abstracts, through a summariser, and no full texts. Items marked [S] were seen only as search results and are unverified. Patents, industry talks and work not in English were barely covered.
+We searched for prior work on 25 December 2026, with about 20 searches and 18 fetches. We read abstracts, through a summariser, and no full texts. Items marked [S] were seen only as search results and are unverified.
 
-**Persona agents as playtesters.** Persona agents have been used in a game-prototyping study and compared with humans (*Free Lunch for User Experience*, arXiv:2505.22981). PREFER uses persona playtesters who rate their experience and guide rule revisions (arXiv:2610.19213). MeepleLM produces persona critiques from rulebooks, without turn-by-turn play (arXiv:2601.07251). In PlayCraft an agent plays and reflects, and the game is revised, with learning progression as the target (arXiv:2611.26624). Agent performance has been reported to correlate with human difficulty (arXiv:2410.02829). *Beyond Playtesting* simulates interventions in a large online game with agents tuned on player logs (arXiv:2512.02358). Older procedural personas used utility functions (arXiv:1802.06881 [S]). EmoSTL verifies a designer's emotion requirements in temporal logic, with modelled emotions ([2024 paper](https://research-portal.uu.nl/ws/files/240669304/EmoSTL_Formal_Spatial-Temporal_Verification_of_Emotion_Specifications_in_Computer_Games.pdf) [S]).
+**Persona agents as playtesters.** Persona agents have been used in a game-prototyping study and compared with humans (*Free Lunch for User Experience*, arXiv:2505.22981). PREFER uses persona playtesters who rate their experience and guide rule revisions (arXiv:2610.19213). MeepleLM produces persona critiques from rulebooks, without turn-by-turn play (arXiv:2601.07251). In PlayCraft an agent plays and reflects, and the game is revised (arXiv:2611.26624). Agent performance has been reported to correlate with human difficulty (arXiv:2410.02829). *Beyond Playtesting* uses agents tuned on player logs (arXiv:2512.02358). Older procedural personas used utility functions (arXiv:1802.06881 [S]). EmoSTL verifies emotion requirements in temporal logic ([2024 paper](https://research-portal.uu.nl/ws/files/240669304/EmoSTL_Formal_Spatial-Temporal_Verification_of_Emotion_Specifications_in_Computer_Games.pdf) [S]).
 
 **Testing the judge.** Mutation testing has been applied to language-model judges of class diagrams (*Breaking Models to Test the Judge*, arXiv:2608.14315). Planted defects have been used to measure the coverage of an agent panel on websites (arXiv:2612.36825). *Calibrating the Instrument* pre-registers checks that synthetic ratings put stimuli of known valence in the right order (arXiv:2607.00910).
 
 **Known failure modes.** Simulated users are reported to be too positive and too cooperative (arXiv:2603.11245), to collapse together (arXiv:2604.24698), and to drift to a "positive average person" (arXiv:2604.08362). Results depend on the model (arXiv:2601.17087). Changing the condition can also change the simulated user (arXiv:2605.20767). Assistants in general show sycophancy (Sharma et al., arXiv:2310.13548).
 
-**What we did not find.** We found no blind play of boring, unfair and confusing rule variants by one persona panel, with its ratings accepted only if those variants score below the baseline, for a multiplayer social game that has not been built. The search was short, so this absence is weak evidence. Mutation-testing a language-model evaluator is known work; ours is a combination of known parts and its application.
+**What we did not find.** We found no persona panel that plays boring, unfair and confusing rule variants of an unbuilt social game blind, and is believed only if it scores them below the baseline. The search was short, so this absence is weak evidence. Mutation-testing a language-model evaluator is known work; we combine known parts.
 
 ## 3. Method
 
 ### 3.1 Rules as a pure module, and bots first
 
-A game is one module without pictures or network. It gives each player a text screen of at most 20 lines and a list of actions, and turns everybody's moves into the next state. One step stands for a fixed amount of game time (10 seconds in both games here).
+A game is one module without pictures or network. It gives each player a text screen of at most 20 lines and a list of actions, and turns everybody's moves into the next state. One step is 10 seconds of game time.
 
-Scripted bots play first, thousands of games in seconds. They show balance, pace and dead time. They do not talk.
+Scripted bots play first, thousands of games in seconds. They show balance, pace and dead time, but do not talk.
 
 ### 3.2 The game
 
 In *Ticketless*, friends ride a train of three open coaches (with up to four riders). One is the ticket examiner (TT). Some riders have no ticket. Riders walk between coaches, stamp cards, talk and lie; those without a ticket hiccup at random. The TT watches, blows a whistle that holds people in place, and has a limited number of checks. Our experiments used four players and two rounds a game.
 
-Bot sweeps exposed a flaw in the first design: **hiccups carried almost no information.** Against bots that hid well, watching beat blind checking by only 3 to 5 points. The second design, `v2`, made hiccups random and unannounced, limited fakes to one per rider, gave the TT two whistles, and removed ticket passing. At four humans the watching bot then caught 56% and the blind one 35% (2,000 games per cell). It still missed some targets at other group sizes. `v2` is the "normal game" below.
+Bot sweeps exposed a flaw in the first design: **hiccups carried almost no information.** Watching beat blind checking by only 3 to 5 points against bots that hid well. The second design, `v2`, made hiccups random, limited fakes, gave the TT two whistles, and removed ticket passing. At four humans the watching bot then caught 56% and the blind one 35% (2,000 games per cell). It missed some targets. `v2` is the "normal game" below.
 
 ### 3.3 Personas, diary and exit survey
 
-Eight personas, two panels of four, stand for a group of friends. **All persona names are invented.** Each is one paragraph: age, taste, patience and habits. One closes the tab the third time the screen makes no sense; another looks for the dominant strategy. The briefing tells the agent to stay in character, to use the whole scale, and that boredom and confusion are valuable results.
+Eight personas, two panels of four, stand for a group of friends. **All persona names are invented.** The briefing tells the agent to stay in character, to use the whole scale, and that boredom and confusion are valuable results.
 
-With every move a player must give one sentence on what they feel, fun from 1 to 5, and a mood. Two extra actions belong to the lab and not to the game: *look away* (check another app) and *quit* (close the tab). After the game comes an exit survey. We count bored, confused, annoyed and left-out as negative moods.
+With every move a player must give one sentence on what they feel, fun from 1 to 5, and a mood. Two extra actions belong to the lab: *look away* (check another app) and *quit* (close the tab). After the game comes an exit survey. We count bored, confused, annoyed and left-out as negative moods.
 
 Agents were fresh for every game. They were told not to read files, and their folder held only the client program, but nothing enforced the rule.
 
@@ -52,24 +52,23 @@ Agents were fresh for every game. They were told not to read files, and their fo
 
 A *mutant* is a variant broken on purpose. Each carries an `expect` line saying what should go wrong, such as "the caught are bored and left out until the round ends". Players are never told which variant they are in.
 
-An *A/A control* plays the same rules twice and shows how much results move when nothing changes.
-
-The *trust rule* states how many mutants must be noticed before the panel's view of real candidate designs may be used. The predictions and this rule were committed before the first game of each experiment:
+An *A/A control* plays the same rules twice. The *trust rule* states how many mutants must be noticed before the panel's view of real candidate designs may be used. The predictions and this rule were committed before the first game of each experiment:
 
 | experiment | plan committed (IST) | commit | results committed | commit |
 |---|---|---|---|---|
 | 1 | 25 Dec 2026, 23:09:01 | `d6768f5` | 23:30:25 | `8236345` |
 | 2 | 25 Dec 2026, 23:36:58 | `db24d4c` | 23:55:34 | `e629653` |
+| 3 | 26 Dec 2026, 00:11:42 | `4f5604f` | 00:45:52 | `28e5f43` |
 
-These are commits in our own repository, not entries in a public registry. One pilot game was played before the first plan. It led to clearer texts and a team reward, and is not in the sample.
+These are commits in our own repository, not a public registry. One pilot game, played before the first plan, is not in the sample.
 
 ### 3.5 From rating to comparison
 
-Experiment 1 compared ratings between games. Experiment 2 put two rule sets in one game, one per round. The same four players played both, the TT stayed the TT, and nothing on the screen said that the rules had changed. At the end each player said which round they enjoyed more (first, second or the same) and why. Both orders were played.
+Experiment 1 compared ratings between games. Experiments 2 and 3 put two rule sets in one game, one per round. The same four players played both, the TT stayed the TT, and nothing on the screen said that the rules had changed. At the end each player said which round they enjoyed more, or neither, and why. Both orders were played.
 
 ### 3.6 The human anchor (planned, not yet run)
 
-None of this shows that an agent's feelings match a person's. The lab has a seat for people, on a phone or in a browser, which also records what they do: time to act, hidden pages, leaving.
+None of this shows that an agent's feelings match a person's. The lab has a seat for people, on a phone or in a browser.
 
 The planned *twin test* turns one person's game into a persona of at most 150 words. This twin and the person then play the same second variant, separately, and we measure the distance between their records. **No human has taken a seat, and no twin test has been run.**
 
@@ -77,7 +76,7 @@ The planned *twin test* turns one person's game into a persona of at most 150 wo
 
 ### 4.1 Design
 
-There were eight conditions of four games: the normal game twice (A1 and A2), two candidate designs, three gross mutants and one subtle mutant. That makes 32 games and 128 player records. Two models played, Haiku (smaller) and Sonnet (larger), 64 players each. Assignments were swapped between seeds, so that persona and model were not confounded in the totals. All games finished and all 128 surveys were answered.
+There were eight conditions of four games: the normal game twice (A1 and A2), two candidates, three gross mutants and one subtle mutant. Two models played, Haiku (smaller) and Sonnet (larger), 64 players each. Assignments were swapped between seeds. All games finished and all 128 surveys were answered.
 
 The rule: at least 2 of 3 gross mutants must come out worse than normal, by more than the A1 to A2 gap, on fun or negative moods, in the role the mutant targets.
 
@@ -94,11 +93,9 @@ The control held. Mean fun differed by 0.13 and negative moods by 2 points betwe
 | big train: eight coaches | 3.04 | 31% | 6 | 2 | 5 of 10 |
 | slow hiccups (subtle) | 3.05 | 35% | 7 | 5 | 5 of 9 |
 
-**Sit-out was noticed.** After being caught, 72% of moods were negative, against 36% and 33% in the normal runs. All 5 caught players wrote bored or left-out, against 2 of 3 and 1 of 3. Fun after the catch was 1.95, against 2.54 and 3.22. The two normal runs (3 caught players each) differ so much on fun that the moods and look-aways carry this result, not the fun number.
+**Sit-out was noticed.** After being caught, 72% of moods were negative, against 36% and 33% in the normal runs. All 5 caught players wrote bored or left-out, against 2 of 3 and 1 of 3. Fun after the catch was 1.95, against 2.54 and 3.22. With only 3 caught players in each normal run, the moods and look-aways carry this result, not fun.
 
-**Blind TT was not noticed.** The TT's fun was 3.26, against 3.13 and 3.12. **Big train was not noticed** either. The subtle mutant was within the noise on fun, as we had expected.
-
-The diaries suggest why. Without clues, TTs read people: "Meera ran the second I sat there", and "Kabir talks way too much, so I'm using my last check on him".
+**Blind TT was not noticed.** The TT's fun was 3.26, against 3.13 and 3.12. **Big train was not noticed** either. The diaries suggest why blind TTs did not mind: they read people ("Meera ran the second I sat there"). The subtle mutant was within the noise on fun, as expected.
 
 ### 4.3 The model effect
 
@@ -107,23 +104,23 @@ The diaries suggest why. Without clues, TTs read people: "Meera ran the second I
 | Haiku (smaller) | 64 | 2.55 | 50% | 25% | 29 | 14% |
 | Sonnet (larger) | 64 | 3.54 | 14% | 1% | 2 | 83% |
 
-The models differ by 0.99 in mean fun. The highest and lowest of the eight conditions differ by 0.28 (3.19 and 2.91). The same persona text gave two different players: "Arjun" quit 8 of 8 games on the smaller model and 0 of 8 on the larger. The smaller model stayed near its floor in every condition. We dropped it from experiment 2.
+The models differ by 0.99 in mean fun. The eight conditions span 0.28 (2.91 to 3.19). The same persona text gave two different players: "Arjun" quit 8 of 8 games on the smaller model and 0 of 8 on the larger. We dropped the smaller model from the later experiments.
 
 ### 4.4 Behaviour (exploratory)
 
-We added wrong checks after feelings had failed to separate two mutants. Pooled over a condition's games, the TT's checks were wrong in 42% of cases with a blind TT, 50% in the big train and 56% with slow hiccups, against 27% and 31% in the normal runs. The direction fits what each mutant takes from the TT. With 9 to 13 checks in each of these conditions, the sizes should not be trusted.
+We added wrong checks after feelings had failed to separate two mutants. They made up 42% of checks with a blind TT, 50% in the big train and 56% with slow hiccups, against 27% and 31% in the normal runs. With 9 to 13 checks in each of these conditions, the sizes should not be trusted.
 
 ## 5. Experiment 2: comparisons
 
 ### 5.1 Design
 
-There were four mutants, two candidates and one control, four games each: 28 games, 112 players. The models were Opus and Sonnet, 56 players each, two of each in every game. We kept sit-out and chose three other faults that we believed were known from play with people:
+There were four mutants, two candidates and one control, four games each: 28 games, 112 players. The models were Opus and Sonnet, 56 players each, two of each in every game. We kept sit-out and added three faults that we believed were known from play with people:
 
 - *wait*: every second step is a tunnel in which nobody can act;
 - *cryptic*: the same game, with bare codes in place of explanations;
 - *x-ray*: the TT is shown who has no ticket.
 
-The plan named the players who counted for each mutant. The trust rule asked for at least 3 mutants to meet their prediction, and for the control to hold. All 112 players gave a preference.
+The trust rule asked for at least 3 mutants to meet their prediction, and for the control to hold. All 112 players gave a preference.
 
 ### 5.2 Result: failed, 2 of 4
 
@@ -134,66 +131,141 @@ The plan named the players who counted for each mutant. The trust rule asked for
 | x-ray | riders | at least 9 of 12 | 7 of 12 | not met |
 | sit-out | riders caught in that round | at least three quarters | 5 of 5 | met |
 
-The control held exactly at its limit: 5 players preferred the first round and 11 the second, where 11 of 16 was the most allowed. The *wait* result does not rest on that lean, since the normal round won in both orders (6 of 8 and 7 of 8). One player wrote: "Round 1 kept moving, round 2 kept going dark and I just sat there."
+The control held exactly at its limit: 5 players preferred the first round and 11 the second, where 11 of 16 was the most allowed. The normal round beat *wait* in both orders (6 of 8 and 7 of 8): "Round 1 kept moving, round 2 kept going dark and I just sat there." The sit-out games had 17 look-aways in the sit-out rounds and none in the normal rounds (n = 16).
 
-The sit-out games had 17 look-aways in the sit-out rounds and none in the normal rounds (n = 16).
+We do not re-score the check.
 
-We do not re-score the check. The two misses are of different kinds.
+**Cryptic: a fault in our plan.** All 16 players quit during the cryptic round. Nobody quit in any other round of the experiment. Mean fun was 1.61 against 3.41, and 47% of moves were confused against 4%. In half of the games the cryptic round came first, so those 8 players never saw the normal round: 7 answered "same" and 1 chose the cryptic round. All 8 who saw both preferred the normal one. Our measure missed the strongest reaction available.
 
-**Cryptic: a fault in our plan.** All 16 players quit during the cryptic round. Nobody quit in any other round of the experiment. Mean fun was 1.61 against 3.41, and 47% of moves were confused against 4%. In half of the games the cryptic round came first, so those 8 players never saw the normal round. Of these, 7 answered "same" and 1 chose the other round. All 8 who saw both rounds preferred the normal one. Our measure counted the strongest reaction available as no preference.
-
-**X-ray: we asked the wrong seat.** A rider cannot see that the TT knows everything. The TT can, and 3 of 4 TTs preferred the normal round: "in the second the names were on my screen, so it was only a chase". We had declined to predict for that seat, so it did not count, and four players are very few.
+**X-ray: we asked the wrong seat.** A rider cannot see that the TT knows everything. The TT can, and 3 of 4 TTs preferred the normal round: "in the second the names were on my screen, so it was only a chase". We had made no prediction for that seat, so it did not count.
 
 ### 5.3 Role luck (exploratory)
 
-Tickets were dealt afresh each round. After reading the reasons, we checked whether players were choosing by role and not by rules. Of 20 riders whose ticket differed between their two rounds and who chose a round, 16 chose the round *without* a ticket. In the control games it was 7 of 8.
+Tickets were dealt afresh each round. Of 20 riders whose ticket differed between their two rounds and who chose a round, 16 chose the round *without* a ticket. In the control games it was 7 of 8. As one wrote, "with a ticket I mostly pressed stamp and watched". This adds noise to every comparison in 5.2.
 
-> "Having no ticket meant every move could get me caught, while with a ticket I mostly pressed stamp and watched."
+## 6. Experiment 3: faults with a source, counted from the seat that meets them
 
-This may explain the control's lean, and it adds noise to every comparison in 5.2. Repetition mattered too: one TT called the second round "a solved opening".
+### 6.1 Design
 
-## 6. What we learned about the method
+**The faults have a source.** Each comes from writing on game design or user research that calls it harmful. The author of the rules chose them, not the author of the predictions. We read the sources through a summariser unless marked otherwise.
 
-**The model can matter more than the game.** In experiment 1 the gap between models was larger than any gap between conditions. In experiment 2, two models closer in strength behaved alike: fun 3.37 and 3.50, and 8 quits each (n = 56 each). Mixed panels should report each model alone.
+| fault | rule | source | who counts |
+|---|---|---|---|
+| jolt | half of all moves fail, and the player lands in a coach by chance | [Burgun 2014](https://www.gamedeveloper.com/design/randomness-and-game-design), an essay on strategy games; its claim is disputed | TT; riders with the same ticket state in both rounds |
+| idle | ticket holders can only stay or walk | [Costikyan 1994](https://memento-mori.com/costik); [Alexander 2012](https://gamedeveloper.com/design/gdc-2012-sid-meier-on-how-to-see-games-as-sets-of-interesting-decisions), a report of a talk we did not open | riders with a ticket in both rounds |
+| hopeless | riders without a ticket cannot get away | [Degann 2011](https://opinionatedgamers.com/2011/03/23/jonathan-degann-the-frustration-factor/); [Compton 2019](https://www.gamedeveloper.com/design/avoiding-helplessness-the-worst-feeling-in-games) | riders without a ticket in both rounds |
+| sealed | a check's result stays hidden until the round ends | [Kendrick 2019](https://www.nngroup.com/articles/usability-heuristics-applied-video-games/), a usability heuristic; Chen, "Flow in Games", 2007 (first page read) | TTs who made a check |
+| options (subtle) | 24 stamp designs and 12 excuses that make no difference | Iyengar and Lepper 2000 (first page read; not about games; the effect is debated); [Pulsipher 2011](https://gamedeveloper.com/design/how-many-choices-is-too-many-) (anecdotal) | riders with the same ticket state in both rounds |
 
-**Behaviour can move where reported feelings do not.** In experiment 1, wrong checks rose in mutants that the TTs did not rate as worse. This is exploratory and rests on few checks, but it is a reason to plan behavioural measures from the start.
+**Only the seat that meets the fault counts**, and among riders only those whose ticket state was the same in both rounds. This reduces the role luck of 5.3 and costs about half of the riders.
 
-**A comparison served us better than a rating, but we did not isolate why.** In experiment 2, 13 of 16 players picked the normal round over the waiting round and gave the reason in their own words. But the design also brought new mutants, a stronger model in place of the weaker one, and the same players on both sides. Per-move ratings separated this fault too: fun was lower in the waiting round for 12 of 16 players. The gain may come from comparing within a player, not from the final question.
+**A quit is scored** as a preference for the other round.
 
-**A broken variant is a claim about people, and must name the seat that meets the fault.** Of the seven gross mutant tests in the two experiments, four did not register as worse from the seat we asked, by the measure we had chosen: blind TT, big train, cryptic and x-ray. The reasons differ. The x-ray fault was invisible from the riders' seat. The blind TT met the fault and seems to have enjoyed reading people instead. The cryptic fault was felt by everybody and lost by our scoring. For the big train we have no clear reason. An unnoticed mutant may mean a blind panel, or a wrong guess by its author. Without people we cannot tell which.
+**There are more games:** 8 for each fault and for the candidate, and 4 for the control. That makes 52 games and 208 players (Opus and Sonnet, 104 each). The candidate was ticket passing with a sign: the TT and everybody in the coach read that a ticket had changed hands.
 
-**A quit is an answer.** It was the clearest signal in either experiment, and our plan gave it no value.
+A fault *registers* if at least three quarters of its counted players prefer the normal round. The panel passes if at least 3 of the 4 gross faults register, and if in the control neither round is preferred by more than three quarters.
 
-**Chance roles are a confound.** They should be held still or dealt in balance.
+### 6.2 Result: failed, 2 of 4
 
-**Bots do not talk.** Our second game, *Chain pulling*, shows the gap. In each round one traveller secretly stops the train, and the others must work out who it was from alibis, oily hands and what they saw. In sweeps of 2,000 bot games per cell, the puller escaped in 40% to 54% of cases with two to eight humans (43% with four). In a single pilot game with four talking agents, the puller was caught 3 times out of 3, and 8 of 9 pointing fingers were right.
+| | prediction | result |
+|---|---|---|
+| T1 | control: neither round above three quarters | held, at the limit: 6 of 8 chose the second |
+| T2 | jolt registers | no: 15 of 24 |
+| T3 | idle registers | yes: 8 of 8 |
+| T4 | hopeless: unsure | registered: 7 of 8 |
+| T5 | sealed: will not register | as guessed: 2 of 8 |
+| T6 | 2 or 3 of the 4 gross faults register | 2 of 4: **trust check failed** |
+| T7 | options: under three quarters | as guessed: 5 of 16 |
+| T8 | passing: two thirds of the counted players, and three quarters of steady ticket holders, prefer it | held, both at the limit: 16 of 24 and 6 of 8 |
+| T9 | the two models agree where a fault registers | held: idle 4 of 4 and 4 of 4; hopeless 4 of 4 and 3 of 4 |
 
-The players pooled what they knew. In two of the three rounds a player had also seen the pull, and the others had to decide whom to believe: "I was watching the chain and saw Dev pull it, and then Riya and Sunil believed me and not him." Three rounds prove little: at the bots' 43% escape rate, and if rounds were independent, three catches in a row would happen about 19% of the time by luck. Still, a bot sweep of a game about talking leaves out the talking.
+All 208 players gave a preference. One quit, in an idle round. For the counted ticket holders in idle, fun was 2.06 against 3.46, and 75% of moods were negative against 14% (n = 8). "In the first round I at least had a hiccup to fake and stamps to press, while in the second I was furniture."
 
-## 7. What the lab said about the game (weak evidence)
+### 6.3 The second round is liked more (exploratory)
+
+In the control, 12 of all 16 players preferred the second round. So we split every rule set by position, for all players, counted or not:
+
+| prefer the normal round | normal round second | normal round first | both |
+|---|---|---|---|
+| what the control's lean would give | 75% | 25% | 50% |
+| idle | 12 of 16 | 12 of 16 | 24 of 32 |
+| hopeless | 10 of 16 | 14 of 16 | 24 of 32 |
+| jolt | 10 of 16 | 10 of 16 | 20 of 32 |
+| sealed | 6 of 16 | 8 of 16 | 14 of 32 |
+| options | 6 of 16 | 3 of 16 | 9 of 32 |
+| passing with a sign | 9 of 16 | 1 of 16 | 10 of 32 |
+
+Most players disliked idle and hopeless in either position. But when the normal round came second, the lean alone would give as much. The evidence lies in the other column and in the counted seats.
+
+### 6.4 The three that did not register
+
+**Jolt was felt, and many enjoyed it.** Critics said what the source says: "when Dev cornered me it was Dev who beat me and not the train". Others liked the chaos: "The train was throwing everybody here and there like a real general coach and I was laughing". Among counted players, negative moods rose from 10% to 25%.
+
+**Sealed became suspense.** Six of 8 TTs preferred it. "Not being told if the first check was right made the last check a real decision".
+
+**Options was no burden.** Most preferred the round that had them. A language model reads 24 words without effort, so this says little about people.
+
+## 7. What we learned about the method
+
+### 7.1 The pattern over three experiments
+
+A mutant must name the seat that meets its fault. Asked from that seat, the panel registered every fault that **takes away a player's part in the game**:
+
+- sitting out: all 5 caught players wrote bored or left-out (experiment 1), and 5 of 5 preferred the normal round (experiment 2);
+- forced waiting: 13 of 16;
+- a seat with nothing to decide (idle): 8 of 8;
+- a role that cannot win (hopeless): 7 of 8;
+- screens that cannot be read (cryptic): 16 of 16 quit, although our scoring missed it.
+
+It did not register most changes to **chance and information**: a TT without clues, a TT who sees all (7 of 12 riders), random jolts (15 of 24), sealed results (2 of 8), and the subtle extra options (5 of 16). The longer train did not register either.
+
+We drew this line after seeing the data, and its edges are soft. Unreadable screens are also a loss of information, and 3 of the 4 TTs who could see everything did prefer the normal round.
+
+The panel may be blind to such faults. Or these changes may not be faults in a talking, bluffing party game. The sources do not settle it: those for jolt, sealed and options come from writing about strategy games, usability and choice in general. So **a mutation check of a playtest panel is bounded by the evidence that each mutant is worse for people in this genre.** We do not have that evidence. Without people we cannot separate "blind panel" from "wrong mutant".
+
+### 7.2 Smaller lessons
+
+**A quit is an answer.** In experiment 2 it was the strongest signal, and our plan gave it no value.
+
+**Chance roles and position are confounds.** Players chose by their ticket and leaned to the second round.
+
+**The model can matter more than the game.** In experiment 1 the gap between models exceeded any gap between conditions. Two models closer in strength behaved alike: fun 3.37 and 3.50 (n = 56 each), then 3.50 and 3.66 (n = 104 each).
+
+**Comparing within a player served us better than rating between games.** We did not isolate why, since models and mutants changed too.
+
+**Behaviour can move where feelings do not.** Wrong checks rose in mutants that TTs did not rate as worse (experiment 1). This rests on few checks.
+
+### 7.3 Bots do not talk
+
+Our second game, *Chain pulling*, shows what bot sweeps leave out. One traveller secretly stops the train, and the others work out who it was. We played five pilot games with four agents each, without a pre-registered plan, and redesigned twice. In the first version bots let the puller escape in 43% of rounds with four humans, but the agents caught 3 of 3. Sharing facts does not explain this: bots that share everything still let 43% away. A watcher had seen two of the pulls, and pullers seem to have given themselves away in talk, which no bot models. Version 2 removed the watching. The puller was caught in 4 of 6 rounds, including both rounds with an agent as puller. The other four pullers were simulated passengers, and players missed a friend to accuse: "you can't shout at a bot and enjoy it". In version 3 every friend pulls once. In one game 3 of 4 pullers escaped. In the other the first 3 were caught, and in round 4 the screen named the last one by elimination. All four players quit: "there's nothing to deduce and I'm not sitting through a solved round". The sweep had shown that the last rounds were the easiest (22% escape in round 4). It had not shown that players would leave. Five games give leads, not rates.
+
+## 8. What the lab said about the game (weak evidence)
 
 **By our own rule, nothing in this section is evidence for choosing a design.** These are leads for real rounds to test.
 
-- **Caught players need something to do at once.** This has the best support. Sit-out was the one fault the panel noticed in both experiments (5 caught players in the first, 5 counted riders in the second).
-- **The ticket holder is the weak seat.** Under the normal rules of experiment 2, riders' mean fun was 3.98 without a ticket (44 player-rounds) and 3.27 with one (46). This was found after the fact.
-- **Passing the ticket may help that seat.** When a holder could give the ticket away, 12 of 16 players preferred that round, 6 of 8 in each order, and all 4 riders who held a ticket did so. "I could really save a friend with my ticket." It has a cost: 6 of the TT's 8 checks in those rounds were wrong, and one TT objected that "tickets were being passed behind my back". Bot sweeps had shown the same: one pass cuts the gain from watching from about 20 points to 7 to 10.
-- **Hiding a player's own ticket from them** was preferred by 11 of 16, but mostly when it came second (7 of 8, against 4 of 8 when first). The control leans the same way.
+- **Every seat needs something to do.** Those who met sit-out and idle disliked them most clearly.
+- **The ticket holder is the weak seat.** In the normal rounds of experiment 2, riders' mean fun was 3.98 without a ticket (44 player-rounds) and 3.27 with one (46).
+- **Passing the ticket, with a sign, may help.** In experiment 2, silent passing was preferred by 12 of 16 players. In experiment 3, passing with a sign was preferred by 22 of 32, and fun was 3.97 against 3.61. Position matters here: 15 of 16 preferred it when it came second, but only 7 of 16 when it came first, where the control's lean would give 4. All 6 steady ticket holders who preferred it met it second; the 2 who met it first did not.
+- **TTs seem to accept passing when they can see it.** With silent passing 2 of 4 TTs preferred that round, and one complained that "tickets were being passed behind my back". With a sign 7 of 8 did: "I had to listen to what people said and work out who gave it to whom". The sign was not compared directly with silence.
+- **The TT's job gets solved.** One TT called "counting to two hiccups" "nearly solved". Passing brings doubt back: 6 of 14 checks were wrong, against 18 of 80 under the normal rules.
 
-## 8. Limits
+## 9. Limits
 
 - **There are no humans yet.** Nothing here shows that people would feel or choose as these agents did.
 - **One vendor's models played every part.** Players who share a model are not independent, so 16 players are not 16 opinions. We report no significance tests.
-- **We wrote the personas.** They may carry our own expectations of who enjoys what.
-- **The samples are small.** There were four games per condition, sometimes 3 to 5 players in the role that mattered, and one game design in both experiments.
-- **It is text only.** There is no walking time, no timing skill, no faces, no real voices and no company of friends.
-- **We chose the mutants.** Two of the first three were guesses about what is worse. For the second set we relied on faults we believed to be known from play, and our records cite no source for that.
+- **We wrote the personas.**
+- **The samples are small.** There were four to eight games per condition, sometimes 3 to 8 players in the role that mattered, and one game in all three experiments.
+- **It is text only.** There is no walking, no timing skill, no faces and no real voices.
+- **The control leaned.** In experiment 3, 12 of its 16 players preferred the second round. Our split by position came after the data.
+- **Thresholds were met exactly at the limit three times in experiment 3:** the control (6 of 8) and both parts of T8 (16 of 24, 6 of 8). One player fewer, or one more in the control, would have reversed each.
+- **Small counts can register by luck.** If 8 players each tossed a coin, 6 or more would agree on the normal round about 14% of the time. Our plan understated this (2 to 11%).
+- **We chose the mutants.** Two of the first three were guesses, and for the second set our records cite no source. The third set has sources, but we read them through a summariser or in part, and some concern other kinds of games.
 - **Blinding can leak.** An agent may recognise broken rules from the text alone.
-- **The analysis was not fully fixed in advance.** The script for experiment 1 was written while its games were running, after the first six had finished; only the list of finished games had been looked at. The main script for experiment 2 was committed with its plan, but the role analysis, the split by order and the count of quits per round came after the data. Findings marked exploratory are not confirmed.
-- **Seats followed the order of joining in experiment 1.** The same persona could have different roles in games meant to be compared, which adds noise.
+- **The analysis was not fully fixed in advance.** The script for experiment 1 was written while its games were running. The main scripts for experiments 2 and 3 were committed with their plans, but the role analysis, the splits by position and the count of quits per round in experiment 2 came after the data. Findings marked exploratory are not confirmed.
 
-No game was dropped or re-run in either experiment.
+No game was dropped or re-run in any experiment.
 
-## 9. How to reproduce
+## 10. How to reproduce
 
 The lab needs Node 22 or later and has no dependencies. From the lab's root folder:
 
@@ -212,24 +284,25 @@ node bin/lab-serve.mjs examples/corridor-tag/rules.mjs --players 3 --seed 3 --va
 
 The experiments are in `games/ticketless/experiment/`:
 
-| what | experiment 1 | experiment 2 |
-|---|---|---|
-| plan | `PREREGISTRATION.md` | `PREREGISTRATION-2.md` |
-| logs of every game | `runs/` | `runs2/` |
-| scripts | `analyse.mjs` | `analyse2.mjs`, `roles2.mjs` |
-| tables and report | `RESULTS-tables.md`, `RESULTS.md` | `RESULTS-2-tables.md`, `RESULTS-2.md` |
-| agent players | 128 | 112 |
-| tokens, about | 8.4 million | 7.4 million |
-| wall time, about | 18 minutes | 16 minutes |
+| what | experiment 1 | experiment 2 | experiment 3 |
+|---|---|---|---|
+| plan | `PREREGISTRATION.md` | `PREREGISTRATION-2.md` | `PREREGISTRATION-3.md` |
+| logs | `runs/` | `runs2/` | `runs3/` |
+| scripts | `analyse.mjs` | `analyse2.mjs`, `roles2.mjs` | `analyse3.mjs` |
+| tables | `RESULTS-tables.md` | `RESULTS-2-tables.md` | `RESULTS-3-tables.md` |
+| report | `RESULTS.md` | `RESULTS-2.md` | `RESULTS-3.md` |
+| agent players | 128 | 112 | 208 |
+| tokens, about | 8.4 million | 7.4 million | 14.0 million |
+| wall time, about | 18 minutes | 16 minutes | 32 minutes |
 
-Token counts and wall times come from our session accounts and are not in the logs. The players' briefing is made by `brief.py` from `personas.md`. Bot results are in each game's `SWEEP.md`, and the pilot of the second game is in `games/chain/pilot-runs/`. New games will differ, because the agents' answers are not deterministic.
+Token counts and wall times come from our session accounts and are not in the logs. Bot results are in each game's `SWEEP.md`, the sources of the third set of faults are in `design/mutants-3.md`, and the pilots of the second game are in `games/chain/pilot-runs/`.
 
-## 10. Next steps
+## 11. Next steps
 
-1. **Put humans in seats and run the twin test.** Until then we have checked only whether the panel notices faults, not whether it feels as people do.
-2. **Balance the roles.** Deal each rider the same ticket state in both rounds, and avoid a stale second round for the TT.
-3. **Score quits in the plan.** Leaving a round should count against that round, and players who never saw the other round should be handled by a rule written beforehand.
-4. **Use held-out mutants written by somebody else.** Each should name the seat that meets the fault, and we should not see them before the panel does.
+1. **Put humans in seats, first on the mutants.** Let people play the normal game against jolt, sealed, idle and hopeless. Only this can tell a blind panel from a wrong mutant.
+2. **Run the twin test,** to see whether an agent's record resembles that of the person it copies.
+3. **Balance roles and position in the plan.** Use a larger control, and require a preference to hold in both positions.
+4. **Use held-out mutants written by somebody else,** with evidence from this kind of game and with the seat named.
 5. **Use other vendors' models,** and report each model alone.
 
-If the panel passes a third check, that will be one pass after two failures, and should be reported so.
+If the panel passes a fourth check, that will be one pass after three failures, and should be reported so.

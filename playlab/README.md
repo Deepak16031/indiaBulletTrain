@@ -1,6 +1,6 @@
 # playlab
 
-What we found when we tested the lab on itself, twice, with the plans written down first: [PAPER.md](PAPER.md). Short version: the panel of AI players failed its trust check both times, and the failures taught more than a pass would have.
+What we found when we tested the lab on itself, three times, with the plans written down first: [PAPER.md](PAPER.md). Short version: the panel of AI players failed its trust check all three times, in the same way each time, and that pattern is the finding.
 
 Feel tests for multiplayer game rules, before any graphics exist.
 

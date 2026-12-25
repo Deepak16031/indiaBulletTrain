@@ -14,7 +14,7 @@
 | T5 | `sealed` (the TT does not see a check's result): guess, no | **No: 2 of 8.** Six of the eight TTs preferred the sealed round. |
 | T6 | Verdict: 2 or 3 of 4 | 2 of 4. |
 | T7 | `options` (24 stamp designs; subtle): fewer than three quarters | **As guessed: 5 of 16.** Most preferred the round with more designs and excuses. |
-| T8 | Passing with a sign: two thirds of counted players prefer it; three quarters of riders who held a ticket in both rounds | **Held, both exactly at the limit:** 16 of 24, and 6 of 8. TTs: 7 of 8. |
+| T8 | Passing with a sign: two thirds of counted players prefer it; three quarters of riders who held a ticket in both rounds | **Held, both exactly at the limit:** 16 of 24, and 6 of 8. TTs: 7 of 8. The 6 ticket holders all had passing in the second round (6 of 6; 0 of 2 when it came first), so that count cannot be told from the lean to the second round. |
 | T9 | The models agree where a fault registers | **Held.** `idle`: 4 of 4 and 4 of 4. `hopeless`: Opus 4 of 4, Sonnet 3 of 4. |
 
 ## The second round is liked more
@@ -37,17 +37,18 @@ Not in the plan, and read with the lean in mind: `idle` and `hopeless` are disli
 - **`sealed`: hidden results are suspense here.** "Not being told if the first check was right made the last check a real decision" (Dev). The source is a usability heuristic. In a bluffing game, not knowing is the game. (Riders, whom we did not count, missed the moment: "it shouted CAUGHT right there and everybody laughed, in the second one I checked and nothing happened".)
 - **`options`:** twelve silly excuses and twenty-four stamp designs were more fun, not a burden.
 
-**Over three experiments the pattern is the same.** Asked from the right seat, the panel registered every fault that takes away a player's part in the game: sitting out (twice), forced waiting, a seat with nothing to decide, a role that cannot win, screens that cannot be read (16 of 16 quit). It did not register changes to information and chance: no clues for the TT, a longer train, a TT who sees all (from the riders' seat), random jolts, sealed results. Whether those are faults at all in a talking, bluffing party game is not known; three of them come from writing about other kinds of games. **A trust check built from broken variants cannot be better than the evidence that each variant is worse for people in this kind of game.** We do not have that evidence, and only people can give it.
+**Over three experiments the pattern is the same.** Asked from the right seat, the panel registered every fault that takes away a player's part in the game: sitting out (twice), forced waiting, a seat with nothing to decide, a role that cannot win, screens that cannot be read (16 of 16 quit). It did not register changes to information and chance: no clues for the TT, a longer train, a TT who sees all (from the riders' seat), random jolts, sealed results. Whether those are faults at all in a talking, bluffing party game is not known: the first three were our own guesses, the jolts come from an essay about strategy games and the sealed results from a usability heuristic. **A trust check built from broken variants cannot be better than the evidence that each variant is worse for people in this kind of game.** We do not have that evidence, and only people can give it.
 
 ## What it says about the game
 Weak evidence by our own rule; consistent over two experiments.
-- **Let a ticket holder give the ticket away, and tell the TT that a ticket moved.** 22 of 32 players preferred that round; above the control's lean in both positions (7 of 16 chose it when it came first, where the control gives 4; 15 of 16 when it came second, where the control gives 12). Fun 3.97 against 3.61: higher for 24 players, lower for 6. And the TTs, who felt cheated by silent passing in the second experiment, now liked it: 7 of 8. "In the first round I was just counting to two hiccups, in the second the ticket moved so I had to listen to what people said and work out who gave it to whom" (Dev).
+- **Let a ticket holder give the ticket away, and tell the TT that a ticket moved.** 22 of 32 players preferred that round; above the control's lean in both positions (7 of 16 chose it when it came first, where the control gives 4; 15 of 16 when it came second, where the control gives 12). Fun 3.97 against 3.61: higher for 24 players, lower for 6. And the TTs liked it: 7 of 8. With silent passing in the second experiment 2 of 4 TTs had preferred the passing round and one had objected that tickets moved "behind my back". "In the first round I was just counting to two hiccups, in the second the ticket moved so I had to listen to what people said and work out who gave it to whom" (Dev).
 - **The TT's job gets solved.** "Counting to two hiccups was nearly solved"; "so clean that as TT I'd just do the same thing every time" (Dev). Wrong checks were 23% under the normal rules and 43% with passing: passing puts the doubt back.
 - **The ticket holder is still the weak seat under the normal rules.** "Without ticket every step mattered and I had dhak dhak, with ticket I was only watching tamasha" (Sunil). `idle` shows how much worse it can be: that seat's fun fell to 2.06.
 - **A little chaos would not hurt.** A rare jolt (not every second move) is worth a try in real rounds.
 
 ## Departures from the plan
 - The split by position and its reading against the control are additions made after seeing the data.
+- The plan says that by chance a fault registers in about 2 to 11% of cases. For 8 counted players that is wrong: it is about 14% (6 or more of 8 on a coin).
 - No game was dropped or re-run.
 
 ## What this cannot show
