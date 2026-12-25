@@ -8,5 +8,6 @@ http.createServer((q, r) => {
   let f = path.normalize(path.join(root, decodeURIComponent(q.url.split('?')[0]))); if (!f.startsWith(root)) return r.writeHead(403).end();
   if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
   fs.readFile(f, (e, b) => { if (e) return r.writeHead(404).end(); const x = path.extname(f), br = text.test(x) && b.length > 1000 && /\bbr\b/.test(q.headers['accept-encoding'] || '');
-    r.writeHead(200, { 'content-type': T[x.slice(1)] || 'application/octet-stream', 'cache-control': 'no-cache', ...(br ? { 'content-encoding': 'br', vary: 'accept-encoding' } : {}) }).end(br ? pack(f, b) : b); });
+    const tag = `"${b.length}-${fs.statSync(f).mtimeMs}"`; if (q.headers['if-none-match'] === tag) return r.writeHead(304, { etag: tag, 'cache-control': 'no-cache' }).end(); // a second visit asks again and gets a short answer, as on the real host
+    r.writeHead(200, { etag: tag, 'content-type': T[x.slice(1)] || 'application/octet-stream', 'cache-control': 'no-cache', ...(br ? { 'content-encoding': 'br', vary: 'accept-encoding' } : {}) }).end(br ? pack(f, b) : b); });
 }).listen(port, '127.0.0.1', () => console.log(`Line 508 on http://localhost:${port}`));
