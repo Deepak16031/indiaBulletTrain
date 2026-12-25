@@ -46,7 +46,7 @@ const click = s => document.querySelector(s)?.click(), wait = ms => new Promise(
 party.open(screen === 'link' ? CODE : undefined); await party.ready; await wait(60);
 const main = '.pt-acts .main';
 if (/^(notice|rules)$/.test(screen)) { ids.rider.agreed = 0; click(main); if (screen === 'rules') press('House rules'); }
-else if (screen === 'titles') press('Choose from the list'); else if (screen === 'start') press('Start a private party'); else if (screen === 'code') press('I have a code');
+else if (screen === 'titles') press('Choose from the list'); else if (screen === 'start') press('Bring friends'); else if (screen === 'code') { press('Bring friends'); press('I have a code'); }
 else if (!/^(boarding|link)$/.test(screen)) { click(main); await wait(why === 'connecting' ? 50 : 400);
   if (/^(chart|menu|say|log|you|voice)$/.test(screen)) party.show(screen); if (screen === 'person') party.person(2); if (screen === 'sim') party.person(st.seats.find(p => p.sim)?.seat);
   // moments the engine only reaches by playing: the store is set by hand and the interface hears the message it would have heard
