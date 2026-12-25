@@ -33,7 +33,7 @@ async function build(ctx, api, { table }) {
   let looks = null; const host = {
     graphics: () => looks ||= graphicsPanel(ctx),
     aboard: () => crowd,
-    async view(v) { want = v; if (!seat) return; /* nobody aboard: the rider's own train is left alone */ const T = await ride(); if (!T || !seat) return; if (v === 'cab') return api.mode('cab'); if (v === 'outside') return api.mode('chase'); loadCoach(); api.mode('window'); },
+    async view(v) { want = v; if (!seat) return; /* nobody aboard: the rider's own train is left alone */ const T = await ride(); if (!T || !seat) return; if (v === 'cab') return api.mode('cab'); if (v === 'outside') return api.mode('chase'); if (v === 'drone') return api.mode('drone'); loadCoach(); api.mode('window'); },
     toast: t => api.toast?.(t), sound: k => api.sound?.(k), dance: on => api.dance?.(on), souvenir: () => api.souvenir(), narrow: () => innerWidth < 760,
     async share(o) { try { if (navigator.share) { await navigator.share(o); return 'shared'; } } catch (e) { if (e?.name === 'AbortError') return 'no'; } try { await navigator.clipboard.writeText(o.url || o.text); api.toast?.('Link copied'); return 'copied'; } catch { return 'no'; } },
     train() { const T = ctx.train, n = T?.next?.(); return { kmh: T ? Math.round(T.v * 3.6) : 0, next: n ? { id: n.id, name: NAMES[n.id]?.en || n.id, eta: T.live ? T.eta : null, d: n.d } : null, dwell: T?.dwell || 0 }; },

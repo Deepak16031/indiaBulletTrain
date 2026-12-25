@@ -88,6 +88,7 @@ html,body{height:100%;margin:0;background:#05080d;color:var(--ink);overflow:hidd
 /* the coach and its riders: the picture is the door. On a phone the words stand on it */
 #ui .home-pic{position:relative;display:block;padding:0;border-radius:10px;overflow:hidden;background:var(--sea2);min-width:0}
 .home-pic img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 62%}
+.home-talk{position:absolute;left:8px;top:8px;z-index:1;display:flex;align-items:center;gap:5px;padding:5px 10px 3px 7px;border-radius:14px;background:rgba(6,19,29,.78);color:#fff;font-size:13px;font-weight:600;line-height:1.3;white-space:nowrap}.home-talk .icon{width:16px;height:16px;margin-top:-2px}.short .home-talk{display:none}
 .narrow .home-pic{height:166px}
 .narrow .home-pic img{object-position:50% 100%}
 .narrow .home-pic::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(6,19,29,.9) 18%,rgba(6,19,29,.66) 34%,rgba(6,19,29,0) 54%)}
@@ -300,6 +301,8 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;background:#fff;borde
 .nm .dist{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .state{font-size:13.5px!important;color:var(--ink2);line-height:1.3;margin-top:1px!important}
 #ui .views{grid-column:1/3;background:rgba(15,38,54,.92);pointer-events:auto}
+@media (max-width:380px){#ui .ride .leave{padding-inline:12px}#ui .ride .leave .icon{display:none}}
+@media (max-width:350px){#ui .views button{padding-inline:4px}}
 #ui .leave{padding:1px 15px 0 11px}
 .narrow .nm .alt{display:none}
 .narrow .nm .dist{flex:1 0 100%}

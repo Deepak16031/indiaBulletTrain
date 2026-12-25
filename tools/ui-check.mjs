@@ -16,7 +16,7 @@ const SHEET = '#sheet', STATES = [
   { name: 'home', hash: '', expect: '.home' },
   { name: 'place-surat', hash: 'surat', expect: SHEET, sheet: 1 }, { name: 'place-narmada', hash: 'narmada', expect: SHEET, sheet: 1 }, { name: 'place-tunnel', hash: 'undersea-tunnel', expect: SHEET, sheet: 1 }, { name: 'place-gantry', hash: 'gantry', expect: SHEET, sheet: 1 },
   { name: 'places', hash: 'places', expect: SHEET, sheet: 1 }, { name: 'progress', hash: 'progress', expect: SHEET, sheet: 1 }, { name: 'about', hash: 'about', expect: SHEET, sheet: 1 },
-  { name: 'today', hash: 'today', expect: '.ride' }, { name: 'cab', hash: 'cab', expect: '.ride' },
+  { name: 'today', hash: 'today', expect: '.ride' }, { name: 'cab', hash: 'cab', expect: '.ride' }, { name: 'drone', hash: 'drone', expect: '.ride' },
   { name: 'party', hash: 'party', expect: '.pt-sheet', wait: 1500 }, { name: 'party-friends', hash: 'party=friends', expect: '.pt-sheet', wait: 1500 },
 ];
 
