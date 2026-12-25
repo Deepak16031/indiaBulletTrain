@@ -14,6 +14,8 @@ Node 22 or later. No dependencies. MIT licence.
 
 A second game, *Chain pulling*, was designed in the lab from pilots alone: six versions in 15 games, with the remark that caused each change, in [games/chain/SPEC.md](games/chain/SPEC.md). To seat real people on their phones, see [HUMANS.md](HUMANS.md).
 
+The same personas also use the finished thing: three runs inside the real 3D game, with what each found and what was fixed between runs, in [games/ticketless/3d-pilot](games/ticketless/3d-pilot/README.md), and a first visit to the whole site in [pilots/first-visit](pilots/first-visit/README.md). There they are not asked whether they like it, only what they could not find, and every answer is checked by hand.
+
 ## Quick start
 
 ```sh

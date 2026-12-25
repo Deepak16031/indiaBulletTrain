@@ -1,0 +1,55 @@
+# Eight AI personas open the site for the first time (26 December 2026)
+
+The Ticketless pilot (`games/ticketless/3d-pilot/`) put personas inside the game. This one starts earlier: on the site's first screen, with one sentence of context and no task.
+
+> A friend sent a link on WhatsApp with the words "India's bullet train in 3D, look at this". Nothing else.
+
+Each persona had a phone-sized page of the real site (`tools/tl-seat.mjs --from start`), whose clock stands still while the agent thinks, a picture of the screen for every look, and taps, a joystick and waits as actions. They were told to stay as long as that person really would, and that closing the page is a good result. At the end: what do you think this page is and who made it, what did you look for and not find, and the exact words you would send a friend.
+
+These are AI readers, not people. Their marks are not evidence of anything; each remark is a lead, and a lead counts only once somebody has reproduced it on the page.
+
+## Numbers
+
+| Visitor | Actions | Mean "want to go on" | Overall | Ended | First tap after the opening | Reached the game |
+| --- | --- | --- | --- | --- | --- | --- |
+| Riya | 36 | 4.06 | 4 | survey | Ride together | yes, 4th action |
+| Arjun | 17 | 3.12 | none | closed the page | Look at it (the train), then the cab | yes, then quit in it |
+| Meera | 38 | 3.55 | 4 | survey | Look at it (the train) | no: took the cook's job |
+| Kabir | 46 | 3.13 | 4 | survey | Ride together | yes |
+| Sana | 33 | 2.91 | 3 | survey | Look at it (the train) | yes |
+| Dev | 45 | 2.87 | 3 | survey | Ride together | yes, 4th action |
+| Sunil | 73 | 4.01 | 4 | survey | Surat, his own city, on the map | yes, after 35 actions |
+| Zoya | 42 | 3.64 | 4 | survey | Ride together | yes |
+
+330 actions. Four of eight pressed the yellow "Ride together" as their first tap, three "Look at it", one his own city. Seven reached the game. Three (Riya, Dev, Zoya) went straight into the coach and never looked at the train from outside, which is what the friend's message was about.
+
+## What they liked
+
+The train from close ("the first view of the train, after the flight down from the map"), the driver's cab ("sit in the driver seat and touch the nimbu mirchi, you will laugh"), their own city's station ("see our Sabarmati station in it!"), the coaches ("the giant ludo board, the sleeping dog, the puris on the table"), and the game's one idea ("you hiccup if you have no ticket").
+
+What they would send a friend is in `SURVEYS.md`; none of the seven messages mentions construction progress, which is what the site began as.
+
+## What it found
+
+| # | Found | Who | Checked by hand | State |
+| --- | --- | --- | --- | --- |
+| 1 | Boarding looks like it failed: "I pressed board and I am looking at fields from the sky. Where is the train and the little guys" | Riya, Kabir, Dev, Meera, Zoya, Sunil | Yes, on the live site: for 5 to 8 s after "Join the train" the view is still flying down while the coach's controls and "Welcome aboard" are already on the screen (`boarding.jpg`: 1.5 s, 3 s, 10 s) | Being fixed |
+| 2 | "Inside" asks for a ticket instead of showing the inside: "I pressed Inside to see the seats and got a ticket form and then a page of warnings"; no way "to just sit inside at the window alone" | Sana, Meera, Arjun | | Being fixed |
+| 3 | The text before boarding: "wall of rules", "two pages of text before getting inside"; "strangers, screen recording, OTP: I went back the first time" | Riya, Arjun, Meera, Zoya, Dev, Kabir | | Being fixed |
+| 4 | Nobody can say who made it. All seven who answered guessed a fan or a small team; two could not tell whether it is official: "is it from the railway or not, I do not know" | Sunil, Kabir; all seven | | Being fixed |
+| 5 | Words nobody explained: "Line 508", "deck up", "Your letters", "chillar", "Statue every 4 minutes" | Sana, Meera, Riya | | Being fixed |
+| 6 | The first seconds: "first it was just a map with nothing to press"; "the map at the start was boring" | Zoya, Kabir, Dev | | Being looked at |
+| 7 | An order vanishes: "I paid 8 chillar for gota with chai and never saw it" | Sunil | | Being fixed |
+| 8 | A station with nothing to see: "in Surat, my own city, there was no station to see, only fields"; "the station building at Ahmedabad: I saw only the track and houses" | Sunil, Meera | | Being fixed (an honest line; no new models) |
+| 9 | The share arrow "showed me nothing" | Riya | | Being looked at |
+| 10 | Simulated or real? "I never understood if the riders were real people or fake"; "that the others are simulated I found only by luck" | Zoya, Meera | | Open |
+| 11 | With real friends only: "against bots I would get bored after a couple of matches" | Riya, Kabir, Sana, Dev, Zoya | | Not a defect: it is what the game is for |
+
+One limit of the tool showed too: the seat could not keep a button pressed, so "Hold to pour" failed for Meera and she was told her chai was "way off". That is our fault, not hers; a `hold` action is being added.
+
+## Files
+
+- `SURVEYS.md`: the eight end surveys, whole.
+- `logs/<name>.jsonl`: every look and action with the screen's texts, the feeling and mood. Pictures are not kept here.
+- `briefsite.py`: the instruction given to each visitor.
+- `boarding.jpg`: the live site 1.5 s, 3 s and 10 s after "Join the train", and the local copy at 10 s.
