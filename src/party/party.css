@@ -285,3 +285,4 @@
 .pt-hud:has(.pt-moves:not([hidden])) .pt-stick{bottom:calc(162px + var(--safe-b))}
 .pt-riders li{padding:0!important}#ui .pt-riders button{display:flex;gap:10px;align-items:baseline;width:100%;min-height:44px;padding:9px 8px 5px;text-align:left;color:inherit}
 @media (max-width:759px){#ui .pt-purse{padding:2px 9px 0}.pt-purse span,.pt-inv span{display:none}#ui .pt .pt-leave{padding:1px 11px 0}}
+.pt-plate{flex-shrink:1!important;min-width:0;overflow:hidden}

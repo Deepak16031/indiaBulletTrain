@@ -28,7 +28,7 @@ export const CODE = {
   "src/core/line.js": 0.9,
   "src/core/warm.js": 1.1,
   "src/core/turns.js": 0.6,
-  "src/core/director.js": 7.2,
+  "src/core/director.js": 7.3,
   "src/world/terrain.js": 8.8,
   "src/world/life_ground.js": 4.6,
   "src/world/life_mat.js": 11.2,
