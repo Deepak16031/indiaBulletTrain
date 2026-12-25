@@ -1,5 +1,6 @@
 // Line 508 loading picture. Everything that moves is drawn in a worker, so it keeps moving while the page is busy.
-// startLoader({ host, font }) -> { progress(0..1, label), finish(route) -> Promise, stats() }
+// startLoader({ host, font }) -> { progress(0..1, label), canStart(f), finish(route) -> Promise, stats() }
+// canStart: the world is good enough to look at, so "Tap to start" appears and calls f; the picture itself stays playful, a tap on it builds something
 
 function stage(post, raf) {
   let B, F, W, W0, zm = 1, H, u, G, D, S, L, T, ty, calm, wide, pr = 1;
@@ -140,7 +141,7 @@ function stage(post, raf) {
 
   function tick(now) {
     raf(tick); now /= 1e3; const gap = last ? now - last : .016; last = now; dt = min(.05, gap); t += dt; frame++; stat.n++; if (gap > .03) stat.late++; stat.max = max(stat.max, gap); const w0 = performance.now();
-    const want = goal * 508, d = want - km, was = km, e = end ? max(0, (now - end) / 1.15) : 0; km = end ? min(508, km + max(d * 9, 420) * dt) : min(want, km + max(d * (1.2 + d / 160), min(d, 2)) * dt); if (km > 507.6) km = 508; if (floor(km) !== floor(was)) post({ k: floor(km) });
+    const want = goal * 508, d = want - km, was = km, e = end ? max(0, (now - end) / 1.15) : 0; km = end ? min(508, km + max(d * 9, 420) * dt) : min(want, km + max(d * (2.6 + d / 160), min(d, 2)) * dt); if (km > 507.6) km = 508; if (floor(km) !== floor(was)) post({ k: floor(km) });
     const rate = (km - was) / max(dt, .001), up = ramp === null || cam + .56 * W < ramp + L * 1.2; if (!end) v += ((58 + min(1000, 7 * rate) + (up ? 90 : 0)) * u - v) * min(1, dt * 3); if (!calm) cam += v * dt;
     if (!calm && !up) zm += ([1, .9, 1, .72, .84, 1][zone] - zm) * min(1, dt * .55); W = W0 / zm;
     let z = 0; while (z < 5 && km >= Z[z + 1][0]) z++; if (z > zone && !end) setZone(zone + 1);
@@ -229,26 +230,31 @@ const CSS = `.ld{position:fixed;inset:0;z-index:20;overflow:hidden;color:#fff;ba
 .ld-w{min-height:2.64em;max-width:27em;display:flex;align-items:flex-end;text-wrap:balance}.ld-w span{transition:opacity .3s,transform .45s cubic-bezier(.23,1,.32,1)}.ld-w .out{opacity:0;transform:translateY(8px)}
 .ld-r{position:relative;height:4px;margin:12px 0 7px;background:#24465a}.ld-r i{position:absolute;inset:0;background:#3fe0c0;transform-origin:0 0;transform:scaleX(0);transition:transform .25s linear}.ld-r b{position:absolute;top:-2px;width:4px;height:8px;margin-left:-2px;background:#ffc91f}
 .ld-s{display:flex;justify-content:space-between;gap:14px;font-size:14px;color:#c5d0d7;font-variant-numeric:tabular-nums;white-space:nowrap}.ld-s span:first-child{overflow:hidden;text-overflow:ellipsis}.ld-s span+span{color:#ffc91f;font-weight:700;transition:opacity .4s}
+.ld-h{display:flex;align-items:flex-end;justify-content:space-between;gap:20px}.ld-n{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:12px}
+.ld-p{color:#ffc91f;font-size:34px;line-height:.86;font-weight:700;font-stretch:112%;font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap;animation:ld-p 2s infinite}.ld-p small{font-size:.56em;font-weight:600;margin-left:.08em}
+@keyframes ld-p{0%,46%{opacity:1;animation-timing-function:ease-in-out}72%{opacity:.45;animation-timing-function:ease-in-out}100%{opacity:1}}
+.ld-go{pointer-events:auto;display:none;min-height:46px;padding:0 19px;border:0;border-radius:4px;background:#ffc91f;color:#000;font-family:inherit;font-size:17px;line-height:1;font-weight:700;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}.ld-go.on{display:block;animation:ld-go .35s cubic-bezier(.23,1,.32,1)}.ld-go:active{transform:scale(.97)}.ld-go:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@keyframes ld-go{from{opacity:0;transform:translateY(8px)}}
 .ld-v{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.ld.go{background:none;pointer-events:none}.go .ld-t{color:#fff;transition-delay:.42s;text-shadow:0 0 14px rgba(3,10,16,.55),0 1px 2px rgba(3,10,16,.5)}.ld.go .ld-b{opacity:0;transform:translateY(40px)}
+.ld.go{background:none;pointer-events:none}.go .ld-t{color:#fff;transition-delay:.42s;text-shadow:0 0 14px rgba(3,10,16,.55),0 1px 2px rgba(3,10,16,.5)}.ld.go .ld-b{opacity:0;transform:translateY(40px);transition-delay:.3s}.go .ld-p{animation:none}.go .ld-go{visibility:hidden}
 @media(min-width:760px){.ld{--g:24px;font-size:20px}.ld-t{font-size:27px;top:calc(15px + env(safe-area-inset-top,0px));font-stretch:125%;transform:translate(clamp(0px,3vw,56px),30vh) scale(4.6)}.ld-s{font-size:15px}.ld-b{bottom:calc(20px + env(safe-area-inset-bottom,0px))}}
 @media(max-height:519px){.ld{font-size:16px}.ld-w{min-height:1.32em;max-width:none}.ld-b{bottom:calc(10px + env(safe-area-inset-bottom,0px))}.ld-r{margin:8px 0 5px}}
 @media(min-width:760px) and (max-height:519px){.ld-t{transform:translate(0,20vh) scale(3)}}
 @media(max-height:620px) and (max-width:759px){.ld{font-size:16px}}
-@media(prefers-reduced-motion:reduce){.ld.go{opacity:0;transition:opacity .5s}.ld-w .out{transform:none}}`;
+@media(prefers-reduced-motion:reduce){.ld.go{opacity:0;transition:opacity .5s}.ld-w .out{transform:none}.ld-p,.ld-go.on{animation:none}}`;
 
 function startLoader({ host = document.body, font } = {}) {
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, el = document.createElement('div'), $ = q => el.querySelector(q); el.className = 'ld';
-  el.innerHTML = `<style>${CSS}</style><canvas></canvas><div class="ld-t" aria-hidden="true">Line <span>0</span></div><canvas></canvas><div class="ld-b"><p class="ld-w" aria-hidden="true"><span>${LINES[0]}</span></p><div class="ld-r" role="progressbar" aria-label="Loading Line 508" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i>${KM.map(k => `<b style="left:${k / 5.08}%"></b>`).join('')}</div><p class="ld-s" aria-hidden="true"><span>Loading</span><span>Tap to build</span></p><p class="ld-v" role="status"></p></div>`;
+  el.innerHTML = `<style>${CSS}</style><canvas></canvas><div class="ld-t" aria-hidden="true">Line <span>0</span></div><canvas></canvas><div class="ld-b"><div class="ld-h"><p class="ld-w" aria-hidden="true"><span>${LINES[0]}</span></p><div class="ld-n"><button type="button" class="ld-go">Tap to start</button><div class="ld-p" aria-hidden="true"><span>0</span><small>%</small></div></div></div><div class="ld-r" role="progressbar" aria-label="Loading Line 508" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i>${KM.map(k => `<b style="left:${k / 5.08}%"></b>`).join('')}</div><p class="ld-s" aria-hidden="true"><span>Loading</span><span>Tap to build</span></p><p class="ld-v" role="status"></p></div>`;
   host.appendChild(el);
-  const num = $('.ld-t span'), title = $('.ld-t'), bar = $('.ld-r'), fill = $('.ld-r i'), words = $('.ld-w span'), foot = $('.ld-s span'), hint = $('.ld-s span+span'), live = $('.ld-v');
+  const num = $('.ld-t span'), title = $('.ld-t'), bar = $('.ld-r'), fill = $('.ld-r i'), words = $('.ld-w span'), foot = $('.ld-s span'), hint = $('.ld-s span+span'), live = $('.ld-v'), pct = $('.ld-p span'), go = $('.ld-go');
   const t0 = performance.now(), info = { first: 0, mode: 'worker' }; let label = '', value = 0, km = 0, send, worker, done, made = 0, spoke = -1, told = 0, wi = 0, queue = [], statCb, audio;
   const box = () => { const r = title.getBoundingClientRect(); return { w: el.clientWidth, h: el.clientHeight, r: devicePixelRatio || 1, ty: r.top + r.height * .86 }; };
   const hear = m => {
     if (m.k !== undefined) { km = m.k; num.textContent = km; fill.style.transform = `scaleX(${km / 508})`; const p = Math.floor(km / 5.08); if (p !== told) { told = p; bar.setAttribute('aria-valuenow', p); bar.setAttribute('aria-valuetext', `${km} of 508 km`); say(); } }
     if (m.ink !== undefined && !done) title.classList.toggle('ink', !!m.ink); if (m.made) { made++; } if (m.horn) horn(); if (m.first) info.first = performance.now() - t0; if (m.done && done) done(); if (m.stat && statCb) statCb({ ...m.stat, ...info });
   };
-  const say = () => { foot.textContent = `Loading ${told}%. ${label}`; const q = Math.floor(told / 25); if (q > spoke) { spoke = q; live.textContent = `Loading, ${told} percent. ${label}`; } };
+  const say = () => { foot.textContent = label; pct.textContent = told; const q = Math.floor(told / 25); if (q > spoke) { spoke = q; live.textContent = `Loading, ${told} percent. ${label}`; } };
   // paint in a worker; if the page may not have one, paint here
   const fresh = () => { for (const c of el.querySelectorAll('canvas')) c.replaceWith(document.createElement('canvas')); };
   const begin = (post, move) => { const [b, f] = el.querySelectorAll('canvas'), x = move ? [b.transferControlToOffscreen(), f.transferControlToOffscreen()] : [b, f]; post({ b: x[0], f: x[1], calm, font: font && new URL(font, location.href).href, ...box() }, move ? x : undefined); send = post; for (const q of queue) send(q); queue = []; };
@@ -262,15 +268,17 @@ function startLoader({ host = document.body, font } = {}) {
   let down = null; const xy = e => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const press = e => { down = xy(e); tell({ tap: down }); if (hint.style.opacity !== '0') { hint.style.opacity = '0'; setTimeout(() => hint.remove(), 500); } }, move = e => { if (!down) return; const p = xy(e); if (Math.hypot(p[0] - down[0], p[1] - down[1]) > 26) { down = p; tell({ tap: p, drag: 1 }); } }, lift = () => { down = null; };
   el.addEventListener('pointerdown', press); el.addEventListener('pointermove', move); addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
+  let begun = null; const enter = e => { if (begun && e.key === 'Enter' && e.target !== go) begun(); }; go.addEventListener('pointerdown', e => e.stopPropagation()); addEventListener('keydown', enter); // the button starts; it builds nothing
   const resize = () => tell(box()); addEventListener('resize', resize);
   function horn() { try { audio = audio || new AudioContext(); const n = audio.currentTime, g = audio.createGain(); g.connect(audio.destination); g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(.07, n + .03); g.gain.setValueAtTime(.07, n + .28); g.gain.linearRampToValueAtTime(0, n + .5); for (const f of [370, 466, 554]) { const o = audio.createOscillator(); o.type = 'triangle'; o.frequency.value = f; o.connect(g); o.start(n); o.stop(n + .52); } } catch (_) { } }
   // one line of talk at a time, long enough to read
   let told2 = 0; const talk = setInterval(() => { let s; if (made > 11 && !told2) { told2 = 1; s = `You have added ${made} things to the landscape. The engineers are adjusting the map.`; } else s = LINES[wi = (wi + 1) % LINES.length]; words.classList.add('out'); setTimeout(() => { words.textContent = s; words.classList.remove('out'); }, 300); }, 4600);
   return {
-    el, progress(p, l) { value = Math.max(value, Math.min(1, p)); if (l !== undefined) label = l; say(); tell({ p: value }); },
+    el, since: t0, canStart(f) { begun = () => { begun = null; go.disabled = true; f(); }; go.onclick = () => begun?.(); go.classList.add('on'); hint.style.opacity = '0'; /* one invitation at a time */ live.textContent = 'The map is ready. Tap to start, or wait for the rest.'; },
+    progress(p, l) { value = Math.max(value, Math.min(1, p)); if (l !== undefined) label = l; say(); tell({ p: value }); },
     finish(route) {
       clearInterval(talk); el.classList.add('go'); title.classList.remove('ink'); live.textContent = 'Loaded'; const h = el.clientHeight, w = el.clientWidth, r = route || ROUTE.reduce((a, n, i) => (i & 1 ? a[a.length - 1].push(n * h / 1000) : a.push([w / 2 + n * h / 1000]), a), []); tell({ end: r });
-      return new Promise(ok => { let o = 0; done = () => { if (o++) return; removeEventListener('resize', resize); removeEventListener('pointerup', lift); removeEventListener('pointercancel', lift); if (worker) worker.terminate(); el.remove(); ok(); }; setTimeout(done, 1200); });
+      return new Promise(ok => { let o = 0; done = () => { if (o++) return; removeEventListener('resize', resize); removeEventListener('keydown', enter); removeEventListener('pointerup', lift); removeEventListener('pointercancel', lift); if (worker) worker.terminate(); el.remove(); ok(); }; setTimeout(done, 1200); });
     },
     stats: () => new Promise(ok => { statCb = ok; tell({ stat: 1 }); })
   };

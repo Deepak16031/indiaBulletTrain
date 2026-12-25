@@ -1,5 +1,5 @@
 // The party train in the site: this file joins the parts (session, voice, the coach in 3D, the interface) to the world.
-// It is loaded only when a rider opens "Ride together": the first screen does not pay for it.
+// The opening screen loads it after the map and the train (core/soon.js, core/rehearse.js); on a slow line it comes when a rider opens "Ride together".
 //   const party = await openParty(ctx, api, { table, code })     // one per page; a second call opens the same one
 //   party.update(dt)   party.aboard   party.close()
 import { makeSession } from './session.js';
@@ -9,6 +9,8 @@ import { makeCalls } from './calls.js';
 import { showCode } from './id.js';
 import { NAMES } from '../ui/names.js';
 let one = null;
+// one coach per page: the opening screen makes it ahead (core/rehearse.js), and whoever boards gets the same one
+export const coachFor = ctx => ctx.partyCoach ||= import('./coach3d.js').then(m => m.createCoach(ctx)).catch(e => { ctx.partyCoach = null; throw e; });
 export const hue = seat => (seat * 47 + 200) % 360;
 export function openParty(ctx, api, opts = {}) { if (!one) one = build(ctx, api, opts); const p = one; return p.then(q => { q.open(opts.code); return q; }, e => { if (one === p) one = null; throw e; }); }
 async function build(ctx, api, { table }) {
@@ -16,7 +18,7 @@ async function build(ctx, api, { table }) {
   const talk = makeTalk({ session, onDuck: k => api.duck?.(k), onRecord: k => api.record?.(k) });
   // ---- the coach in 3D: asked for when somebody boards, and everything waits politely until it is there
   let coach = null, asked = null, seat = 0, want = 'seat', people = [];
-  const loadCoach = () => asked ||= import('./coach3d.js').then(m => m.createCoach(ctx)).then(c => { coach = c; if (seat) { c.enter(seat); c.setPeople(people); c.view(inside(want) ? want : 'seat', seat); } return c; }).catch(e => { console.error('coach', e); asked = null; return null; });
+  const loadCoach = () => asked ||= coachFor(ctx).then(c => { coach = c; if (seat) { c.enter(seat); c.setPeople(people); c.view(inside(want) ? want : 'seat', seat); } return c; }).catch(e => { console.error('coach', e); asked = null; return null; });
   const inside = v => v === 'seat' || v === 'window' || v === 'aisle' || v === 'pantry' || v === 'bay';
   const stage = { setPeople(list) { people = list; coach?.setPeople(list); }, speak(s, level) { coach?.speak(s, level); }, tag(s, out) { if (coach && D.mode === 'window') return coach.tag(s, out); out.visible = false; return out; }, act(kind, s) { coach?.act(kind, s); } };
   // ---- what the interface may ask of the site

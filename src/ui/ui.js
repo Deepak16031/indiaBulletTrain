@@ -34,6 +34,7 @@ export async function create(ctx) {
     const b = []; for (const e of [brand, utils, ...(n ? [] : [nav, sheet.root]), ...(n && open ? [] : [dock]), chip]) if (!e.hidden && e.offsetWidth) b.push(e === chip ? (r => [r.left, r.top, r.right, r.bottom])(e.getBoundingClientRect()) : [e.offsetLeft, e.offsetTop, e.offsetLeft + e.offsetWidth, e.offsetTop + e.offsetHeight]); /* offsets ignore the opening's moving title */ if (n) b.push([0, innerHeight - tabs - sheet.cover, innerWidth, innerHeight]); labels.blocked = b; labels.dirty();
   }
   // still looking at the whole line: keep all of it in view as the free space changes
+  ctx.overPose = () => { insets(); return overPose(); }; // for core/rehearse.js
   const refit = () => { if (!over || D.trip || riding() || film) return; const g = D.goal; if (Math.abs(g.d / over.d - 1) > .01 || Math.hypot(g.x - over.x, g.z - over.z) > 2000 || Math.abs(g.pitch - over.pitch) > .01) { over = null; return; } const p = overPose(); if (Math.abs(p.d / over.d - 1) > .002) { over = p; Object.assign(g, p); } };
   // the train arrives in the background after the first view; a ride asked for early starts as soon as it is there
   let wish = null; function withTrain(go) { if (!ctx.need) return; const me = wish = go; nav.children[1].classList.add('busy'); toast('', 'The train is pulling in. Your ride starts by itself.', '', 60000); ctx.need('train').then(() => { nav.children[1].classList.remove('busy'); if (wish !== me) return; wish = null; toastEl.classList.remove('on'); if (ctx.train) go(); }, () => { nav.children[1].classList.remove('busy'); wish = null; toast('', 'The train could not load. Check your connection and tap Ride again.', '', 6000); }); }
@@ -71,6 +72,7 @@ export async function create(ctx) {
   });
   // ---- the opening shot beside today's train, see hero.js
   const hero = makeHero(ctx, { table: now.table, places, fit: () => fit(), busy: () => !!open && open !== 'more' /* the way to Take a picture on a phone */ || !!cur || film || puzzle.on || riding() || targetT > 0 || !TODAY(ctx.clock.date) || !!wish, home: sec => { hash(''); overview(sec); }, back: () => { if (D.mode === 'orbit' && !D.trip && !film && !puzzle.on && !riding()) overview(1.6); }, changed: () => paint() });
+  ctx.hero = hero;
   // ---- parts
   const labels = makeLabels(ctx, places, id => api.place(id)), strip = makeStrip(ctx, places, api), time = makeTime(ctx, today, api), ride = makeRide(ctx, places, api, today);
   const sheet = makeSheet({ narrow, floor: () => tabsH(), onClose: () => api.close(), onMove: () => insets(), onSwipe: d => { const b = sheet.body.querySelectorAll('.step')[d > 0 ? 1 : 0]; if (!b || b.disabled) return false; b.click(); return true; } });
