@@ -14,12 +14,11 @@ import { DurableObject } from 'cloudflare:workers';
 import * as E from './engine.js';
 import * as L from './logic.js';
 import { bump } from './stats.js';
-import { track, placeAt, again } from '../src/party/coaches.js';
-import { LO, HI } from '../src/party/ticketless-shared.js';
+import { track, placeAt } from '../src/party/coaches.js';
 
 const HOST_ONLY = new Set(['hello', 'join', 'gone', 'tick']); // what only the host may tell the engine: never taken from a browser
 const KEEPALIVE = '{"t":"ka"}';                               // answered by Cloudflare itself: no wake-up, not billed
-const CHUNK = 15000, AREA = { lo: LO, hi: HI }, enc = new TextEncoder(), dec = new TextDecoder();
+const CHUNK = 15000, enc = new TextEncoder(), dec = new TextDecoder();
 const COLD = 'CREATE TABLE IF NOT EXISTS cold (id INTEGER PRIMARY KEY CHECK (id = 1), rev INTEGER NOT NULL, at INTEGER NOT NULL, h TEXT NOT NULL, pids TEXT NOT NULL, state TEXT NOT NULL)';
 
 export class Coach extends DurableObject {
@@ -28,7 +27,6 @@ export class Coach extends DurableObject {
     this.sql = ctx.storage.sql; this.born = Date.now(); this.woke = false;
     this.socks = new Map(); // socket -> session { ws, t0, pid, addr, at, opts, hot, b: buckets, ... }
     this.byPid = new Map(); // pid -> session: the sockets that have a seat
-    this.gone = new Map();  // pid -> `tr` of a socket that closed during a round of Ticketless: a new socket is no way to be somewhere else
     this.reset();
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(KEEPALIVE, KEEPALIVE));
     ctx.blockConcurrencyWhile(async () => { this.alarmAt = await ctx.storage.getAlarm(); });
@@ -110,7 +108,7 @@ export class Coach extends DurableObject {
   // The socket is no longer part of the coach. If it had a seat, the engine hears `gone`.
   drop(s) {
     if (!this.socks.delete(s.ws)) return; s.dead = true; if (s.hot) this.hotRev = -1;
-    if (s.pid && this.byPid.get(s.pid) === s) { this.byPid.delete(s.pid); if (!this.playing()) this.gone.clear(); else if (s.tr) this.gone.set(s.pid, s.tr); if (this.state) this.deliver(this.run({ t: 'gone', pid: s.pid })); }
+    if (s.pid && this.byPid.get(s.pid) === s) { this.byPid.delete(s.pid); if (this.state) this.deliver(this.run({ t: 'gone', pid: s.pid })); }
   }
   close(s, code, reason) { this.drop(s); try { s.ws.close(code, reason); } catch { /* closed already */ } }
   refuse(s, code, close, more) { this.send(s, { t: 'err', code, ...more }); this.close(s, close, code); }
@@ -126,7 +124,6 @@ export class Coach extends DurableObject {
   run(ev) { let out; try { const now = this.now(); out = E.apply(this.state, ev, now, this.where(now)); } catch (e) { console.error('coach: the engine threw', e?.name); } return Array.isArray(out) ? out : []; }
   // Where everybody probably is, for a round of Ticketless and only while there is one: { pid: { x, z } }. Handed to the engine with each event, never kept in its state.
   where(now) { if (!this.state?.tl) return undefined; const pl = {}; for (const [pid, s] of this.byPid) { const at = placeAt(s.tr, now); if (at) pl[pid] = at; } return pl; }
-  playing() { return this.state?.tl?.ph === 'play'; }
   deliver(out, skip) {
     for (const o of out) {
       if (!o || !o.m || o === skip) continue; const j = JSON.stringify(o.m);
@@ -163,8 +160,8 @@ export class Coach extends DurableObject {
     if (!s.seat) return;
     let out;
     if (m.t === 'mv') {
-      const pl = L.moveOf(m); if (!pl || !L.take(s.b.mv ||= {}, t, L.MOVES)) return;
-      s.pl = pl; s.tr = track(s.tr, pl, this.now(), this.playing() ? AREA : null); this.keep(s); out = { t: 'mv', seat: s.seat, ...pl };
+      const pl = L.moveOf(m); if (!pl) return; s.tr = track(s.tr, pl, this.now()); /* also one too many for the others: the round must not lose where they are */ if (!L.take(s.b.mv ||= {}, t, L.MOVES)) return;
+      s.pl = pl; this.keep(s); out = { t: 'mv', seat: s.seat, ...pl };
     } else {
       const k = L.gestureOf(m); if (!k || !L.take(s.b.em ||= {}, t, L.EMOTES)) return;
       out = { t: 'em', seat: s.seat, k };
@@ -206,9 +203,8 @@ export class Coach extends DurableObject {
       this.deliver([o]);
     }
     try { seat = E.view(this.state, pid, this.now())?.you?.seat || null; } catch { /* the engine's own business */ } // did the engine seat them
-    if (old) { s.pl = old.pl; s.tr = again(old.tr, this.now()); if (!moved) this.send(old, { t: 'moved' }); old.pid = null; this.keep(old); this.close(old, 4001, 'moved'); }
-    else if (this.playing()) s.tr = again(this.gone.get(pid) || null, this.now());
-    this.gone.delete(pid); if (seat) { s.seat = seat; this.keep(s); this.places(s); if (!this.h.seen.includes(pid)) { this.h.seen.push(pid); if (this.h.seen.length > 64) this.h.seen.shift(); } } // the seat is remembered with the socket
+    if (old) { s.pl = old.pl; s.tr = old.tr; if (!moved) this.send(old, { t: 'moved' }); old.pid = null; this.keep(old); this.close(old, 4001, 'moved'); }
+    if (seat) { s.seat = seat; this.keep(s); this.places(s); if (!this.h.seen.includes(pid)) { this.h.seen.push(pid); if (this.h.seen.length > 64) this.h.seen.shift(); } } // the seat is remembered with the socket
     else { this.byPid.delete(pid); s.pid = null; if (why === 'full') this.close(s, 4003, 'full'); else if (why === 'closed' || why === 'ended') this.close(s, 4004, 'ended'); else this.close(s, 4008, 'refused'); }
     await this.after();
   }
