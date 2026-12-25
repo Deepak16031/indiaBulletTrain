@@ -30,12 +30,12 @@ Limits: one finger (no walking while pressing), no sound, a look only between ac
 | # | Found | Who | Checked by hand | State |
 | --- | --- | --- | --- | --- |
 | 1 | A tap on a passenger opened a station's page and left the train; the round and the chillar were gone | Arjun, Kabir, Dev, Sunil | Yes: the map's station names were only made transparent while riding and still took taps. It affected every rider of the train, not only this game. See `before-the-tap.png`, `after-the-tap.png` | Fixed the same night |
-| 2 | "Stamps stayed 2 of 3 after another THUNK +2": the yellow button walks between the same two coaches, the count needs three different ones | 6 of 8 | Yes, as the rules were | Being fixed |
+| 2 | "Stamps stayed 2 of 3 after another THUNK +2": the yellow button walks between the same two coaches, the count needs three different ones | Arjun, Kabir, Sana, Sunil (7 of 8 were puzzled by stamps in some way) | Yes, as the rules were | Being fixed |
 | 3 | As the TT, "every single check said got away": the ring closes in 1.2 s, a walking rider leaves it, and one thumb cannot walk and press | Kabir, Meera, Zoya, Riya | Yes, from the numbers in the rules | Being fixed: the TT follows by itself while the ring closes, and a failed check says why |
 | 4 | A check that the screen offers is then refused as too far | Zoya, Sana | Yes, seen again in a two-browser run | Being fixed |
 | 5 | "It said my tip led to no catch, but Tiffin was caught right after" | Riya, Kabir | Open | Being looked at |
 | 6 | Stamps gone after a ticket was given, with no word | Riya, Dev | Open | Being looked at |
-| 7 | The first ten seconds: "it started the second I pressed Play, with five buttons and a paragraph" | Riya, Sana, Zoya, Sunil | It does | Being fixed: a start card for the first game |
+| 7 | The first ten seconds: "it started the second I pressed Play, with five buttons and a paragraph" | Riya, Sana | It does | Being fixed: a start card for the first game |
 | 8 | Words: "Tip sounded like paying the man", "Bolt could be a lock", "a hiccup next door, which door??" | Sana, Sunil, Zoya, Meera | They say that | Being fixed |
 | 9 | As the TT the camera shows walls, sofas and the player's own hat | Riya, Sana, Zoya, Arjun | Partly the seat's one finger | Open |
 
