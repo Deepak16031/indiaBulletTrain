@@ -1,5 +1,5 @@
 // Finding the way: the bar stands in the same place in every state, every main state is at most two taps from every other, Back and Esc go one step back, old links land somewhere sensible.
-// node tools/nav-check.mjs [http://localhost:5080] [viewport ...]   with the dev server running. Chrome, muted.
+// node tools/nav-check.mjs [http://localhost:5080] [viewport ...]   with the dev server running. Chrome, muted. PART=1/3 does a third of it, so that the parts can run side by side.
 import { chromium } from '../node_modules/playwright/index.mjs';
 const args = process.argv.slice(2), base = args[0]?.startsWith('http') ? args.shift() : 'http://localhost:5080', SIZES = [['390x760', 1], ['360x640', 1], ['844x390', 1], ['1280x720', 0]].filter(q => !args.length || args.includes(q[0]));
 let bad = 0, good = 0; const ok = (n, v, x = '') => { if (v) return good++; bad++; console.log('FAIL', n, x); };
@@ -26,10 +26,11 @@ for (const [size, phone] of SIZES) {
   // the taps from one state to another: the card's own pages are one tap away while it is open, and its scrim covers the corner with About
   const way = (from, to) => { const t = STATES[to][2]; return from === 'party' && t[0] === bar('party') ? t.slice(1) : to === 'about' && /party|friends/.test(from) ? [bar('line'), ...t] : t; }, walk = async to => { const from = (await look(p)).at; if (from === to) return 0; let taps = 0; for (const s of way(from, to)) { await tap(s); taps++; await w(200); } return taps; };
   // 1. from every state to every other
-  const panel = q => /places|progress|about/.test(q); for (const from of Object.keys(STATES)) for (const to of Object.keys(STATES)) { if (from === to) continue; let taps; try { await walk(from); const f = await until(from); if (f.at !== from) throw Error(`${from} does not open: ${f.at}`); taps = await walk(to); } catch (e) { ok(`${size}: ${from} to ${to}`, 0, e.message.split('\n')[0]); continue; }
+  const panel = q => /places|progress|about/.test(q), [part, parts] = (process.env.PART || '1/1').split('/').map(Number); for (const from of Object.keys(STATES).filter((_, i) => i % parts === part - 1)) for (const to of Object.keys(STATES)) { if (from === to) continue; let taps; try { await walk(from); const f = await until(from); if (f.at !== from) throw Error(`${from} does not open: ${f.at}`); taps = await walk(to); } catch (e) { ok(`${size}: ${from} to ${to}`, 0, e.message.split('\n')[0]); continue; }
     const s = await until(to); ok(`${size}: ${from} to ${to} in ${taps}`, s.at === to && taps <= 2 && s.hash === STATES[to][0], JSON.stringify([s.at, s.hash])); ok(`${size}: the bar marks ${to}`, s.cur === STATES[to][1] || to === 'line', s.cur); ok(`${size}: the bar stays put in ${to}`, s.bar === home.bar, `${s.bar}\n     ${home.bar}`); n++;
     // 2. Back leads to where they came from. A panel takes the place of another panel, and the card opens at its first page, and it makes way for the train: those are no steps of their own
     if (n % 3 === 0 && from !== 'friends' && !(from === 'party' && /today|cab/.test(to)) && !(panel(from) && (panel(to) || to === 'surat'))) { await p.goBack(); let r = await until(from, 2500); if (r.at !== from && taps > 1) { await p.goBack(); r = await until(from, 2500); } ok(`${size}: Back from ${to} to ${from}`, r.at === from, r.at); } }
+  if (part === parts) {
   // 3. nothing too small, covered or off the screen
   for (const id of Object.keys(STATES)) { await walk(id).catch(e => ok(`${size}: ${id} opens`, 0, e.message.split('\n')[0])); await until(id); await w(1400); const l = await audit(p); ok(`${size}: ${id} can be tapped`, !l.length, l.join('; ')); }
   // 4. one step back at a time, with Back and with Esc
@@ -39,6 +40,7 @@ for (const [size, phone] of SIZES) {
   for (const [id, to] of Object.entries(GONE)) { await p.evaluate(id => { location.hash = id; }, id); const s = await until(to); ok(`${size}: #${id} leads to ${to}`, s.at === to && s.hash === STATES[to][0], JSON.stringify([s.at, s.hash])); }
   await p.evaluate(() => { location.hash = 'party=friends'; }); { const s = await until('friends'); ok(`${size}: #party=friends`, s.at === 'friends', JSON.stringify([s.at, s.hash, await p.evaluate(() => [history.state, document.querySelector('section.pt')?.innerText.slice(0, 90)])])); }
   await p.goto(`${base}/?x#cab`); await p.waitForFunction(() => window.LINE?.ready, null, { timeout: 60000 }); const s = await until('cab', 25000); ok(`${size}: a link opens the cab`, s.at === 'cab' && s.bar === home.bar, s.at); await p.locator('.leave').click(); ok(`${size}: and Leave leads to the map`, (await until('line')).at === 'line');
+  }
   ok(`${size}: no page errors`, !errs.length, [...new Set(errs)].join('\n     ')); console.log(size, 'done'); await c.close();
 }
 await b.close(); console.log(bad ? `${bad} FAILED, ${good} passed` : `all good, ${good} checks`); process.exit(bad ? 1 : 0);

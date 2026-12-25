@@ -43,7 +43,7 @@ export async function create(ctx) {
   const upload = (t, b) => { t.image = b; t.needsUpdate = true; renderer.initTexture(t); b.close(); };
   const blank = new THREE.DataTexture(new Uint8Array(4), 1, 1); blank.needsUpdate = true; shared.uNightMap.value = blank; // no lights until the light map is there: swapping the picture later needs no new shader
   async function nightMap() { const b = await blob('public/data/night.webp', { priority: 'low' }).then(b => createImageBitmap(b, { colorSpaceConversion: 'none' })).catch(() => null); if (!b) return; await turn(); let t = shared.uNightMap.value; if (t === blank) { t = shared.uNightMap.value = new THREE.Texture(); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = aniso; } upload(t, b); }
-  if (ctx.staged) ctx.bus.on('ready', () => setTimeout(nightMap, 1200)); else await nightMap(); // the first view is by day
+  let lights = null; const night = () => lights ||= nightMap(); if (ctx.staged) ctx.bus.on('ready', () => setTimeout(night, 1200)); else await night(); // the first view is by day
   const portalUniforms = { uPortA: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uPortOn: { value: [0, 0, 0] } }; let serial = 0;
   function material(t, patch = false) {
     const m = new THREE.MeshStandardMaterial({ roughness: .96, metalness: 0, map: t.map }); m.defines = { USE_UV: '' }; const cut = cutNear(t); if (cut) m.defines.SITE_CUT = ''; if (patch) m.defines.PATCH = ''; else if (t.k === 0) m.defines.PORT_CUT = '';
@@ -170,11 +170,11 @@ vec3 normal = normalize( ( viewMatrix * vec4( nW, 0.0 ) ).xyz ); vec3 nonPerturb
     const kidsExist = t.k > 0 && have.has(`${t.k - 1}/${t.i * 2}_${t.j * 2}`);
     if (kidsExist && d < t.S * ctx.quality.lod && (!thrifty || d < NEAR || wide.intersectsBox(bound(t, d)))) {
       const K = t.kids || (t.kids = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => node(t.k - 1, t.i * 2 + a, t.j * 2 + b, t))); let ok = true;
-      for (const c of K) { c.used = frame; if (c.state === 0) { queue.push([d / c.S, c]); const near = !thrifty || wide.intersectsBox(bound(c, dist(c))); c.sharp = !thrifty || !flying && !diving && near; c.bare = !near || diving; } if (c.state !== 2) ok = false; }
+      for (const c of K) { c.used = frame; if (c.state === 0) { queue.push([d / c.S, c]); const dc = dist(c), near = !thrifty || wide.intersectsBox(bound(c, dc)); c.sharp = !thrifty || !flying && !diving && near && (ctx.ready || dc < c.S) /* what is loaded ahead takes little memory: full size only where it will show */; c.bare = !near || diving; } if (c.state !== 2) ok = false; }
       if (ok) { for (const c of K) visit(c, show); return; }
     }
     if (t.state !== 2 || !show) return;
-    if (fr.intersectsBox(bound(t, d))) { t.seen = frame; if (!diving && (t.bare || !t.sharp && !flying && d < t.S * 2)) blurred.push(t); t.mesh.visible = true; if (coarse !== geo) t.mesh.geometry = t.k || d > 1200 ? coarse : geo; t.mesh.position.set(t.x - origin.x, 0, t.z - origin.z); visible++; }
+    if (fr.intersectsBox(bound(t, d))) { t.seen = frame; if (!diving && (t.bare || !t.sharp && !flying && d < t.S * (ctx.ready ? 2 : 1))) blurred.push(t); t.mesh.visible = true; if (coarse !== geo) t.mesh.geometry = t.k || d > 1200 ? coarse : geo; t.mesh.position.set(t.x - origin.x, 0, t.z - origin.z); visible++; }
   }
   // Height of the surface that is really drawn: the mesh uses every second height sample, with alternating diagonals (see gridGeometry).
   function tileHeight(t, x, z) { const u = clamp01((x - t.x) / t.S) * N, v = clamp01((z - t.z) / t.S) * N, i = Math.min(u | 0, N - 1), j = Math.min(v | 0, N - 1), f = u - i, g = v - j, H = t.H, q = (j * 257 + i) * 2, a = H[q], b = H[q + 2], c = H[q + 514], d = H[q + 516];
@@ -183,19 +183,28 @@ vec3 normal = normalize( ( viewMatrix * vec4( nW, 0.0 ) ).xyz ); vec3 nonPerturb
   function meshAt(x, z) { for (let k = 0; k <= TOP; k++) { const S = S0 * 2 ** k, t = tiles.get(`${k}/${Math.floor(x / S)}_${Math.floor(z / S)}`); if (t && t.H) return tileHeight(t, x, z); } return 0; }
   let portals = null; const groundAt = (x, z) => { const h = portals && portals.heightAt(x, z); return h ?? meshAt(x, z); };
   ctx.groundAt = groundAt; ctx.fineGround = (x, z) => { const t = fine(x, z); return t ? tileHeight(t, x, z) : undefined; };
-  return { tiles, get stats() { return { loaded: [...tiles.values()].filter(t => t.state === 2).length, visible, loading, queued: queue.length }; },
+  // Places somebody will look from soon (core/rehearse.js): their tiles are loaded and kept, although the camera is elsewhere. eye() remembers the present view
+  const eyes = [], eyeCam = new THREE.PerspectiveCamera(); let until = 0;
+  const eye = () => { const c = ctx.camera; eyes.push({ x: c.position.x + origin.x, y: c.position.y, z: c.position.z + origin.z, q: c.quaternion.clone(), fov: c.fov, ex: uniforms.uExag.value, lod: ctx.quality.lod }); };
+  const keep = sec => { until = performance.now() + sec * 1000; }, done = () => { if (ctx.ready) eyes.length = 0; }; ctx.bus.on('mode', done); ctx.bus.on('place', v => v !== 'hero' && done());
+  function lookAhead() { if (ctx.ready && performance.now() > until) return done(); const ex = uniforms.uExag.value, lod = ctx.quality.lod, was = [flying, diving]; flying = diving = false;
+    for (const e of eyes) { eyeCam.fov = e.fov; eyeCam.aspect = ctx.camera.aspect; eyeCam.near = ctx.camera.near; eyeCam.far = ctx.camera.far; eyeCam.position.set(e.x - origin.x, e.y, e.z - origin.z); eyeCam.quaternion.copy(e.q); eyeCam.updateMatrixWorld(); eyeCam.updateProjectionMatrix(); cam.set(e.x, e.y, e.z); uniforms.uExag.value = e.ex; ctx.quality.lod = e.lod;
+      P4.copy(eyeCam.projectionMatrix); P4.elements[0] *= .5; P4.elements[5] *= .6; wide.setFromProjectionMatrix(M4.multiplyMatrices(P4, eyeCam.matrixWorldInverse), eyeCam.coordinateSystem, eyeCam.reversedDepth); for (const r of roots) visit(r, false); }
+    uniforms.uExag.value = ex; ctx.quality.lod = lod; [flying, diving] = was; }
+  return { tiles, night, eye, keep, get stats() { return { loaded: [...tiles.values()].filter(t => t.state === 2).length, visible, loading, queued: queue.length }; },
     get idle() { return loading === 0 && queue.length === 0; },
     update(dt) {
       frame++; visible = 0; queue.length = blurred.length = 0; { const q = thrifty && ctx.director?.trip; flying = !!q && q.t < .85; diving = thrifty && !q && ctx.director?.blend < .8 && ctx.director.mode !== 'orbit'; } const c = ctx.camera; cam.set(c.position.x + origin.x, c.position.y, c.position.z + origin.z); M4.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); fr.setFromProjectionMatrix(M4, c.coordinateSystem, c.reversedDepth);
       if (thrifty) { P4.copy(c.projectionMatrix); P4.elements[0] *= .5; P4.elements[5] *= .6; wide.setFromProjectionMatrix(M4.multiplyMatrices(P4, c.matrixWorldInverse), c.coordinateSystem, c.reversedDepth); }
       for (const t of tiles.values()) if (t.mesh) { if (t.mesh.visible && !t.bare && t.fade.value < 1) t.fade.value = Math.min(1, t.fade.value + dt * 2.2); t.mesh.visible = false; }
       for (const r of roots) visit(r, true);
+      if (eyes.length && (!ctx.ready || frame % 20 === 0)) lookAhead(); // in the same frames in which old tiles are thrown away, further down
       if (!portals && ctx.build && ctx.line.kindAt) portals = createPortals(ctx, { meshAt, fine, patchMaterial: t => material(t, true), portalUniforms }); if (portals) portals.update();
       queue.sort((a, b) => a[0] - b[0]); const most = ctx.urgent ? 3 : 8; for (const [, t] of queue) { if (loading >= most) break; if (t.state === 0) load(t); }
       queue = queue.filter(q => q[1].state === 0); for (const t of blurred) if (loading < most) repaint(t, !flying);
       if (frame % (thrifty ? 20 : 120) === 0) { // oldest first, children before their parent, whose picture they may still fade from
         const idle = [...tiles.values()].filter(t => t.k < TOP && t.state === 2 && t.used < frame).sort((a, b) => a.used - b.used || a.k - b.k); let n = thrifty ? tiles.size - CAP : 0; if (thrifty) for (const t of tiles.values()) if (t.state !== 2) n--;
         for (const t of idle) { if (frame - t.used > (thrifty ? 300 : 900) || n > 0) { evict(t); n--; } else break; }
-        if (thrifty) { const s = [...tiles.values()].filter(t => t.sharp && t.state === 2), old = s.filter(t => !t.busy && frame - (t.seen || 0) > 45).sort((a, b) => (a.seen || 0) - (b.seen || 0)); for (const t of old.slice(0, Math.min(8, s.length - SHARP))) repaint(t, false); } }
+        if (thrifty) { const s = [...tiles.values()].filter(t => t.sharp && t.state === 2), old = s.filter(t => !t.busy && frame - (t.seen || 0) > 45).sort((a, b) => (a.seen || 0) - (b.seen || 0)); for (const t of old.slice(0, Math.min(8, s.length - (eyes.length ? 12 : SHARP)))) repaint(t, false); } }
     } };
 }
