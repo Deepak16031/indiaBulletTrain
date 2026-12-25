@@ -748,24 +748,26 @@ export const TICKETLESS = freeze({
   tool: { play: 'Play', long: 'Play Ticketless' },
   coaches: { games: 'Games room', adda: 'Adda', dining: 'Dining car' }, // coaches 3, 4 and 5 of coaches.js
   names: { 'faster-route': 'Shortcut Uncle', 'bridge-kid': 'Bridge Kid', snorer: 'Snorer', tiffin: 'Tiffin', 'loud-call': 'Loud Call', 'window-negotiator': 'Window Seat', exam: 'Exam Student', 'first-timer': 'First-timer', 'timetable-expert': 'Timetable', 'charger-hunter': 'Charger Hunter' }, // the simulated passengers, short enough for a button
-  you: 'You',
+  you: 'You', somebody: 'Somebody',
   join: { title: 'Ticketless starts. Join?', text: '{who} wears the TT cap. Some riders have no ticket, and they hiccup.', yes: 'Join', no: 'Not now', wait: 'You are in. It starts in {sec}.', with: 'You are in, with {n} more. It starts in {sec}.', late: 'Join the next round' },
   roles: {
     tt: { title: 'You are the TT', line: 'Two hiccups = no ticket: check them.', now: '{checks}, {whistles} left' },
     wt: { title: 'You have NO ticket', line: 'Stamp in {n} coaches, or hide until time is up.', now: 'Stamps {have} of {n} coaches, or hide till the end' },
-    pakka: { title: 'You have a ticket', line: 'Help the riders who have none: fool the TT.', now: 'Stamps {have} of {n} coaches, +{pay} each' },
-    safe: { title: 'Bach gaye!', line: 'You have {n} stamps. The TT cannot catch you now.', now: 'You are safe until the round ends' },
+    pakka: { title: 'You have a ticket', line: 'Help one rider get away: +{team}. Block a door against the TT.', now: 'Block doors: one rider gets away, +{team}' },
+    safe: { title: 'Bach gaye!', line: 'You got away: +{team} for all riders. Now block doors for the others.', now: 'You are safe. Block doors for the others' },
     caught: { title: 'You are caught', line: 'You serve chai now. Help a friend: block a door against the TT.', now: 'You serve chai. Block doors for a friend' },
     watch: { title: 'Ticketless, round {n}', line: 'You are watching this round. The next one is open to you.', now: 'You are watching this round' },
   },
+  where: { here: 'TT {who} is in this coach!', next: 'TT {who}: next door, {coach}', far: 'TT {who}: in the {coach}' }, // a rider's banner
+  card: { job: 'Serves chai now', wait: 'And the excuse is ...', paid: 'Your samosa: +{n}' }, // everybody sees a catch
   start: { lines: ['Riders with no ticket hiccup: HIC!', 'The TT hears it, comes and checks them.', 'No ticket? Stamp in {n} coaches, or hide until time is up.'], go: 'Start the round' }, // before the first game on a device
   away: { out: 'Ticketless is running: go Inside.', loading: 'Ticketless is running: you are on your way in.' },
-  count: { check: '{n} check', checks: '{n} checks', whistle: '{n} whistle', whistles: '{n} whistles' },
+  count: { check: '{n} wrong check', checks: '{n} wrong checks', whistle: '{n} whistle', whistles: '{n} whistles' },
   buttons: {
-    check: 'Check {who}', checksLeft: '{checks} left', near: 'Walk to {who}', nearIn: 'In the {coach}', coming: 'Walking to {who}', far: 'Nobody to walk to', early: 'First check in {sec} s', earlyWhy: 'Tap a rider to walk to them', checking: 'Checking {who}', checkingWhy: 'You stay close by yourself', none: 'No checks left',
-    fake: 'Fake a hiccup', fakeWhy: 'Only once. It fools the TT', stamp: 'Go and stamp', stampIn: 'In the {coach}, +{pay}', stampNext: 'Done here. Next: {coach}', stampShut: '{coach}: shut for {sec} s', stamped: 'All {n} coaches stamped', stand: 'Stand still', standing: 'Stamping your card',
+    check: 'Check {who}', checksLeft: '{checks} left', near: 'Walk to {who}', nearIn: 'In the {coach}', coming: 'Walking to {who}', far: 'Nobody to walk to', early: 'First check in {sec} s', earlyWhy: 'Tap a rider to walk to them', shown: 'Has shown you a ticket', checking: 'Checking {who}', checkingWhy: 'You stay close by yourself', none: 'No checks left',
+    fake: 'Fake a hiccup', fakeWhy: 'Once. The TT must be near', stamp: 'Go and stamp', stampSmall: 'Stamp', stampIn: 'In the {coach}, +{pay}', stampNext: 'Done here. Next: {coach}', stampShut: '{coach}: shut for {sec} s', stamped: 'All {n} coaches stamped', stand: 'Stand still', standing: 'Stamping your card',
     block: 'Block the door', blockTo: 'To the {coach}', blockSoon: 'Next block in {sec} s',
-    whistle: 'Whistle', whistleWhy: 'Shuts the doors of this coach', bolt: 'Bolt', tip: 'Snitch', tipWhy: 'Tell the TT who has no ticket', give: 'Give my ticket', giveTo: 'To {who}', run: 'Bolt now', runWhy: 'Run: no check can catch you for {sec} s', off: 'Run away', offWhy: 'Get away from the TT',
+    whistle: 'Whistle', whistleWhy: 'Shuts the doors of this coach', bolt: 'Bolt', tip: 'Snitch', tipWhy: 'Tell the TT who has no ticket', tipSell: 'Or sell one out: +{samosa}', give: 'Give my ticket', giveTo: 'To {who}', run: 'Bolt now', runWhy: 'Run: no check can catch you for {sec} s', off: 'Run away', offWhy: 'Get away from the TT',
   },
   hints: [
     { id: 'wrong', text: 'That check is gone. Watch a little longer before the next one.' },
@@ -780,17 +782,17 @@ export const TICKETLESS = freeze({
   ],
   labels: { hic: 'HIC!', thunk: 'THUNK!', bolt: 'Bolt!', caught: 'CAUGHT!', times: 'Hic x{n}', whistle: 'SEETI!', bare: 'Has no ticket' },
   events: {
-    ask: 'Ticket dikhaiye!', ring: 'The TT checks {who}', ringYou: 'Ticket dikhaiye! Run away, or bolt.', ran: '{who} got away from the TT', ranTT: '{who} got away. No check is spent.', ranYou: 'You got away from the TT', whyBolt: '{who} bolted. That works once a round.', whyRan: '{who} walked out of reach. No check is spent.', whyShut: 'The door was shut between you and {who}. No check is spent.', farTT: '{who} is still too far. Stay close and press again.', bolted: '{who} bolts!', boltYou: 'You run! No check can catch you for {sec} s.',
-    hicYou: 'HIC! The TT heard you.', hicFar: 'HIC! The TT is too far away to hear you.', hicWho: 'HIC! {who}, in the {coach}.', hicNext: 'HIC! Somebody in the {coach}.', goThere: 'Tap to go there.',
-    valid: 'Valid ticket. Happy journey.', validTT: '{who} has a ticket. That check is spent.', validYou: 'The TT found your ticket. One check less!', caught: '{who} is caught: no ticket', caughtYou: 'Pakde gaye! You are caught. Pick your excuse.', excuse: '{who}: “{text}”',
-    whistle: 'SEETI! The doors of the {coach} are shut.', block: '{who} blocks a door against the TT', blockYou: 'You hold the door for {sec} seconds', stampYou: 'THUNK! +{pay} chillar. Stamps {have} of {n} coaches.', safe: 'Bach gaye! {n} stamps: you are safe.', flash: 'Somebody has just stamped in the {coach}',
+    ask: 'Ticket dikhaiye!', ring: 'The TT checks {who}', ringYou: 'Ticket dikhaiye! Run away, or bolt.', ringTicket: 'You have a ticket. Stay, let the TT waste a check.', ran: '{who} got away from the TT', ranTT: '{who} got away. No check is spent.', ranYou: 'You got away from the TT', whyBolt: '{who} bolted. That works once a round.', whyRan: '{who} walked out of reach. No check is spent.', whyShut: 'The door was shut between you and {who}. No check is spent.', farTT: '{who} is still too far. Stay close and press again.', bolted: '{who} bolts!', boltYou: 'You run! No check can catch you for {sec} s.',
+    hicYou: 'HIC! The TT heard it: your tally is {n}.', hicBeside: 'HIC! The TT is next door and heard it, but not who.', hicFar: 'HIC! The TT is not near: nobody heard.', hicWho: 'HIC! {who}, in the {coach}.', hicNext: 'HIC! Somebody in the {coach}.', goThere: 'Tap to go there.',
+    valid: 'Valid ticket. Happy journey.', validTT: '{who} has a ticket. That check is spent.', validPass: '{who} has a ticket now: a friend passed it over.', validStamps: '{who} has a ticket now: earned with {n} stamps.', validEither: '{who} has a ticket now: from a friend, or from {n} stamps.', validYou: 'The TT found your ticket. One check less!', caught: '{who} is caught: no ticket', caughtYou: 'Pakde gaye! You are caught. Pick your excuse.', excuse: '{who}: “{text}”',
+    whistle: 'SEETI! The doors of the {coach} are shut.', block: '{who} blocks a door against the TT', blockYou: 'You hold the door to the {coach} for {sec} s', stampYou: 'THUNK! +{pay} chillar. Stamps {have} of {n} coaches.', safe: 'Bach gaye! {n} stamps: you are safe.', flash: 'Somebody has just stamped in the {coach}',
     tip: 'Somebody snitched on {who}, now in the {coach}.', tipFar: 'Somebody snitched on {who}.', tipped: 'You snitched on {who}. The TT knows it now.', tt: '{who} wears the TT cap now', left: '{who} has left the round', out: 'You are out of this round',
     pass: 'A ticket changed hands in the {coach}.', gave: 'You gave your ticket to {who}. Now YOU hiccup.', got: 'A friend gave you a ticket. You are out of danger.',
     staff: 'Staff only during Ticketless', shut: 'The TT whistled: this door is shut for {sec} s', blocked: '{who} holds this door shut',
   },
   excuseCard: { title: 'Pakde gaye! Pick your excuse.', note: 'The whole train hears it.' },
   tip: { title: 'Snitch on a rider', text: 'Once a round. If the TT then catches them, you get +{samosa} for a samosa, but not the +{team} of the team.', none: 'Nobody is left to snitch on.', no: 'Keep quiet' },
-  help: { title: 'Ticketless', lines: ['Riders with no ticket hiccup. Riders see a blue drop on them, the TT does not.', 'A ticket holder can fake one hiccup, or give the ticket away.', 'Stamps in {n} different coaches make you safe. Each pays +{pay}.', 'When the TT checks you: run away or bolt before the ring closes.', 'One ticketless rider gets away: +{team} for every rider.'], leave: 'Leave the round', back: 'Back to the round', close: 'Close' },
+  help: { title: 'Ticketless', lines: ['Riders with no ticket hiccup. Riders see a blue drop on them, the TT does not.', 'A ticket holder can fake one hiccup, or give the ticket away.', 'Stamps in {n} different coaches make you safe. Each pays +{pay}.', 'When the TT checks you: run away or bolt before the ring closes.', 'With a ticket, or caught: block a door against the TT.', 'One ticketless rider gets away: +{team} for every rider.'], leave: 'Leave the round', back: 'Back to the round', close: 'Close' },
   excuses: [
     { id: 'chai', text: 'Ticket chai mein gir gaya. It fell in the chai!' }, { id: 'pant', text: 'My ticket is in the other pant.' }, { id: 'mummy', text: 'Mummy has the ticket. Mummy is at home.' }, { id: 'drop', text: 'I am only here to drop my friend.' },
     { id: 'phone', text: 'Phone is at 1%. Ticket is at 0%.' }, { id: 'platform', text: 'This is not the platform?' }, { id: 'asleep', text: 'I was asleep when I boarded.' }, { id: 'waitlist', text: 'The ticket is waitlisted. So am I, emotionally.' },
@@ -800,7 +802,7 @@ export const TICKETLESS = freeze({
   calls: [{ id: 'notme', text: 'Not me!' }, { id: 'thatone', text: 'That one!' }, { id: 'help', text: 'Help!' }, { id: 'ttaagaya', text: 'TT aa gaya!' }], // not used yet
   sum: {
     title: 'Round {n} of {of} is over', last: 'The match is over',
-    why: { none: 'No ticketless rider is left to catch.', checks: 'The TT has no checks left.', time: 'Time is up.', left: 'Too few players are left.' },
+    why: { caught: 'All riders without a ticket are caught.', safe: 'All riders without a ticket are safe now.', none: 'Nobody is left to catch: caught or safe.', checks: 'The TT has made the last wrong check.', time: 'Time is up.', left: 'Too few riders are left.' }, whyPass: '{who} gave a ticket away with {n} stamps: safe at once.', whyGave: 'You gave your ticket away with {n} stamps: safe at once.', by: { caught: 'The last one was {who}.', stamps: 'The last stamp was from {who}.', left: '{who} has left.' }, byYou: { caught: 'You were the last one.', stamps: 'The last stamp was yours.' }, buys: 'Chillar buys chai and samosa: tap Order.',
     yours: 'Your round', got: '{n} chillar', bare: 'Who had no ticket', fate: { caught: 'Caught', safe: 'Earned a ticket with stamps', free: 'Never caught', left: 'Left the round', given: 'Got a ticket from a friend' },
     passes: 'Tickets given', pass: '{who} gave a ticket to {whom}.',
     tips: 'Tips', informer: '{who} gave {whom} away with a secret tip. Informer!', decoy: '{who} pointed the TT at {whom}, who had a ticket. Decoy!', none: '{who} pointed the TT at {whom}, who was not caught.',

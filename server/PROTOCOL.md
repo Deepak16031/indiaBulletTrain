@@ -70,14 +70,15 @@ A place is forgotten when its rider's socket closes (`leave` says so), also afte
 
 The hiccup game (private parties and the solo coach). Its messages are the engine's, all of type `tl`; the host treats them like any other. The reference, with every field, is the comment at the top of `src/party/ticketless-shared.js`; `reduce()` there keeps a browser's copy of the round. The engine's version stays 1: an older page ignores `tl`, and a page that finds no key `tl` in `welcome` is on an older server and does not offer the game.
 
-**Browser to engine**, `{ t: "tl", do, ... }`: `start`; `join { on }`, `again { on }`; `quit`; riders: `hic`, `stamp { coach }`, `tip { seat }`, `bolt`, `pass { seat, d }` (the ticket to somebody without one, once), and once caught `block { gate }`, `excuse { pick }`; the TT: `check { seat, d }` (`d`: the distance on the TT's screen: it counts), `whistle { coach }`; the TT or the rider in the ring: `off`. (`call` is kept for later and answered `what`.)
+**Browser to engine**, `{ t: "tl", do, ... }`: `start`; `join { on }`, `again { on }`; `quit`; riders: `hic`, `stamp { coach }`, `tip { seat }`, `bolt`, `pass { seat, d }` (the ticket to somebody without one, once), `block { gate }` for who is caught or has a ticket, and once caught `excuse { pick }`; the TT: `check { seat, d }` (`d`: the distance on the TT's screen: it counts), `whistle { coach }`; the TT or the rider in the ring: `off`. (`call` is kept for later and answered `what`.)
 
 **Engine to browsers**, `{ t: "tl", ev, ... }`:
 
 | To | `ev` |
 |---|---|
-| everybody aboard | `open`, `play`, `sum` `{ tl }`: a phase begins, with the whole public round. `in { in }`, `left { seat }`, `tt { tt }`, `over`. `hic { seat }`, the same bytes real or fake. `go { seat, x0, z0, x, z, v, at, to }`: a simulated player walks. `ring { seat, until }`, then `off { seat, why }` (`ran`, `bolt`, `door` or `left`; it says nothing about tickets), `valid { seat }` or `caught { seat, line }`. `excuse { seat, pick }`, `bolt { seat, until }`, `whistle { coach, until }`, `block { seat, gate, until }` |
+| everybody aboard | `open`, `play`, `sum` `{ tl }`: a phase begins, with the whole public round. `in { in }`, `left { seat }`, `tt { tt }`, `over`. `hic { seat }`, the same bytes real or fake. `go { seat, x0, z0, x, z, v, at, to }`: a simulated player walks. `ring { seat, until }`, then `off { seat, why }` (`ran`, `bolt`, `door` or `left`; it says nothing about tickets), `valid { seat }` or `caught { seat, line }`. `excuse { seat, pick }`, `bolt { seat, until }`, `whistle { coach, until }`, `block { seat, gate, until }` (`seat: null` while its holder is not caught: that one has a ticket; the holder alone gets it again with the seat) |
 | the riders of the round | `stamp { seat, coach }` |
+| one rider | `paid { seat, n }`: whom you pointed at is caught |
 | everybody in that coach, and the TT | `pass { coach }`: a ticket changed hands there. No names before the summary |
 | one player | `you { you }`: their own part, always whole; only a rider's says who has no ticket. `flash { coach }`: to the TT |
 

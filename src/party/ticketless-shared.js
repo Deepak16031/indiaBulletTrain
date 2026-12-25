@@ -18,9 +18,9 @@
 //   check    seat, d         TT: that rider is within CHECK_D on the TT's screen; d = the metres there. They count; without them the engine's estimate does. `early` while that rider bolts
 //   off                      TT or the rider in the ring: they are more than BREAK_D apart. `far` while the engine is sure that they are not: the page asks again
 //   whistle  coach: 3..5     TT, WHISTLES times: the coach the TT stands in
-//   block    gate: 3 | 4     caught rider, every BLOCK_GAP s: a door of the coach they stand in
+//   block    gate: 3 | 4     a rider who is caught or has a ticket (the safe ones too), every BLOCK_GAP s: a door of the coach they stand in
 //   excuse   pick: id        caught rider: one of you.excuses.ids, before you.excuses.until (else the first one is taken)
-//   pass     seat, d         uncaught ticket holder (not one who earned it with stamps), once: that rider without a ticket, within PASS_D, gets the ticket; d as in `check`
+//   pass     seat, d         uncaught ticket holder (not one who earned it with stamps), once: that rider without a ticket, within PASS_D, gets the ticket; d as in `check`. `busy` while the TT checks that rider: too late
 //   Kept for later, answered `what` now: call { line } (the one-tap lines)
 //
 // ===================================================================================================== the public body      welcome.tl, open.tl, play.tl, sum.tl
@@ -37,11 +37,12 @@
 //                            At the start of 'play' from = target: walk the figure there from wherever it is
 //     ring: null | { seat, until },          a check is closing on that rider
 //     shut: null | { coach, until },         the whistle: both doors of that coach are shut for every player, bolting or not
-//     block: { [gate]: { seat, until } },    doors that are shut for the TT only, and who holds them
+//     block: { [gate]: { seat | null, until } },    doors that are shut for the TT only, and who holds them. null: somebody who is not caught. They have a ticket, so nobody is told who it is
 //     bolts: { [seat]: until },              who runs at double speed
 //     sum?: summary }        only in 'sum'
 // shut, block and bolts may be over: compare `until` with the clock.
-//   summary = { why: 'none' | 'checks' | 'time' | 'left',      no W.T. left | the TT has no checks left | time is up | too few are left
+//   summary = { why: 'caught' | 'safe' | 'none' | 'checks' | 'time' | 'left',      nobody is left to hunt: all caught | all safe with three stamps | some caught, the others safe. Or: the TT has no wrong check left | time is up | too few are left
+//     by: null | { seat, how: 'caught' | 'stamps' | 'pass' | 'left' },      for 'caught', 'safe', 'none' (and 'left'): the last one, and how: caught | the third stamp | gave the ticket away with three stamps, and was safe at once | went
 //     fates: [{ seat, fate: 'caught' | 'safe' | 'free' | 'left' | 'given', stamps: n, bolt: bool }],     whoever was without a ticket. safe: 3 stamps. free: never caught. given: got one from a friend
 //     passes: [{ from, to }],                tickets that changed hands
 //     tips: [{ from, to, kind: 'informer' | 'decoy' | 'none', end, secs }],    informer: `to` was caught after it, however long that took. decoy: `to` had a ticket then, and was not caught. none: `to` had no ticket then, and was not caught
@@ -64,12 +65,12 @@
 //   go       { seat, x0, z0, x, z, v, at, to }     a simulated player walks: a leg
 //   ring     { seat, until }                       "Ticket dikhaiye!"      then one of:
 //     off    { seat, why: 'ran' | 'bolt' | 'door' | 'left' }     no check was spent. ran: out of reach. door: out of reach, and a door between them is shut for the TT. Says nothing about tickets: simulated riders do each of them as often with one as without
-//     valid  { seat }                              "Valid ticket. Happy journey."
+//     valid  { seat }                              one check spent. "Valid ticket. Happy journey."
 //     caught { seat, line }                        line: a caught line id
 //   excuse   { seat, pick }
 //   bolt     { seat, until }
 //   whistle  { coach, until }
-//   block    { seat, gate, until }
+//   block    { seat | null, gate, until }          null: a rider who is not caught (see above). They themselves get the same once more with their own seat
 // ---- to the riders of the round, never to the TT or to spectators
 //   stamp    { seat, coach }                       THUNK
 // ---- to everybody who is in that coach, and to the TT wherever they are
@@ -79,8 +80,9 @@
 //     rider: { role: 'rider', ticket: bool | null (FOREHEAD), safe: bool, wt: [seat], fakes: n, stamps: [coach], last: coach | null, tip: bool, bolt: bool, pass: bool, caught: bool,
 //              blockAt: sec | null, excuses: null | { ids: [id, id, id], until } }
 //            safe: earned the ticket with stamps ("Bach gaye!"), no fake then. wt: who has no ticket now and is not caught, yourself included. stamps: the coaches stamped this round; they stay with the person when a ticket changes hands. last: the latest of them.
-//            tip, bolt, pass: still to be used. blockAt: caught riders, the next block is possible from then on
-//     tt:    { role: 'tt', checks: n, whistles: n, tips: [{ coach: 3..5 | null, seat }] }      what is left; tips never say from whom
+//            tip, bolt, pass: still to be used. blockAt: riders who are caught or have a ticket, the next block is possible from then on; null: may not block
+//     tt:    { role: 'tt', checks: n (only a check that finds a ticket is spent), whistles: n, tips: [{ coach: 3..5 | null, seat }] }      what is left; tips never say from whom
+//   paid     { seat, n }                           to who tipped: that rider has been caught. n chillar, paid at 'sum'
 //   flash    { coach }                             to the TT: somebody stamped in that coach. Flash it for FLASH s
 // ---- other messages
 //   wallet   why 'ticketless': once a round, at 'sum'. The +2 of a stamp is a promise until then
@@ -114,7 +116,7 @@ export const PASS = true, FOREHEAD = false, TEAM_BONUS = true;
 export const JOIN = 8, ROUND = 100, SUM = 30, HOLD = 10;            // the card; a round at most; the summary; no check so long at the start
 export const HIC_MIN = 6, HIC_MEAN = 14, HIC_MAX = 34;              // between two hiccups of a W.T.
 export const RING = 1.2, RING_LAG = .25;                            // a check closes; what the engine waits longer for an `off` on its way
-export const STAMP_SEC = 2, STAMP_GAP = 4, FLASH = 3;               // to stand on the machine; between two stamps of one rider; on the TT's plan
+export const STAMP_SEC = 3, STAMP_GAP = 4, FLASH = 3;               // to stand on the machine; between two stamps of one rider; on the TT's plan
 export const BOLT = 3, SHUT = 6, BLOCK = 3, BLOCK_GAP = 10, EXCUSE = 4, AWAY = 10, CALL_GAP = 3;
 export const GIVER_HIC = [6, 14];                                   // who has given the ticket away starts to hiccup
 export const LATE = 130;                                            // no start so shortly before the arrival
