@@ -51,6 +51,19 @@ const H = (env, u) => L.hooksOn(env, new URL(u));
 ok('test hooks need the variable AND this computer', H({ TEST_HOOKS: '1' }, 'http://127.0.0.1:8787/x') && H({ TEST_HOOKS: '1' }, 'http://localhost:8787/x') && !H({ TEST_HOOKS: '1' }, 'https://indiabullettrain.deepak16031.workers.dev/x') && !H({}, 'http://127.0.0.1:8787/x') && !H({ TEST_HOOKS: 'on' }, 'http://localhost/x') && !H({ TEST_HOOKS: '1' }, 'http://localhost.evil.example/x'));
 ok('test options are numbers within bounds', JSON.stringify(L.testOpts(new URLSearchParams('skew=5000&save=2&cap=3&addr=a.b&linger=x&hello=-1&boards='))) === '{"skew":5000,"save":2,"cap":3,"addr":"a.b"}');
 
+// --- riders on the floor ---
+{
+  const mv = L.moveOf, good = { t: 'mv', x: 1.234, z: -7.891, r: 1, a: 'walk', s: -1 }, J = JSON.stringify;
+  ok('mv: a good one is rounded to 2 decimals and carries nothing else', J(mv({ ...good, seat: 5, pid: 'x', extra: 'y' })) === '{"x":1.23,"z":-7.89,"r":1,"a":"walk","s":-1}');
+  ok('mv: a point off the floor is brought back to its edge', J([mv({ ...good, x: 99, z: -99 }), mv({ ...good, x: -1e308, z: 1e308 })].map(p => [p.x, p.z])) === '[[2.4,-12.2],[-2.4,12.2]]');
+  ok('mv: the facing is wrapped into -PI..PI', [7, -7, 100, 1e300, -Math.PI, Math.PI, 3 * Math.PI].every(r => Math.abs(mv({ ...good, r }).r) <= Math.PI) && mv({ ...good, r: 2 * Math.PI + .5 }).r === .5 && mv({ ...good, r: -4 }).r === 2.28);
+  ok('mv: values that are no use drop the message', [{ x: '1' }, { x: NaN }, { z: Infinity }, { z: null }, { r: undefined }, { r: {} }, { a: 'fly' }, { a: 1 }, { a: ['walk'] }, { s: 64 }, { s: -2 }, { s: 1.5 }, { s: '3' }, { s: undefined }].every(x => mv({ ...good, ...x }) === null) && mv(null) === null && mv({}) === null);
+  ok('mv: every way of going and every seat number passes', ['walk', 'stand', 'sit', 'run'].every(a => mv({ ...good, a })) && [-1, 0, 63].every(s => mv({ ...good, s })?.s === s));
+  ok('em: the eight gestures and nothing else', ['wave', 'yes', 'no', 'jump', 'dance', 'clap', 'cheers', 'sit'].every(k => L.gestureOf({ k }) === k) && ['', 'kick', 'constructor', 1, null, undefined, ['wave']].every(k => L.gestureOf({ k }) === null) && L.gestureOf(null) === null);
+  const count = lim => { const b = {}; let n = 0; for (let i = 0; i < 50; i++) if (L.take(b, 1000, lim)) n++; const burst = n; for (let i = 0; i < 50; i++) if (L.take(b, 2000, lim)) n++; return [burst, n - burst].join(); };
+  ok('mv: a burst of 8 then 5 a second; em: 3 then 1', count(L.MOVES) === '8,5' && count(L.EMOTES) === '3,1');
+}
+
 // --- the stand-in engine keeps the real one's promises that the host relies on ---
 {
   const run = seed => { const st = E.create({ seed, dep, kind: 'pvt', cap: 3, voice: true }), log = []; let s2 = st, t = dep + 10; const ev = e => { log.push(JSON.stringify(E.apply(s2, e, t))); s2 = JSON.parse(JSON.stringify(s2)); t += 1.5; };
