@@ -6,6 +6,8 @@ import { makeSession } from './session.js';
 import { makeTalk } from './talk.js';
 import { makeParty } from './party.js';
 import { makeCalls } from './calls.js';
+import { makeStatue } from './statue.js';
+import { nameOf, BOTS, find } from './content.js';
 import { showCode } from './id.js';
 import { NAMES } from '../ui/names.js';
 let one = null;
@@ -27,11 +29,11 @@ async function build(ctx, api, { table }) {
   const host = {
     aboard: () => crowd,
     async view(v) { want = v; if (!seat) return; /* nobody aboard: the rider's own train is left alone */ const T = await ride(); if (!T || !seat) return; if (v === 'cab') return api.mode('cab'); if (v === 'outside') return api.mode('chase'); loadCoach(); api.mode('window'); },
-    toast: t => api.toast?.(t), sound: k => api.sound?.(k), souvenir: () => api.souvenir(), narrow: () => innerWidth < 760,
+    toast: t => api.toast?.(t), sound: k => api.sound?.(k), dance: on => api.dance?.(on), souvenir: () => api.souvenir(), narrow: () => innerWidth < 760,
     async share(o) { try { if (navigator.share) { await navigator.share(o); return 'shared'; } } catch (e) { if (e?.name === 'AbortError') return 'no'; } try { await navigator.clipboard.writeText(o.url || o.text); api.toast?.('Link copied'); return 'copied'; } catch { return 'no'; } },
     train() { const T = ctx.train, n = T?.next?.(); return { kmh: T ? Math.round(T.v * 3.6) : 0, next: n ? { id: n.id, name: NAMES[n.id]?.en || n.id, eta: T.live ? T.eta : null, d: n.d } : null, dwell: T?.dwell || 0 }; },
   };
-  const calls = makeCalls({ session, host, stage }), party = makeParty({ session, host, stage, talk, mount: ui, calls });
+  const calls = makeCalls({ session, host, stage }), game = makeStatue({ session, host, coach: () => coach, nameOf: s => { const p = st.seats.find(q => q.seat === s); return !p ? '' : p.sim ? find(BOTS, p.bot)?.name || 'a passenger' : p.name?.text || nameOf(p.name?.title, p.name?.tag); } }), party = makeParty({ session, host, stage, talk, mount: ui, calls, game });
   party.on?.('open', () => { if (!seat) count(); });
   party.on?.('close', () => { if (!seat && location.hash.startsWith('#party')) address(''); });
   // ---- boarding and leaving
@@ -49,5 +51,5 @@ async function build(ctx, api, { table }) {
   session.on('stamp', () => { api.sound?.('stamp'); if (seat) stage.act('stamp', seat); });
   let acc = 0, sign = 1;
   return { session, talk, get aboard() { return !!seat; }, open: code => party.open(code), close() { party.close(); },
-    update(dt) { party.update?.(dt); calls.update?.(dt); coach?.update?.(dt); if (!seat) return; acc += dt; sign += dt; if (sign > 1 && coach) { sign = 0; const T = ctx.train, n = T?.next?.(), e = n && T.live ? T.eta : null; coach.sign({ line: T?.dwell > 0 && n ? NAMES[n.id]?.en || 'Line 508' : n ? `Next: ${NAMES[n.id]?.en || n.id}` : 'Line 508', small: `${Math.round((T?.v || 0) * 3.6)} km/h`, at: T ? T.s / ctx.line.length : 0, e }); } if (acc > .1 && talk.listening) { acc = 0; for (const [s, p] of talk.peers) stage.speak(s, p.speaking ? Math.max(.25, p.level) : 0); stage.speak(seat, talk.speaking ? Math.max(.25, talk.level) : 0); } } };
+    update(dt) { party.update?.(dt); calls.update?.(dt); coach?.update?.(dt); game.update(dt); if (!seat) return; acc += dt; sign += dt; if (sign > 1 && coach) { sign = 0; const T = ctx.train, n = T?.next?.(), e = n && T.live ? T.eta : null; coach.sign({ line: T?.dwell > 0 && n ? NAMES[n.id]?.en || 'Line 508' : n ? `Next: ${NAMES[n.id]?.en || n.id}` : 'Line 508', small: `${Math.round((T?.v || 0) * 3.6)} km/h`, at: T ? T.s / ctx.line.length : 0, e }); } if (acc > .1 && talk.listening) { acc = 0; for (const [s, p] of talk.peers) stage.speak(s, p.speaking ? Math.max(.25, p.level) : 0); stage.speak(seat, talk.speaking ? Math.max(.25, talk.level) : 0); } } };
 }

@@ -286,3 +286,15 @@
 .pt-riders li{padding:0!important}#ui .pt-riders button{display:flex;gap:10px;align-items:baseline;width:100%;min-height:44px;padding:9px 8px 5px;text-align:left;color:inherit}
 @media (max-width:759px){#ui .pt-purse{padding:2px 9px 0}.pt-purse span,.pt-inv span{display:none}#ui .pt .pt-leave{padding:1px 11px 0}}
 .pt-plate{flex-shrink:1!important;min-width:0;overflow:hidden}
+
+/* ---- Statue! a signal lamp, one word, and one big button */
+.pt-game{grid-row:3;justify-self:center;margin:8px 12px 0;display:flex;align-items:center;gap:14px;padding:9px 10px 9px 14px;border-radius:12px;background:var(--pt-glass);pointer-events:auto;max-width:calc(100% - 24px);animation:pt-in .22s var(--ease)}
+.pt-game[hidden]{display:none}.pt-game>div{min-width:0;padding-right:6px}
+#ui .pt-game b{display:block;font-size:25px;line-height:1.05;font-weight:700}.pt-game span{font-size:14px;line-height:1.3;color:var(--ink2);font-variant-numeric:tabular-nums}
+.pt-lamp{flex:none;width:34px;height:34px;border-radius:50%;background:var(--board)}
+.pt-game[data-k=green] .pt-lamp{background:#38d47c}.pt-game[data-k=red] .pt-lamp,.pt-game[data-k=out] .pt-lamp{background:#ff4b3a}
+.pt-game[data-k=red]{background:#b3241a}.pt-game[data-k=red] span{color:#fff}.pt-game[data-k=red] .pt-lamp{background:#fff}
+#ui .pt-dance{min-height:68px;border-radius:14px;background:#38d47c;color:#04140b;font-size:21px;font-weight:700;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .12s var(--ease)}
+#ui .pt-dance.held{transform:scale(.97);background:#8af0b4}#ui .pt-dance[data-k=red]{background:#ff4b3a;color:#fff}#ui .pt-dance[hidden]{display:none}
+.pt-hud:has(.pt-dance:not([hidden])) :is(.pt-stick,.pt-moves){display:none!important}
+.pt-hud:has(.pt-game:not([hidden])) .pt-tip{display:none}

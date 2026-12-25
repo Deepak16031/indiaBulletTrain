@@ -71,6 +71,9 @@ export function makeAudio(ctx) {
   // the party train: somebody in the coach is talking, so the train steps back (k 0..1); and the small sounds of the game
   const duck = k => { if (A && N.duck) set(N.duck.gain, 1 - .78 * Math.min(1, Math.max(0, k)), k > .3 ? .06 : .35); };
   const PLAY = { horn, chime, stamp: () => shot([[0, .09, .1, 196, 98], [0, .05, .05, 587.3]], 'triangle', 900), coin: () => shot([[0, .22, .04, 1975.5], [.06, .3, .035, 2349.3]], 'sine', 7000) }, play = kind => { if (on && !document.hidden) PLAY[kind]?.(); };
+  // the party's dance on the rug (party/statue.js): a garba in six, on the same scale. It stops dead when the signal turns red, and that silence is the game
+  let D6 = null; const RIFF = [5, 7, 8, 7, 5, 6, 5, 3, 5, 2, 3, 4]; function dance(on_) { if (!A || !ready) return; if (on_ && on) { N.dance ||= gain(0, N.out); N.dance.gain.cancelScheduledValues(A.currentTime); N.dance.gain.setTargetAtTime(1, A.currentTime, .01); D6 = { n: 0, at: A.currentTime + .05 }; set(N.play.gain, .12, .05); } else if (N.dance) { D6 = null; N.dance.gain.setTargetAtTime(0, A.currentTime, .012); set(N.play.gain, 1, 1.2); } }
+  const garba = now => { for (; D6.at < now + .25; D6.n++, D6.at += .138) { const i = D6.n % 12, t = D6.at, r = i % 6; if (r === 0 || r === 3) { hit(B.bar, r ? .75 : .5, t, r ? .2 : .3, N.dance, r ? .95 : .72); if (!phone) hit(B.thump, r ? 1.2 : .9, t, .3, N.dance); } if (r === 2 || r === 5) hit(B.bar, 4, t, .09, N.dance); if (r === 4) hit(B.bar, 1.5, t, .1, N.dance); if (D6.n % 24 < 21 && (r !== 1 || i > 6)) string(RIFF[i] + (D6.n % 48 > 23 ? 1 : 0), t, r ? .1 : .16, N.dance); } };
   // the party's microphone: true just before it is asked for, false once it is closed
   const record = k => { k = !!k; if (k !== rec) { rec = k; session(); } };
   // ---- the track as a piano roll: step n (10 m) sounds at time t, gap = seconds to the next step, k = speed 0..1
@@ -85,9 +88,9 @@ export function makeAudio(ctx) {
   // three gears of the motor: [from m/s, m/s for each note, first degree]
   const GEARS = [[0, 1.3, -2], [10.4, 2.6, 0], [31.2, 6, 1]];
   const S = { at: 0, ph: 0, n: null, note: null, slow: 0, calm: 0, verse: 0, drop: 0, ride: false, tun: false, run: 0 };
-  return { record, get on() { return on; }, chime, horn, ting, start, duck, play,
+  return { record, get on() { return on; }, chime, horn, ting, start, duck, play, dance,
     async toggle(keep = true) { on = !on; if (keep) try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { } session(); if (on) { S.calm = 0; arm(); if (!A) build(); await A.resume(); set(N.out.gain, .8, .5); } else if (A) { set(N.out.gain, 0, .12); setTimeout(() => { if (!on) A.suspend(); }, 600); } return on; },
-    update() { if (!on || !A || !ready || A.state !== 'running') return; const D = ctx.director, T = ctx.train, now = A.currentTime, dt = Math.min(.5, now - S.at), ride = D.mode !== 'orbit' && !!T, v = ride ? T.v : 0, k = Math.min(1, v / 78), tun = !!(ride && ctx.under), wetDay = ctx.env.weather === 'monsoon' && !tun && (ride || (D.alt || 1000) < 9000); S.at = now;
+    update() { if (!on || !A || !ready || A.state !== 'running') return; const D = ctx.director, T = ctx.train, now = (D6 && garba(A.currentTime), A.currentTime), dt = Math.min(.5, now - S.at), ride = D.mode !== 'orbit' && !!T, v = ride ? T.v : 0, k = Math.min(1, v / 78), tun = !!(ride && ctx.under), wetDay = ctx.env.weather === 'monsoon' && !tun && (ride || (D.alt || 1000) < 9000); S.at = now;
       if (ride && !S.ride || want) { want = false; chime(); S.calm = Math.max(S.calm, now + 6); } S.ride = ride;
       if (v > 2.5) { const at = T.s * T.dir / 10, off = at - S.ph; if (S.n === null || T.warp === 1 && Math.abs(off) > 3) { S.ph = at; S.n = Math.ceil(at); } else S.ph += v * dt / 10 + (T.warp === 1 ? off * dt * .3 : 0); // counted on the sound's own clock, so that an uneven picture cannot make the beat uneven
         for (let t; (t = now + (S.n - S.ph) * 10 / v) < now + .3; S.n++) if (t > now + .002) step(S.n, t, 10 / v, k, tun); S.calm = Math.max(S.calm, now + 4); }

@@ -87,7 +87,7 @@ function keyed(box, items, key, make, paint) {
 let css = null; // resolves when the stylesheet is there: nothing is shown before, or the card would flash unstyled
 const styles = () => css ||= new Promise(done => { const l = h('link', { rel: 'stylesheet', href: new URL('./party.css', import.meta.url).href, onload: done, onerror: done }); document.head.append(l); });
 
-export function makeParty({ session: S, host, stage = null, talk = null, mount, calls = null }) {
+export function makeParty({ session: S, host, stage = null, talk = null, mount, calls = null, game }) {
   const ready = styles();
   const st = S.state, table = makeTimetable(ROUTE.stations), L = new Map(), still = matchMedia('(prefers-reduced-motion:reduce)');
   const emit = t => { for (const f of L.get(t) || []) f(); };
@@ -258,7 +258,7 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
   const oText = h('p'), oDoes = h('p', { class: 'pt-small' }), oBar = h('i'), offer = h('div', { class: 'pt-offer', role: 'group', 'aria-label': WELCOME.shift.up, hidden: true }, h('div', { class: 'pt-time', 'aria-hidden': true }, oBar), h('b', { text: WELCOME.shift.up }), oText, oDoes, h('div', { class: 'pt-two' }, btn(T.pass, () => S.send({ t: 'hand', role: null })), btn(T.up, () => S.send({ t: 'accept' }), 'main'))); let offerId = '';
   function paintOffer() { const o = st.status === 'aboard' && st.you?.offer, id = o && o.until > S.now() ? `${o.role}${o.until}` : ''; if (id === offerId) return; offerId = id; show(offer, id); if (!id) return; const role = roleOf(o.role); setText(oText, fill(WELCOME.shift.offer, { role })); setText(oDoes, find(ROLES, o.role).does); speak(`${WELCOME.shift.up}. ${fill(WELCOME.shift.offer, { role })}`, 5);
     const left = Math.max(.1, o.until - S.now()); oBar.getAnimations?.().forEach(a => a.cancel()); oBar.animate([{ transform: `scaleX(${Math.min(1, left / OFFER_TTL)})` }, { transform: 'scaleX(0)' }], { duration: left * 1000, fill: 'forwards', easing: still.matches ? 'steps(10)' : 'linear' }); floor(); }
-  const foot = h('div', { class: 'pt-foot' }, vBar, offer, calls?.root, moves, dock), hud = h('div', { class: 'pt-hud inside', hidden: true }, tags, top, line, stampEl, stick, foot);
+  const foot = h('div', { class: 'pt-foot' }, vBar, offer, calls?.root, game?.pad, moves, dock), hud = h('div', { class: 'pt-hud inside', hidden: true }, tags, top, line, game?.banner, stampEl, stick, foot);
   // something with a clock on it has arrived: a sheet must not hide it, unless the rider is typing
   function floor() { if (panel && !panel.mid && !(document.activeElement?.tagName === 'INPUT' && sheetEl.contains(document.activeElement))) hide(false); }
 
