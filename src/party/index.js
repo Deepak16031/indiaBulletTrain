@@ -42,8 +42,13 @@ async function build(ctx, api, { table }) {
     // a very slow device: the coach is there and the way has taken long enough, so the view is put inside at once
     cut() { if (D.mode === (want === 'cab' ? 'cab' : 'window') && (want === 'cab' || lost || coach?.root.visible)) D.blend = 1; },
     toast: t => api.toast?.(t), sound: (k, vol) => api.sound?.(k, vol), dance: on => api.dance?.(on), souvenir: () => api.souvenir(), narrow: () => innerWidth < 760,
-    // there is always an answer to see: the phone's own share sheet, "Link copied", or the link itself
-    async share(o) { const url = o.url || o.text, tell = t => { if (st.you) party.note(t); else api.toast?.(t); }; try { if (navigator.share) { await navigator.share(o); return 'shared'; } } catch (e) { if (e?.name === 'AbortError') return 'no'; } try { await navigator.clipboard.writeText(url); } catch { if (!copyOld(url)) { party.link(url); return 'shown'; } } tell('Link copied. Paste it to a friend.'); return 'copied'; },
+    // there is always an answer to see: the phone's own share sheet, or a sheet of ours with the link, which stays. Some browsers have navigator.share and then neither show anything nor answer:
+    // so ours comes up behind it after a moment, and goes again when the phone's sheet was real and is done with
+    async share({ file, ...o }) {
+      let shown = false; const ours = auto => { if (!shown) { shown = true; party.link({ ...o, file, auto }); } }; if (!navigator.share) return ours(true); let q = o; try { if (file && navigator.canShare?.({ files: [file] })) q = { ...o, files: [file] }; } catch { }
+      const late = setTimeout(ours, 700, false), end = () => { clearTimeout(late); if (shown) party.unlink(o.url); }; try { await navigator.share(q); end(); } catch (e) { if (e?.name === 'AbortError') return end(); clearTimeout(late); ours(true); }
+    },
+    async copy(t) { if (copyOld(t)) return true; try { return await Promise.race([navigator.clipboard.writeText(t).then(() => true), new Promise(r => setTimeout(r, 1500, false))]); } catch { return false; } },
     train() { const T = ctx.train, n = T?.next?.(); return { kmh: T ? Math.round(T.v * 3.6) : 0, next: n ? { id: n.id, name: NAMES[n.id]?.en || n.id, eta: T.live ? T.eta : null, d: n.d } : null, dwell: T?.dwell || 0 }; },
   };
   host.playing = () => !!game?.busy && !st.you?.role || !!tl?.playing; host.ticketless = () => !!tl?.busy; const calls = makeCalls({ session, host, stage }), whoIs = s => { const p = st.seats.find(q => q.seat === s); return !p ? '' : p.sim ? find(BOTS, p.bot)?.name || 'a passenger' : p.name?.text || nameOf(p.name?.title, p.name?.tag); }, game = makeStatue({ session, host, coach: () => coach, nameOf: whoIs }), plan = makeTrainPlan({ session, host, coach: () => coach, nameOf: whoIs }), tl = makeTicketless({ session, host, stage, coach: () => coach, nameOf: whoIs }), party = makeParty({ session, host, stage, talk, mount: ui, calls, game, train: plan, tl }); host.plan = plan;

@@ -93,7 +93,7 @@ export const SAY = freeze([
   ['good-stop', 'Good stop, driver', 'any'], ['well-poured', 'Well poured', 'any'], ['tt-coming', 'TT is coming. Look innocent.', 'any'], ['samosa', 'One more samosa will not hurt', 'any'],
   ['there-yet', 'Are we there yet?', 'any'], ['next-shift', 'I will take the next shift', 'any'], ['hold-seat', 'Back in two minutes. Hold my seat.', 'any'], ['audible', 'Mic check. Am I audible?', 'any'],
   ['thanks-crew', 'Thank you, crew', 'any'], ['wake-surat', 'Wake me at Surat', 'any'], ['share', 'Tiffin is open. Help yourselves.', 'any'],
-  ['stamp', 'Stamp time', 'station'], ['my-stop', 'This is my stop. Almost.', 'station'], ['sixty', 'Sixty seconds. Nobody wander off.', 'station'], ['platform', 'Anything from the platform?', 'station'],
+  ['dare', 'I dare you: Ticketless', 'any'], ['stamp', 'Stamp time', 'station'], ['my-stop', 'This is my stop. Almost.', 'station'], ['sixty', 'Sixty seconds. Nobody wander off.', 'station'], ['platform', 'Anything from the platform?', 'station'],
   ['echo', 'Say hello to the echo', 'tunnel'], ['hum', 'Tunnel. Everybody hum.', 'tunnel'], ['night-already', 'Is it night already?', 'tunnel'],
   ['good-night', 'Good night, coach', 'night'], ['snoring', 'Who is snoring?', 'night'],
 ].map(([id, text, when]) => ({ id, text, when })));
@@ -810,6 +810,18 @@ export const TICKETLESS = freeze({
     again: 'Again', more: 'Play another match', leave: 'Leave', checkYours: 'Your last check: {who}.', checkLast: 'The last check: {who}.', how_caught: 'Caught.', how_valid: 'Valid ticket.', how_off: 'Got away.', held: 'Doors that held up the TT: {n}', best: 'Most chillar this match: {who}, {n}', soon: 'One moment: how it went',
     in: 'You are in. Next round in {sec} s.', wait: 'Next round in {sec} s', alone: 'Press Again: the next round starts at once', waitLast: 'This closes in {sec} s',
     stamps: 'Stamps: {n}, +{pay} each', parts: { stamp: 'Stamps', team: 'A ticketless rider got away', samosa: 'Samosa for a tip', catch: 'Catches', all: 'All ticketless riders caught', wrong: 'Wrong checks' }, nothing: 'Nothing this time',
+  },
+  // what a player sends to a friend after a round: the link comes after the colon. Results only, and never a name
+  dare: {
+    button: 'Dare a friend', tt: 'I am the TT on Line 508 and I caught {n} of {of}. You are next:', ttNone: 'I was the TT on Line 508 and caught nobody. Come and hide, I want another try:',
+    caught: 'Caught on Line 508. My excuse: “{text}” Do better:', caughtPlain: 'Caught on Line 508, and no excuse. Do better:', safe: 'No ticket, {n} stamps, and the TT on Line 508 never got me. Catch me:', free: 'No ticket on Line 508, and the TT never got me. Catch me:',
+    away: '{n} of {of} without a ticket got away from the TT on Line 508. Come and catch us:', none: 'The TT on Line 508 caught {n} of {of} without a ticket. Come and do better:', watch: 'Hide and seek on a train: no ticket, and you hiccup. Ride with me on Line 508:',
+    welcome: '{who} dared you: Ticketless. Tap Play.', aboard: 'Your friend is aboard. Tap Play.', alone: 'Nobody else is here yet. Tap Play to start.',
+  },
+  // the picture that goes with it (sharecard.js)
+  poster: {
+    score: '{n} of {of}', got: 'Bach gaye!', none: 'All got away', tt: 'I am the TT. You are next.', ttNone: 'I was the TT. Your turn.', excuse: 'My excuse to the TT. Do better.', plain: 'No ticket. No excuse.', plainSub: 'Do better.', safe: 'No ticket. {n} stamps.', free: 'No ticket. No problem.', never: 'The TT never got me. Catch me.', away: 'Got away without a ticket.', lost: 'The TT got them all. Do better.',
+    by: 'Travelling as', line: 'Line 508', made: 'Independent fan model, simulated train',
   },
   errors: { playing: 'Not during a round of Ticketless.', few: 'Ticketless needs at least two riders.', late: 'The train arrives soon. Play on the next trip.', far: 'Too far away. Walk closer.', early: 'Not yet. Give it a moment.', spent: 'You have used that up for this round.', phase: 'That does not work right now.', shared: 'Ticketless is for friends. Leave, tap Bring friends, send them the link.', shut: 'This door is shut. Wait until it opens.' },
 });
