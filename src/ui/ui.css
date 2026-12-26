@@ -107,6 +107,7 @@ html,body{height:100%;margin:0;background:#05080d;color:var(--ink);overflow:hidd
 #ui .fly-go{background:#fff;color:#06131d;font-weight:700}#ui .fly-go .icon{width:17px;height:17px}
 @media (hover:hover){#ui .fly-go:hover{background:#dfe8ed}}
 .narrow .home-acts{flex-wrap:wrap}#ui.narrow .home-acts .fly-go{flex:1 0 100%;order:-1}
+@media (min-width:600px) and (max-width:1000px) and (min-height:600px){#ui .home-acts{flex-wrap:wrap}} /* a tablet held upright: four buttons do not fit one row */
 #ui .progress>.fly-go{width:100%;margin:12px 0 4px}
 :is(.narrow,.short) .get{display:none!important}
 #ui .home.hero .legend{display:none}
