@@ -20,7 +20,7 @@ function figure(x, cx, y, o) {
   const tt = o.who === 'tt', chai = o.who === 'chai', coat = tt ? NAVY : chai ? '#fff' : '#2f6fd0'; x.save(); x.translate(cx, y);
   box(x, -170, -20, 340, 330, 70, coat); if (tt) { line(x, '#fff', 40, [0, 0], [0, 60]); line(x, RED, 20, [0, 20], [0, 130]); for (const s of [-1, 1]) disc(x, s * 70, 120, 11, BOARD); } if (chai) for (const b of [70, 130]) disc(x, 0, b, 9, INK2);
   for (const s of [-1, 1]) disc(x, s * 172, -170, 36, SKIN); box(x, -168, -330, 336, 316, 74, SKIN); const down = chai || o.sad;
-  if (tt) { box(x, -186, -420, 372, 128, [70, 70, 10, 10], NAVY); box(x, -186, -326, 372, 34, 0, CAP); box(x, -150, -296, 300, 34, [0, 0, 60, 60], '#060d13'); say(x, 'TT', 0, -346, 62, 800, BOARD, 'center'); }
+  if (tt) { box(x, -186, -420, 372, 128, [70, 70, 10, 10], NAVY); box(x, -186, -326, 372, 34, 0, BOARD); box(x, -150, -296, 300, 34, [0, 0, 60, 60], '#060d13'); say(x, 'TT', 0, -346, 62, 800, BOARD, 'center'); }
   else if (chai) { for (const [a, b, r] of [[-96, -400, 66], [0, -432, 82], [96, -400, 66]]) disc(x, a, b, r, '#fff'); box(x, -140, -400, 280, 100, 12, '#fff'); line(x, 'rgba(23,32,29,.16)', 6, [-60, -385], [-60, -325]); line(x, 'rgba(23,32,29,.16)', 6, [60, -385], [60, -325]); }
   else { box(x, -176, -360, 352, 116, [80, 80, 24, 24], '#1c120d'); box(x, -176, -300, 40, 110, 14, '#1c120d'); box(x, 136, -300, 40, 110, 14, '#1c120d'); }
   for (const s of [-1, 1]) { disc(x, s * 66, -168, 19, INK); disc(x, s * 66 + 6, -175, 6, '#fff'); line(x, '#1c120d', 15, [s * 100, down ? -208 : -222 + (tt ? 6 : 0)], [s * 38, down ? -226 : tt ? -206 : -226]); }
