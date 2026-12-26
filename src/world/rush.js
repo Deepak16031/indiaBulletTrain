@@ -23,7 +23,7 @@ const LOOK = {
   // the slab track at rest: every pad and gap is modelled, so only what years of trains leave on it: brake dust beside the rails, no two slabs of one tone, the wet bed under them
   bed: `float x = abs( vRush.x ) - 2.25, r = abs( abs( x ) - 0.75 ); DUST
  diffuseColor.rgb *= 1.0 + rushTone( vRush.z, vRush.x * 0.9 ) * 0.16;`,
-  rail: `float x = abs( vRush.x ) - 2.25, r = abs( abs( x ) - 0.75 ); if ( vRush.y > - 0.16 && r < 0.05 ) diffuseColor.rgb = vec3( 0.135, 0.068, 0.036 ) * ( 0.9 + rushTone( vRush.z, vRush.y * 2.0 ) * 0.5 ); // the web has rust on it`,
+  rail: `float x = abs( vRush.x ) - 2.25, r = abs( abs( x ) - 0.75 ); if ( vRush.y > - 0.16 && r < 0.05 ) diffuseColor.rgb = mix( vec3( 0.088, 0.054, 0.036 ) * ( 0.9 + rushTone( vRush.z, vRush.y * 2.0 ) * 0.5 ), vec3( 0.46, 0.43, 0.40 ), smoothstep( - 0.062, - 0.030, vRush.y ) ); // rust on the web, bare steel on the side of the head`,
   head: `float x = abs( vRush.x ) - 2.25, r = abs( abs( x ) - 0.75 ), band = 1.0 - smoothstep( 0.022, 0.032, r ); diffuseColor.rgb = mix( vec3( 0.20, 0.15, 0.12 ), vec3( 0.80, 0.80, 0.79 ), band ); // and the head is polished where the wheels run`,
   track: `float x = abs( vRush.x ) - 2.25, r = abs( abs( x ) - 0.75 ), s = max( uSmear + fwidth( vRush.z ), 0.004 ); DUST
  if ( vRush.y > - 0.3 && r > 0.05 ) { float gap = rushBar( vRush.z + 20.05, 5.0, 0.1, s ), pad = rushBar( vRush.z + 0.3925, 0.625, 0.16, s ) * step( r, 0.185 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.088, 0.067, 0.056 ), pad ); diffuseColor.rgb *= 1.0 - 0.72 * gap; float bw = 2.0 * sqrt( max( 0.0676 - x * x, 0.0 ) ); if ( bw > 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.16, 0.155, 0.145 ), rushBar( vRush.z + 20.0 + bw * 0.5, 5.0, bw, s ) ); /* the round bollards between the slabs */ }
@@ -42,7 +42,7 @@ const LOOK = {
 };
 const DUST = `diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.66, 0.53, 0.43 ), 0.62 * exp( - r * r / 0.05 ) + 0.18 ) * ( vRush.y < - 0.3 ? 0.70 : 1.0 ); { float k = floor( vRush.z / 5.0 ) + 64.0 * step( 0.0, vRush.x ); diffuseColor.rgb *= 1.0 + ( fract( sin( k * 12.9898 ) * 43758.5453 ) - 0.5 ) * 0.17 * ( 1.0 - smoothstep( 0.4, 1.6, uSmear ) ); }`;
 for (const k of ['bed', 'track']) LOOK[k] = LOOK[k].replace('DUST', DUST);
-const SHINE = { head: 'roughnessFactor = mix( 0.55, 0.17, 1.0 - smoothstep( 0.022, 0.032, abs( abs( abs( vRush.x ) - 2.25 ) - 0.75 ) ) ); metalnessFactor = 0.95;', rail: 'roughnessFactor = 0.8;' };
+const SHINE = { head: 'roughnessFactor = mix( 0.55, 0.17, 1.0 - smoothstep( 0.022, 0.032, abs( abs( abs( vRush.x ) - 2.25 ) - 0.75 ) ) ); metalnessFactor = 0.95;', rail: '{ float up = smoothstep( - 0.062, - 0.030, vRush.y ); roughnessFactor = mix( 0.8, 0.34, up ); metalnessFactor = 0.8 * up; }' };
 // the same material, bent to the curve of the line (track and girder) and drawn as the shutter sees it. aBend: curvature, slope, where the piece begins along the line, its sense
 export function rushMaterial(m, kind, detail) {
   const c = m.clone(), look = LOOK[kind]; c.name = m.name; c.vertexColors = m.vertexColors;
