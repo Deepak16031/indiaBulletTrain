@@ -31,7 +31,7 @@ const KIND = [
   [/^STAMPS\[\d+\]\.theme$/, 'theme'], [/^STAMPS\[\d+\]\.fact$/, 'fact'],
   [/^WELCOME\.what\[\d+\]$/, 'notice'], [/^WELCOME\.late$/, 'card'], [/^WELCOME\.(lateStanding|solo\.\w+|platform\.\w+|shift\.\w+|errors\.\w+)$/, 'short'],
   [/^RULES\.notices\[\d+\]\.title$/, 'label'], [/^RULES\.notices\[\d+\]\.text$/, 'notice'], [/^RULES\.voice\.\w+$/, 'card'], [/^RULES\.(money|simulated)$/, 'short'], [/^LOG\.\w+$/, 'log'],
-  [/^TICKETLESS\.names\.[\w-]+$/, 'tag'], [/^TICKETLESS\.buttons\.\w+$/, 'button'], [/^TICKETLESS\.(tool|count|labels|coaches)\.\w+$/, 'does'], [/^TICKETLESS\.(name|you|somebody)$/, 'does'], [/^TICKETLESS\.away\.\w+$/, 'short'], [/^TICKETLESS\.roles\.\w+\.(title|now)$/, 'short'], [/^TICKETLESS\.roles\.\w+\.line$/, 'log'], [/^TICKETLESS\.sum\.(parts|fate)\.\w+$/, 'label'],
+  [/^TICKETLESS\.names\.[\w-]+$/, 'tag'], [/^TICKETLESS\.buttons\.\w+$/, 'button'], [/^TICKETLESS\.(tool|count|labels|coaches)\.\w+$/, 'does'], [/^TICKETLESS\.(name|you|somebody)$/, 'does'], [/^TICKETLESS\.away\.\w+$/, 'short'], [/^TICKETLESS\.roles\.\w+\.(title|now)$/, 'short'], [/^TICKETLESS\.roles\.\w+\.line$/, 'log'], [/^TICKETLESS\.sum\.(parts|fate)\.\w+$/, 'label'], [/^TICKETLESS\.dare\.button$/, 'does'], [/^TICKETLESS\.dare\.(welcome|aboard|alone)$/, 'short'], [/^TICKETLESS\.dare\.\w+$/, 'notice'], [/^TICKETLESS\.poster\.\w+$/, 'item'],
   [/^TICKETLESS\.(where|card)\.\w+$/, 'short'], [/^TICKETLESS\.sum\.(informer|decoy|none|pass)$/, 'log'], [/^TICKETLESS\.(tip|join)\.text$/, 'notice'], [/^TICKETLESS\.(help|start)\.lines\[\d+\]$/, 'card'], [/^TICKETLESS\.start\.go$/, 'button'], [/^TICKETLESS\.(events|errors|excuseCard|tip|help|join|sum)\.\w+$/, 'card'], [/^TICKETLESS\.sum\.(why|by|byYou)\.\w+$/, 'short'], [/^TICKETLESS\.(hints|excuses|caughtLines|calls)\[\d+\]\.text$/, 'card'],
 ];
 // placeholders a text may use, by where it sits (o = the entry that holds the text)
@@ -134,7 +134,7 @@ function check(C, line, source) {
   // counts and enumerations
   const need = (where, n, min, max = Infinity) => { if (n < min || n > max) err(where, `${n} entries, expected ${max === Infinity ? `at least ${min}` : min === max ? `exactly ${min}` : `${min} to ${max}`}`); };
   const oneOf = (where, v, list) => { if (!list.includes(v)) err(where, `“${v}” is not one of ${list.join(', ')}`); };
-  need('TITLES', C.TITLES.length, MIN.TITLES); need('SAY', C.SAY.length, 16, 24); C.SAY.forEach((s, i) => oneOf(`SAY[${i}].when`, s.when, WHEN.say));
+  need('TITLES', C.TITLES.length, MIN.TITLES); need('SAY', C.SAY.length, 16, 25); C.SAY.forEach((s, i) => oneOf(`SAY[${i}].when`, s.when, WHEN.say));
   if (new Set(C.TITLES.map(t => t.text.toLowerCase())).size !== C.TITLES.length) err('TITLES', 'two titles read the same');
   for (const r of ['driver', 'tt', 'pantry']) if (!C.ROLES.some(x => x.id === r && x.shift)) err('ROLES', `the ${r} role is missing`);
 
