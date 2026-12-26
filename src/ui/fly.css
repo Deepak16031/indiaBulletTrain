@@ -1,0 +1,34 @@
+/* The flight along the line: only the picture, one name at a time, and the readout at the lower edge */
+.flying :is(.tabs,.labels,.now,.sheet,.toast){opacity:0!important;visibility:hidden!important}
+#ui.flying .utils .tool:not([aria-label^="Turn sound"]){display:none}
+.flying .who b{display:none}
+#ui.flying .dock{padding-bottom:calc(14px + var(--safe-b));background:linear-gradient(transparent,rgba(6,19,29,.5) 40px,rgba(6,19,29,.86))}
+#ui.flying .dock>:not(.fly),#ui .dock:has(.fly-end)>:not(.fly-end){display:none!important}
+.fly{color:#fff;opacity:0;transition:opacity .5s}.fly.in{opacity:1}
+.wide .fly{width:min(760px,100%);margin:0 auto}
+.fly-row{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.fly-km{display:flex;align-items:baseline;gap:7px;color:var(--ink2);font-weight:600;white-space:nowrap}
+.fly-km b{font-size:54px;font-weight:700;line-height:.86;font-stretch:104%;letter-spacing:-.03em;color:#fff;font-variant-numeric:tabular-nums}
+.fly-what{display:flex;align-items:center;gap:8px;font-size:17px!important;font-weight:700!important;line-height:1.15;text-align:right;text-wrap:balance}
+.fly-what i{flex:none;width:18px;height:7px;background:#fff;margin-top:-3px}
+.fly-what i.todo{background:repeating-linear-gradient(90deg,var(--light) 0 4px,transparent 4px 7px)}.fly-what i.piers{background:#ffc14d}.fly-what i.rail{background:var(--rail)}
+.fly[data-state=todo] .fly-what{color:var(--light-ink)}.fly[data-state=piers] .fly-what{color:#ffd68a}.fly[data-state=rail] .fly-what{color:#8df0db}
+.fly-bar{height:10px;margin-top:11px}.fly-bar canvas{display:block;width:100%;height:100%}
+.fly-hint{margin-top:8px!important;font-size:13.5px!important;color:var(--ink2);text-align:center}
+.fly-cap{position:absolute;z-index:4;left:calc(var(--gut) + var(--safe-l));right:var(--gut);bottom:calc(var(--dock) - 4px);opacity:0;transform:translateY(14px);transition:opacity .22s,transform .22s var(--ease);text-shadow:0 0 18px rgba(3,10,16,.75),0 1px 3px rgba(3,10,16,.7)}
+.fly-cap.on{opacity:1;transform:none;transition-duration:.34s}
+.fly-cap b{display:block;font-size:clamp(38px,11.5vw,64px);font-weight:800;line-height:.95;font-stretch:108%;letter-spacing:-.02em;text-wrap:balance}
+.fly-cap span{display:block;font-size:17px;font-weight:600;line-height:1.25;margin-top:6px;max-width:30em;text-wrap:balance}
+.wide .fly-cap{width:min(760px,100% - 2*var(--gut));left:0;right:0;margin:0 auto}
+.fly-title{position:absolute;z-index:4;left:calc(var(--gut) + var(--safe-l));right:var(--gut);top:40%;text-shadow:0 0 22px rgba(3,10,16,.85),0 1px 3px rgba(3,10,16,.7);transition:opacity .35s,transform .5s var(--ease)}
+.fly-title b{display:block;font-size:22px;font-weight:600;line-height:1.2}.fly-title span{display:block;font-size:clamp(46px,14.5vw,96px);font-weight:800;line-height:.92;font-stretch:104%;letter-spacing:-.03em;margin-top:6px;text-wrap:balance}
+.fly-title.off{opacity:0;transform:scale(1.25)}
+.fly-end{pointer-events:auto}.wide .fly-end{width:min(620px,100%);margin-inline:auto}
+#ui .fly-end h2{font-size:26px!important;font-weight:700!important;line-height:1.1;font-stretch:104%;margin-bottom:9px}
+.fly-end li{display:grid;grid-template-columns:18px auto 1fr;gap:0 9px;align-items:baseline;padding:7px 0;border-top:1px solid var(--rule);line-height:1.3}
+.fly-end li b{font-size:27px;font-weight:700;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}.fly-end li.todo b{font-size:17px;color:var(--light-ink)}.fly-end li span{font-size:15px;color:#e3eaee}
+.fly-end li i{width:18px;height:7px;background:#fff;align-self:center}.fly-end li.todo i{background:repeating-linear-gradient(90deg,var(--light) 0 4px,transparent 4px 7px);align-self:start;margin-top:8px}.fly-end li.rail i{background:var(--rail)}
+#ui .fly-note{font-size:13px;line-height:1.4;color:var(--ink2);margin:4px 0 11px}
+.fly-acts{display:flex;gap:8px;flex-wrap:wrap}#ui .fly-acts .btn{flex:1 1 auto;padding-inline:14px}#ui.narrow .fly-acts .main{flex:1 0 100%}
+#ui .dock:has(.fly-end){background:linear-gradient(transparent,rgba(6,19,29,.8) 34px,rgba(6,19,29,.95))}
+.short .fly-km b{font-size:36px}.short .fly-hint{display:none}.short .fly-end .fly-note{display:none}.short .fly-end li{padding:3px 0}.short .fly-title{top:26%}.short .fly-title span{font-size:52px}.short .fly-cap b{font-size:34px}

@@ -172,7 +172,7 @@ vec3 normal = normalize( ( viewMatrix * vec4( nW, 0.0 ) ).xyz ); vec3 nonPerturb
   function visit(t, show) {
     t.used = frame; const d = dist(t);
     const kidsExist = t.k > 0 && have.has(`${t.k - 1}/${t.i * 2}_${t.j * 2}`);
-    if (kidsExist && d < t.S * lod && (!thrifty || d < NEAR || wide.intersectsBox(bound(t, d)))) {
+    if (kidsExist && d < t.S * lod && (!thrifty || d < (ctx.director?.film ? 1200 : NEAR) || wide.intersectsBox(bound(t, d)))) {
       const K = t.kids || (t.kids = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => node(t.k - 1, t.i * 2 + a, t.j * 2 + b, t))); let ok = true;
       for (const c of K) { c.used = frame; if (c.state === 0) { queue.push([d / c.S, c]); const dc = dist(c), near = !thrifty || wide.intersectsBox(bound(c, dc)); c.sharp = !thrifty || !flying && !diving && near && (ctx.ready || dc < c.S) /* what is loaded ahead takes little memory: full size only where it will show */; c.bare = !near || diving; } if (c.state !== 2) ok = false; }
       if (ok) { for (const c of K) visit(c, show); return; }
@@ -195,10 +195,10 @@ vec3 normal = normalize( ( viewMatrix * vec4( nW, 0.0 ) ).xyz ); vec3 nonPerturb
     for (const e of eyes) { eyeCam.fov = e.fov; eyeCam.aspect = ctx.camera.aspect; eyeCam.near = ctx.camera.near; eyeCam.far = ctx.camera.far; eyeCam.position.set(e.x - origin.x, e.y, e.z - origin.z); eyeCam.quaternion.copy(e.q); eyeCam.updateMatrixWorld(); eyeCam.updateProjectionMatrix(); cam.set(e.x, e.y, e.z); uniforms.uExag.value = e.ex; lod = e.lod;
       P4.copy(eyeCam.projectionMatrix); P4.elements[0] *= .5; P4.elements[5] *= .6; wide.setFromProjectionMatrix(M4.multiplyMatrices(P4, eyeCam.matrixWorldInverse), eyeCam.coordinateSystem, eyeCam.reversedDepth); for (const r of roots) visit(r, false); }
     uniforms.uExag.value = ex; lod = own; [flying, diving] = was; }
-  return { tiles, night, eye, keep, heightOf: tileHeight, get stats() { return { loaded: [...tiles.values()].filter(t => t.state === 2).length, visible, loading, queued: queue.length }; },
+  return { tiles, night, eye, keep, ahead(list) { eyes.length = 0; eyes.push(...list); keep(12); } /* the flight says where it will be next */, heightOf: tileHeight, get stats() { return { loaded: [...tiles.values()].filter(t => t.state === 2).length, visible, loading, queued: queue.length }; },
     get idle() { return loading === 0 && queue.length === 0; },
     update(dt) {
-      frame++; visible = 0; lod = ctx.quality.lod; perM = (ctx.renderSize?.y || 1080) / 2 / Math.tan(ctx.camera.fov * Math.PI / 360); queue.length = blurred.length = 0; { const q = thrifty && ctx.director?.trip; flying = !!q && q.t < .85; diving = thrifty && !q && ctx.director?.blend < .8 && ctx.director.mode !== 'orbit'; } const c = ctx.camera; cam.set(c.position.x + origin.x, c.position.y, c.position.z + origin.z); M4.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); fr.setFromProjectionMatrix(M4, c.coordinateSystem, c.reversedDepth);
+      frame++; visible = 0; const film = ctx.director?.film; lod = ctx.quality.lod * (film?.lod ?? 1); perM = (ctx.renderSize?.y || 1080) / 2 / Math.tan(ctx.camera.fov * Math.PI / 360); queue.length = blurred.length = 0; { const q = thrifty && ctx.director?.trip; flying = !!q && q.t < .85 || thrifty && !!film?.on; diving = thrifty && !q && ctx.director?.blend < .8 && ctx.director.mode !== 'orbit'; } const c = ctx.camera; cam.set(c.position.x + origin.x, c.position.y, c.position.z + origin.z); M4.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); fr.setFromProjectionMatrix(M4, c.coordinateSystem, c.reversedDepth);
       if (thrifty) { P4.copy(c.projectionMatrix); P4.elements[0] *= .5; P4.elements[5] *= .6; wide.setFromProjectionMatrix(M4.multiplyMatrices(P4, c.matrixWorldInverse), c.coordinateSystem, c.reversedDepth); }
       for (const t of tiles.values()) if (t.mesh) { if (t.mesh.visible && !t.bare && t.fade.value < 1) t.fade.value = Math.min(1, t.fade.value + dt * 2.2); t.mesh.visible = false; }
       for (const r of roots) visit(r, true);

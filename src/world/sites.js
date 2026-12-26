@@ -15,6 +15,7 @@ export async function create(ctx) {
   const F = ctx.data;
   for (const m of all) { m.at = null; m.root = null; m.phase = 0; } // phase: 0 away, 1 loading, 2 building, 3 revealing, 4 live
   const listed = all.filter(m => m.id);
+  ctx.siteReady = tag => all.find(m => m.tag === tag)?.phase === 4;
   ctx.sites = listed.map(m => ({ id: m.id, name: m.name, note: m.note, facts: [], get s() { return m.at ? m.at.s : m.s; }, get active() { return !!m.at; }, get pose() { return m.at || m.s !== undefined ? m.pose(m.at || { s: m.s }) : null; }, get loaded() { return m.phase === 4; },
     enter() { force = m; }, exit() { if (force === m) force = null; } }));
   const { facts } = await import('./site_facts.js'); for (const s of ctx.sites) s.facts = facts(F, s.id);
@@ -28,15 +29,15 @@ export async function create(ctx) {
 
   const lampSet = m => (i, p, r, c, gain) => { m.root.localToWorld(p); kit.U.uLP.value[i].set(p.x, p.y, p.z, r); hex.set(c); kit.U.uLC.value[i].set(hex.r, hex.g, hex.b).multiplyScalar(gain * lerp(1, m.lampK || .42, ctx.env.night)); }; // the eye adapts at night, so lamps need less
   // Inside the trench the orbit camera may go below the ground, but not through the walls
-  function guard(m, D) { const c = D.cur, inside = m.phase === 4 && D.mode === 'orbit' && m.inCut(c.x, c.z) && c.d < 2500; D.under = inside; if (!inside) return; ctx.abs(v); const f = m.floorAt(); let d = c.d; const cp = Math.cos(c.pitch), dx = -Math.sin(c.yaw) * cp, dz = Math.cos(c.yaw) * cp, dy = Math.sin(c.pitch), ok = q => { const x = c.x + dx * q, y = c.y + dy * q, z = c.z + dz * q; return m.inCut(x, z, 1.5) ? y > f : y > (ctx.groundAt ? ctx.groundAt(x, z) : 0) + 1.6; };
+  function guard(m, D) { const c = D.cur, inside = !D.film && m.phase === 4 && D.mode === 'orbit' && m.inCut(c.x, c.z) && c.d < 2500; D.under = inside; if (!inside) return; ctx.abs(v); const f = m.floorAt(); let d = c.d; const cp = Math.cos(c.pitch), dx = -Math.sin(c.yaw) * cp, dz = Math.cos(c.yaw) * cp, dy = Math.sin(c.pitch), ok = q => { const x = c.x + dx * q, y = c.y + dy * q, z = c.z + dz * q; return m.inCut(x, z, 1.5) ? y > f : y > (ctx.groundAt ? ctx.groundAt(x, z) : 0) + 1.6; };
     if (ok(d)) return; for (let k = 0; k < 60 && !ok(d) && d > 4; k++) d *= .965; ctx.setCamera(c.x + dx * d, c.y + dy * d, c.z + dz * d); ctx.camera.updateMatrixWorld(); if (!D.trip) { c.d = d; D.goal.d = Math.min(D.goal.d, d * 1.02); } }
 
   relocate(); const L0 = all.find(m => m.id === 'launcher').at; if (L0) { const q = L0.p, h = Math.hypot(q.tx, q.tz), x = 20, z = 25; ctx.siteZones.push({ id: 'launcher', x: q.x - q.nx * x + q.tx * z, z: q.z - q.nz * x + q.tz * z, tx: q.tx / h, tz: q.tz / h, hl: 95, hw: 50 }); } // where it stands at the opening date
   return { all, kit, update(dt, t) {
     const D = ctx.director, E = ctx.env, night = E.night; relocate(); ctx.abs(v); const cx = v.x, cy = v.y, cz = v.z; let near = null, nd = 1e9;
     const g = E.ground; if (g && ctx.mods.sky) kit.U.uDay.value.setRGB(g[0] / Math.PI, g[1] / Math.PI, g[2] / Math.PI); else kit.U.uDay.value.setRGB(1, .97, .92).multiplyScalar(lerp(1, .02, night)); kit.U.uGlow.value = lerp(.35, 2.6, night);
-    for (const m of all) { if (!m.at) continue; const p = m.at.p, r = m.dist = Math.hypot(p.x - cx, p.z - cz, Math.max(0, cy - p.y)), want = (r < m.R || (force === m && r < 3e4)) && (!m.open || m.open());
-      if (m.phase === 0 && want) load(m); else if (m.phase && (r > m.R * 1.35 && force !== m || (m.open && !m.open()))) drop(m);
+    for (const m of all) { if (!m.at) continue; const p = m.at.p, r = m.dist = Math.hypot(p.x - cx, p.z - cz, Math.max(0, cy - p.y)), soon = force === m || !!D.film?.wants(m.at.s) /* the flight comes there in a few seconds */, want = (r < m.R || (soon && (r < 3e4 || D.film))) && (!m.open || m.open());
+      if (m.phase === 0 && want) load(m); else if (m.phase && (r > m.R * 1.35 && !soon || (m.open && !m.open()))) drop(m);
       if (m.phase === 2) { const a = performance.now(); try { for (;;) { if (m.gen.next().done) { warm(m); break; } if (performance.now() - a > BUDGET) break; } } catch (e) { console.error('site', m.id || m.tag, e); ctx.errors.push(`site ${m.id || m.tag}: ${e.message}`); m.phase = 5; m.busy = false; ctx.busy--; } }
       if (m.phase === 3 && m.reveal) { for (let k = 0; k < 4 && m.reveal.length; k++) { const [o, vis] = m.reveal.pop(); o.visible = vis; } if (!m.reveal.length) { m.reveal = null; m.phase = 4; m.busy = false; ctx.busy--; m.setCut?.(true); } }
       if (m.phase >= 3 && m.phase < 5) { m.root.visible = r < m.R * 1.2; if (r < nd && m.lamps) { nd = r; near = m; } } }

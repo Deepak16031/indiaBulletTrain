@@ -4,6 +4,7 @@
 // Every caption is about the model or comes from progress.json. The last card carries the site's address and says that it is an independent model.
 import { chromium } from '../node_modules/playwright/index.mjs'; import { spawn } from 'node:child_process'; import fs from 'node:fs'; import { WALK, openWalk } from './clip-walk.mjs';
 if (process.argv[2] === 'ticketless') { await (await import('./clip-ticketless.mjs')).film(process.argv.slice(2)); process.exit(); } // the mini-game on a phone: node tools/clip.mjs ticketless [out.mp4]
+if (process.argv[2] === 'fly') { await (await import('./clip-fly.mjs')).film(process.argv.slice(2)); process.exit(); } // the flight along the whole line: node tools/clip.mjs fly [out.mp4]
 const A = process.argv.slice(2), arg = (k, d) => { const i = A.indexOf('--' + k); return i < 0 ? d : A[i + 1]; }, tall = A[0] !== 'wide', walk = A[0] === 'walk', FPS = +arg('fps', 30), SIZE = +arg('size', 1080), at = arg('at', '').split(',').filter(Boolean).map(Number), still = A.includes('--still') || at.length > 0, BLUR = walk ? +arg('blur', WALK.blur) : 1 /* pictures laid over each other for one frame, like an open shutter */, out = A[1] && !A[1].startsWith('--') ? A[1] : walk ? WALK.out : `shots/clip-${tall ? 'tall' : 'wide'}.mp4`, URL0 = arg('url', 'http://localhost:5080'), SITE = 'indiabullettrain.deepak16031.workers.dev';
 const W = tall ? 540 : 960, H = tall ? 960 : 540, scale = SIZE / 540;
 // at: where the camera starts and ends, in the words of the page's own places and ride views
