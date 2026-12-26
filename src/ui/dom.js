@@ -16,6 +16,7 @@ const PATHS = {
   mic: '<rect x="7.400" y="2.500" width="5.200" height="9.200" rx="2.600"/><path d="M4.300 9.300a5.700 5.700 0 0011.400 0M10 15v2.600"/>',
   tune: '<path d="M2.500 6h8.200M15.300 6h2.200M2.500 14h2.200M9.300 14h8.200"/><circle cx="13" cy="6" r="2.300"/><circle cx="7" cy="14" r="2.300"/>', check: '<path d="M4 10.500l4 4L16 6"/>',
   out: '<path d="M7 4H4v12h12v-3M11 4h5v5M16 4l-7 7"/>',
+  full: '<path d="M3.5 7.5v-4h4M12.5 3.5h4v4M16.5 12.5v4h-4M7.5 16.5h-4v-4"/>', small: '<path d="M7.5 3.5v4h-4M16.5 7.5h-4v-4M12.5 16.5v-4h4M3.5 12.5h4v4"/>',
 };
 export const icon = n => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.setAttribute('viewBox', '0 0 20 20'); e.setAttribute('class', 'icon'); e.setAttribute('aria-hidden', 'true'); e.innerHTML = PATHS[n]; return e; };
 // the address to share: a page of its own with its own picture (tools/share.mjs) where there is one, or else the place inside the site

@@ -49,7 +49,7 @@ export const CODE = {
   "src/world/site_places.js": 2.5,
   "src/world/post.js": 7,
   "src/world/site_facts.js": 1.2,
-  "src/ui/ui.js": 9.8,
+  "src/ui/ui.js": 10.3,
   "src/ui/dom.js": 2.2,
   "src/ui/route.js": 1.5,
   "src/ui/places.js": 3.5,
