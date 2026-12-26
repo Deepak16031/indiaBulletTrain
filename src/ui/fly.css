@@ -8,7 +8,7 @@
 .wide .fly{width:min(760px,100%);margin:0 auto}
 .fly-row{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
 .fly-km{display:flex;align-items:baseline;gap:7px;color:var(--ink2);font-weight:600;white-space:nowrap}
-.fly-km b{font-size:54px;font-weight:700;line-height:.86;font-stretch:104%;letter-spacing:-.03em;color:#fff;font-variant-numeric:tabular-nums;min-width:1.62em;text-align:right}
+.fly-km b{font-size:54px;font-weight:700;line-height:.86;font-stretch:104%;letter-spacing:-.03em;color:#fff;font-variant-numeric:tabular-nums}
 .fly-what{display:flex;align-items:center;gap:8px;font-size:17px!important;font-weight:700!important;line-height:1.15;text-align:right;text-wrap:balance}
 .fly-what i{flex:none;width:18px;height:7px;background:#fff;margin-top:-3px}
 .fly-what i.todo{background:repeating-linear-gradient(90deg,var(--light) 0 4px,transparent 4px 7px)}.fly-what i.piers{background:#ffc14d}.fly-what i.rail{background:var(--rail)}
