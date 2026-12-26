@@ -27,8 +27,10 @@ export function makePlaces(ctx, today) {
   const spans = L.filter(p => p.kind === 'river' || p.kind === 'tunnel' || p.kind === 'steel').map(p => ({ p, a: p.s0 ?? p.s - p.len / 2, b: p.s1 ?? p.s + p.len / 2 }));
   // built parts at a chainage and date, straight from the bay dates
   const parts = (s, d) => { if (!B) return null; const i = B.bayOf(s), ok = k => 2020.02 + B.sched[k][i] / 100 <= d; return { p: ok('p'), g: ok('g'), t: ok('t'), o: ok('o'), tunnel: line.kindAt(s) === 'tunnel' }; };
+  const whole = (s, d) => { const q = parts(s, d); return !q || q.g && q.t && q.o && !L.some(p => p.kind === 'station' && Math.abs(p.s - s) < 1500); };
   return { list: L, by, spans, parts,
-    whole(s, d) { const q = parts(s, d); return !q || q.g && q.t && q.o; }, // nothing is missing here, so the finished picture is also the true one
+    // nothing is missing here, so the finished picture is also the true one. Never at a station: at all twelve work goes on, also where the structure is complete
+    whole, wholeAt(p, d) { const half = (p.len || 0) / 2, a = p.s0 ?? p.s - half, b = p.s1 ?? p.s + half; for (let s = a; s < b; s += B?.B || 40) if (!whole(s, d)) return false; return whole(b, d); },
     at: s => spans.find(q => s >= q.a && s <= q.b)?.p || L.find(p => p.kind === 'station' && Math.abs(p.s - s) < 260) || null,
     ahead(s, dir) { let b = null, bd = 1e9; for (const q of spans) { const e = dir > 0 ? q.a - s : s - q.b; if (e > 0 && e < bd) { bd = e; b = q.p; } } return b && { p: b, d: bd }; },
     station: s => L.reduce((a, p) => p.kind === 'station' && (!a || Math.abs(p.s - s) < Math.abs(a.s - s)) ? p : a, null),

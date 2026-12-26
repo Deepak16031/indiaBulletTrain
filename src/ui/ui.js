@@ -48,7 +48,7 @@ export async function create(ctx) {
   const panel = id => id === 'places' || id === 'progress' || id === 'about' || id === 'graphics', known = id => id === 'line' || id === 'fly' || id in RIDES || panel(id) || places.by.has(id) || id === 'party' || id.startsWith('party='), titled = id => { const p = places.by.get(id), t = p ? p.name : { today: 'Today’s train', cab: 'Driver’s cab', fly: 'Fly the line', drone: 'Drone view', places: 'Places', progress: 'How much is built', about: 'About', graphics: 'Graphics' }[id] || (id.startsWith('party') && 'Ride together'); document.title = t ? `${t} | Line 508` : 'Line 508'; };
   function show(id, fresh) { // fresh: asked for by a tap, so the camera goes there even if this is where it was
     if (id.startsWith('party') && noParty) id = 'line'; forget(); fly?.end(); titled(id); if (id === 'fly') return startFly(); const was = over; over = panel(id) ? id : id.startsWith('party') ? 'party' : null; if (was === 'party' && over !== 'party') party?.close(); if (over !== 'progress') time.reset();
-    if (over === 'party') { hidePanel(); if (!aboard()) openParty(id.slice(6)); } else if (over) { if (view === null) toView('line'); showPanel(over); } else if (id !== view || fresh) toView(id); else if (cur) showPanel('place'); else hidePanel();
+    if (over === 'party') { cur?.site?.exit(); hidePanel(); if (!aboard()) openParty(id.slice(6)); } else if (over) { if (view === null) toView('line'); showPanel(over); } else if (id !== view || fresh) toView(id); else if (cur) { cur.site?.enter(); showPanel('place'); } else hidePanel();
     paint(); }
   // ---- the flight along the whole line (fly.js, loaded when somebody asks for it). It begins from above: from beside the train or from a place the camera first goes up to the map
   let fly = null, flyAsk = 0; const flown = () => !!fly?.shown;
@@ -57,7 +57,7 @@ export async function create(ctx) {
   function toView(id, dir) { const old = view; view = id; targetT = 0; if (id !== 'line' || old !== 'line') hero.stop(id in RIDES);
     if (id in RIDES) { leavePlace(); hidePanel(); return ride(RIDES[id]); }
     if (riding()) { D.setMode('orbit'); ctx.train?.stop(); /* in this order: off the train first */ } const p = places.by.get(id); if (!p) { hero.stop(); leavePlace(); hidePanel(); overview(); return; }
-    if (cur !== p) { cur?.site?.exit(); p.site?.enter(); } cur = p; labels.selected = p.id; panels.place = placePanel(p, places, api); showPanel('place'); if (dir && narrow() && !D.reduced) panels.place.el.animate([{ transform: `translateX(${dir * 44}px)`, opacity: .2 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.23,1,.32,1)' });
+    if (cur !== p) { cur?.site?.exit(); p.site?.enter(); } cur = p; labels.selected = p.id; panels.place = placePanel(p, places, api, today); showPanel('place'); if (dir && narrow() && !D.reduced) panels.place.el.animate([{ transform: `translateX(${dir * 44}px)`, opacity: .2 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.23,1,.32,1)' });
     const g = p.site?.pose ? { ...p.site.pose } : D.poseAt(p.s, { ...p.pose, free: true }); g.d *= fit(); D.goPose(g); ctx.bus.emit('place', id); }
   function ride(m) { const T = ctx.train; if (!T) return withTrain(() => ride(m)); hero.stop(true); if (!T.live) T.join(); D.setMode(m); paint(); }
   const leavePlace = () => { if (cur) { cur.site?.exit(); cur = null; labels.selected = null; } };
@@ -96,7 +96,7 @@ export async function create(ctx) {
   const hero = makeHero(ctx, { table: now.table, places, fit: () => fit(), busy: () => !!open || flown() || location.hash === '#fly' || view !== 'line' || riding() || targetT > 0 || !TODAY(ctx.clock.date) || !!wish, home: sec => { overview(sec); }, back: () => { if (view === 'line' && !D.trip && !riding()) overview(1.6); }, changed: () => paint() });
   ctx.hero = hero;
   // ---- parts
-  const labels = makeLabels(ctx, places, id => api.place(id)), strip = makeStrip(ctx, places, api), time = makeTime(ctx, today), slot = h('div', { class: 'strip-slot' }), trip = makeRide(ctx, now, { inside: () => go('party=in') /* at once, alone; Bring friends and Ride together lead to the others */, view: m => go(m === 'chase' ? 'today' : m, 'replace'), leave: () => route.back() });
+  const labels = makeLabels(ctx, places, id => api.place(id)), strip = makeStrip(ctx, places, api, d => fig.km(ROWS.find(r => r.id === 'viaduct'), d).v ?? 0), time = makeTime(ctx, today), slot = h('div', { class: 'strip-slot' }), trip = makeRide(ctx, now, { inside: () => go('party=in') /* at once, alone; Bring friends and Ride together lead to the others */, view: m => go(m === 'chase' ? 'today' : m, 'replace'), leave: () => route.back(), whole: s => places.whole(s, today) });
   const sheet = makeSheet({ narrow, floor: () => barH(), onClose: () => api.close(), onMove: () => insets(), onSwipe: d => { const b = sheet.body.querySelectorAll('.step')[d > 0 ? 1 : 0]; if (!b || b.disabled) return false; b.click(); return true; } });
   const panels = { progress: progressPanel(ctx, fig, today, time, now.first, slot, () => go('fly')), places: placesPanel(ctx, places, api), about: aboutPanel(ctx), graphics: graphicsPanel(ctx), place: null };
   // ---- above the bar when nothing is open: where today's train is and how to get on it, or where the camera is
@@ -110,13 +110,13 @@ export async function create(ctx) {
   let toastT = 0; function toast(text, ms = 5200, title) { clearTimeout(toastT); toastEl.replaceChildren(h('div', { class: title ? 'card' : 'card plain' }, title && h('b', { text: title }), h('p', { text }))); toastEl.classList.add('on'); toastT = setTimeout(() => toastEl.classList.remove('on'), ms); }
   D.surface(labels.root); /* a drag, pinch or wheel that begins on a name moves the map too */ root.append(labels.root, who, now.mark, bar, utils, dock, sheet.root, toastEl);
   // The world is drawn finished, except where the state of the work is what one came to see: in Progress, on the flight along the line, and at the work sites (places.js)
-  const asBuilt = () => over === 'progress' || flown() || !!cur?.building || !!live?.building;
+  const asBuilt = () => over === 'progress' || flown() || over !== 'party' && !!cur?.building || !!live?.building;
   // Everything that depends on where the visitor is or on the size of the window is decided here
   function paint() { const r = riding(), n = narrow(), s = short(), far = atHome(), hot = hero.on, calm = !r && !open && !wish && !flown(); for (const [k, v] of [['narrow', n], ['wide', !n], ['short', s], ['riding', r], ['open', !!open], ['boarding', over === 'party' && !aboard()]]) root.classList.toggle(k, v);
     const inDock = !n && !s; if ((strip.root.parentNode === dock) !== inDock || !strip.root.parentNode) { (inDock ? dock : slot).append(strip.root); strip.size(); } strip.root.hidden = r && inDock;
     const on = over ? over : view in RIDES ? 'party' : cur ? 'places' : far || hot ? 'line' : ''; for (const b of bar.children) b.dataset.p === on ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current');
     trip.root.hidden = !r; home.hidden = !(calm && (far || hot)); who.hidden = home.hidden && !fly?.on; here.hidden = !(calm && !far && !hot); home.classList.toggle('hero', hot && !far); paint.far = far;
-    ctx.build?.showProgress?.(asBuilt()); if (r) trip.paint(); insets(); }
+    if (!shot) { if (over !== 'progress') time.reset(); /* another date belongs to Progress alone, whichever way it was left */ ctx.build?.showProgress?.(asBuilt()); } if (r) trip.paint(); insets(); }
   ctx.bus.on('mode', () => paint()); ctx.bus.on('train', e => { if (typeof e === 'string' && e.startsWith('arrive:')) audio.chime(); }); new ResizeObserver(() => insets()).observe(dock);
   ctx.bus.on('resize', () => { paint(); strip.size(); labels.measure(); panels.progress.open(); sheet.layout(); });
   let hushed = false; ctx.bus.on('context', s => { if (s === 'lost' && audio.on) { hushed = true; toggleSound(false); } else if (s === 'back' && hushed) { hushed = false; if (!audio.on) toggleSound(false); } });
