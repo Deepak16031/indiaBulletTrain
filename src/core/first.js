@@ -45,7 +45,7 @@ export const CODE = {
   "src/world/atmo_earth.js": 3.7,
   "src/world/structures.js": 9.4,
   "src/world/stations.js": 4.2,
-  "src/world/sites.js": 3.2,
+  "src/world/sites.js": 3.3,
   "src/world/site_kit.js": 7.6,
   "src/world/site_undersea.js": 10.8,
   "src/world/site_works.js": 0.4,
