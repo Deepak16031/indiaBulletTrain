@@ -181,7 +181,7 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
   const boardPanel = { id: 'board', mid: true, stay: true, title: T.ride, el: boardEl, paint: paintTicket };
   function boarding(pane = 'home') {
     at = pane; const pvt = pane === 'start' || pane === 'link' || pane === 'wait' && want?.kind === 'pvt' || pane === 'code' || pane === 'later' && !!party; boardPanel.back = { start: () => boarding(), plan: () => boarding('start'), later: null, link: () => boarding(), code: () => boarding('start'), rules: () => boarding(rulesFrom), wait: () => cancel() }[pane] || null; if (pane === first) boardPanel.back = null;
-    show(ticket, !/^(rules|code|plan|moved|version|off)$/.test(pane)); show(tk.code, (pane === 'start' || pane === 'link' || pane === 'later' || pane === 'wait') && pvt); show(name.el, pane !== 'later'); show(tk.talk, !tk.code.hidden && pane !== 'wait'); ticket.classList.toggle('pt-punched', pane === 'wait'); ticket.inert = pane === 'wait'; words.replaceChildren(); if (/^(home|start|link)$/.test(pane)) { rulesFrom = pane; words.append(fine); } let title = T.ride, a = [], focus = null;
+    show(ticket, !/^(rules|code|plan|moved|version|off)$/.test(pane)); show(tk.code, (pane === 'start' || pane === 'link' || pane === 'later' || pane === 'wait') && pvt); show(name.el, pane !== 'later'); show(tk.talk, !tk.code.hidden && pane !== 'wait'); ticket.classList.toggle('pt-punched', pane === 'wait'); ticket.inert = pane === 'wait'; ticket.parentNode?.classList.toggle('at-start', pane === 'start'); words.replaceChildren(); if (/^(home|start|link)$/.test(pane)) { rulesFrom = pane; words.append(fine); } let title = T.ride, a = [], focus = null;
     name.paint(pvt);
     const main = (t, f, ...k) => btn(t, f, 'main', ...k);
     if (pane !== 'home' && pane !== 'link') scene.remove(); else if (scene.parentNode !== boardEl) boardEl.prepend(scene); /* the coach that is waiting */
@@ -403,7 +403,7 @@ export function makeParty({ session: S, host, stage = null, talk = null, mount, 
   const quiet = () => /[?&](live|shot|calm)\b/.test(location.search);
   const api = {
     root, ready, get aboard() { return riding(); }, on(t, f) { (L.get(t) || L.set(t, new Set()).get(t)).add(f); return () => L.get(t).delete(f); },
-    note: text => note(text, true),
+    note: text => note(text, true, 6), // the answer to something just pressed: before any welcome
     link(url) { setText(kLink, url); if (riding()) sheet(linkP); else host.toast?.(url); },
     back() { if (!panel) return false; dismiss(); return true; }, // Back and Escape while riding, see hold() in ui.js
     open(code) { if (quiet()) return; const from = document.activeElement; opened = true; root.hidden = false; emit('open'); ready.then(() => { if (!opened) return; if (riding()) return paint(); const l = readLink(code, S.now()); party = l.code; planned = l.dep > S.tripOf() ? l.dep : 0; const friends = code === 'friends'; if (friends) party = newCode(); if (code === 'in') { want = { kind: 'solo', from: 'home' }; opener = from; return join(true); } first = planned ? 'later' : friends ? 'start' : code && !/^dep=/.test(code) ? party ? 'link' : 'code' : 'home'; boarding(first); opener = from; if (code && !party && !/^dep=/.test(code)) { setText(codeHint, T.codeBad); codeHint.classList.add('bad'); } }); },

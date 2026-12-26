@@ -435,4 +435,6 @@
 #ui .pt-linktext{padding:12px;border-radius:8px;background:var(--sea2);overflow-wrap:anywhere;user-select:all;-webkit-user-select:all;pointer-events:auto}
 .pt-tip .pt-tipb+.pt-tipb{margin-left:-6px}
 .pt-game .btn{white-space:nowrap;flex:none}
-@media (max-height:700px){.pt-boarding .pt-scene{display:none}} /* a short phone: the two lines stay in sight, not the picture */
+@media (max-height:760px){.pt-boarding .pt-scene{display:none} /* a short screen: the two lines stay in sight, not the picture */
+  #ui .pt-boarding.at-start :is(.pt-made,.pt-talk,.pt-fine .pt-link){display:none}.pt-boarding.at-start .pt-fine{display:block}} /* inviting needs the most room, and who made this was on the screen before */
+@media (max-height:660px) and (orientation:portrait){#ui .pt-boarding.at-start .pt-when{display:none}}

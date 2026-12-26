@@ -97,7 +97,7 @@ export const NEXT = {
   party: [
     {"url":"public/models/lounge.glb","kb":430.6,"bytes":430600},
     {"url":"public/models/people.glb","kb":144.8,"bytes":144816},
-    {"url":"src/party/party.css","kb":11.8,"bytes":52384},
+    {"url":"src/party/party.css","kb":11.9,"bytes":52695},
     {"url":"src/party/calls.css","kb":4.4,"bytes":16849},
     {"url":"src/party/index.js","kb":3.8,"bytes":10020},
     {"url":"src/party/session.js","kb":5.4,"bytes":15815},
@@ -106,7 +106,7 @@ export const NEXT = {
     {"url":"src/party/coaches.js","kb":1.8,"bytes":4029},
     {"url":"src/party/talk.js","kb":2.2,"bytes":5524},
     {"url":"src/party/voice.js","kb":15.2,"bytes":44304},
-    {"url":"src/party/party.js","kb":25.3,"bytes":77840},
+    {"url":"src/party/party.js","kb":25.3,"bytes":77970},
     {"url":"src/party/route.js","kb":0.8,"bytes":1939},
     {"url":"src/party/engine.js","kb":27.3,"bytes":91788},
     {"url":"src/party/content.js","kb":23.3,"bytes":70713},

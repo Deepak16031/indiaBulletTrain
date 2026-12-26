@@ -31,7 +31,7 @@ export async function create(ctx) {
   const overview = sec => { insets(); whole = wholePose(); return D.goPose({ ...whole }, sec); }, atHome = () => D.cur.d > 3e5 && Math.abs(D.cur.x) < 4e5 && Math.abs(D.cur.z) < 4e5;
   function insets() {
     const n = narrow(), I = D.inset, dockH = dock.offsetHeight, low = barH(), T = px('--safe-t'); I.l = 0; I.r = 0;
-    if (root.classList.contains('bare')) { I.t = I.b = 0; } else if (n) { I.t = 48 + T + (who.hidden ? 0 : who.offsetHeight); I.b = open ? Math.min(low + sheet.cover, innerHeight * .64) : dockH + low; } else { I.t = short() ? 40 : 60; I.b = low + Math.max(0, dockH - (home.hidden ? 30 : 0)); if (open) I.l = Math.min(sheet.root.offsetLeft + sheet.cover, innerWidth * .5); }
+    if (root.classList.contains('bare')) { I.t = I.b = 0; } else if (n) { I.t = 48 + T + (who.hidden ? 0 : who.offsetHeight + 6); I.b = open ? Math.min(low + sheet.cover, innerHeight * .64) : dockH + low; } else { I.t = short() ? 40 : 60; I.b = low + Math.max(0, dockH - (home.hidden ? 30 : 0)); if (open) I.l = Math.min(sheet.root.offsetLeft + sheet.cover, innerWidth * .5); }
     root.classList.toggle('tall', n && !!open && low + sheet.cover > innerHeight - 64); S.setProperty('--left', open && !n ? `${sheet.root.offsetLeft + sheet.cover}px` : '0px'); S.setProperty('--dock', `${dockH}px`); S.setProperty('--bar', `${low}px`);
     const b = []; for (const e of [brand, who, utils, bar, ...(n ? [] : [sheet.root]), ...(n && open ? [] : [dock])]) if (!e.hidden && e.offsetWidth) b.push([e.offsetLeft, e.offsetTop, e.offsetLeft + e.offsetWidth, e.offsetTop + e.offsetHeight]); /* offsets ignore the opening's moving title */ if (n) b.push([0, innerHeight - low - sheet.cover, innerWidth, innerHeight]); labels.blocked = b; labels.dirty();
   }
