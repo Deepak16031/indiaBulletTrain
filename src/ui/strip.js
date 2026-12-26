@@ -2,7 +2,7 @@
 // It is also the slider that travels along the line.
 import { h, s as svg, clamp, setText, metres, num } from './dom.js';
 import { WARM, stretch, twoState } from './state.js';
-export function makeStrip(ctx, places, api) {
+export function makeStrip(ctx, places, api, cap) {
   const { line } = ctx, L = line.length, B = ctx.build, cv = h('canvas', { 'aria-hidden': true }), g = cv.getContext('2d');
   const tip = h('div', { class: 'strip-tip', 'aria-hidden': true }, h('b'), h('span')), pin = h('div', { class: 'strip-pin', 'aria-hidden': true }, h('i')), flag = pin.firstChild, view = h('div', { class: 'strip-view', 'aria-hidden': true });
   const train = h('div', { class: 'strip-train', 'aria-hidden': true }); train.append(svg('svg', { viewBox: '0 0 34 9' }, svg('path', { d: 'M1 8.5V2.5Q1 1 2.5 1H22C27 1 31 5 33.5 8.5Z', fill: '#ffc91f' })));
@@ -19,10 +19,10 @@ export function makeStrip(ctx, places, api) {
     for (const id of need) { const p = places.by.get(id), n = w.get(id), c = px(p.s); let a = id === 'mumbai' ? 0 : id === 'sabarmati' || (!wide && id === 'ahmedabad') ? W - n : id === 'ahmedabad' ? Math.min(c - n / 2, W - w.get('sabarmati') - n - 15) : c - n / 2; a = clamp(a, 0, W - n);
       const ok = used.every(([x, y]) => a > y + 14 || a + n < x - 14); p.el.hidden = !ok; if (!ok) continue; used.push([a, a + n]); p.el.style.transform = `translateX(${a}px)`; p.el.style.width = `${n}px`; }
   }
-  // everywhere but in Progress: one clean line with its stations. In Progress the viaduct and the tunnels in two states
+  // everywhere but in Progress: one clean line with its stations. In Progress the viaduct in two states, and the tunnels thin; cap: the reported kilometres
   function draw(date) {
     const k = `${truth ? date.toFixed(3) : ''}|${W}|${H}|${reveal.toFixed(3)}`; if (k === key || !W) return; key = k; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); const y = H - 9, lim = reveal * W;
-    if (truth && B) twoState(g, stretch(ctx, 'g', date, Math.round(W)), y, 4, { upto: lim }); else { g.fillStyle = WARM; g.globalAlpha = .85; g.fillRect(0, y - 1.25, lim, 2.5); g.globalAlpha = 1; }
+    if (truth && B) twoState(g, stretch(ctx, 'g', date, Math.round(W), cap(date)), y, 4, { upto: lim }); else { g.fillStyle = WARM; g.globalAlpha = .85; g.fillRect(0, y - 1.25, lim, 2.5); g.globalAlpha = 1; }
     for (const p of st) { const x = clamp(px(p.s), 5, W - 5); if (x > lim + 1) continue; g.beginPath(); g.arc(x, y, W < 500 ? 3.75 : 5, 0, 7); g.fillStyle = WARM; g.fill(); g.lineWidth = 2; g.strokeStyle = '#06131d'; g.stroke(); }
   }
   const sAt = e => { const r = bar.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1) * L; };
