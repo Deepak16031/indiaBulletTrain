@@ -807,7 +807,7 @@ export const TICKETLESS = freeze({
     passes: 'Tickets given', pass: '{who} gave a ticket to {whom}.',
     tips: 'Tips', informer: '{who} gave {whom} away with a secret tip. Informer!', decoy: '{who} pointed the TT at {whom}, who had a ticket. Decoy!', none: '{who} pointed the TT at {whom}, who was not caught.',
     excuses: 'Excuses', pay: 'Chillar, play money', total: 'The match so far', next: 'Next TT: {who}', nextSim: 'Next TT: a simulated passenger',
-    again: 'Again', more: 'Play another match', leave: 'Leave', checkYours: 'Your last check: {who}.', checkLast: 'The last check: {who}.', checkHow: { caught: 'Caught.', valid: 'Valid ticket.', off: 'Got away.', cut: 'The round ended first.' }, best: 'Most chillar this match: {who}, {n}', soon: 'One moment: how it went',
+    again: 'Again', more: 'Play another match', leave: 'Leave', checkYours: 'Your last check: {who}.', checkLast: 'The last check: {who}.', how_caught: 'Caught.', how_valid: 'Valid ticket.', how_off: 'Got away.', how_cut: 'The round ended first.', best: 'Most chillar this match: {who}, {n}', soon: 'One moment: how it went',
     in: 'You are in. Next round in {sec} s.', wait: 'Next round in {sec} s', alone: 'Press Again: the next round starts at once', waitLast: 'This closes in {sec} s',
     stamps: 'Stamps: {n}, +{pay} each', parts: { stamp: 'Stamps', team: 'A ticketless rider got away', samosa: 'Samosa for a tip', catch: 'Catches', all: 'All ticketless riders caught', wrong: 'Wrong checks' }, nothing: 'Nothing this time',
   },
