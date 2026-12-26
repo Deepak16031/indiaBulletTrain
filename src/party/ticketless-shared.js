@@ -121,7 +121,7 @@ export const JOIN = 8, ROUND = 100, SUM = 30, HOLD = 10;            // the card;
 export const HIC_MIN = 6, HIC_MEAN = 14, HIC_MAX = 34, HIC_FIRST = 10, HIC_HUSH = [14, 20]; // between two hiccups of a W.T.; none before that in a round; none so long after a catch
 export const RING = 1.2, RING_LAG = .25;                            // a check closes; what the engine waits longer for an `off` on its way
 export const STAMP_SEC = 3, STAMP_GAP = 4, FLASH = 3;               // to stand on the machine; between two stamps of one rider; on the TT's plan
-export const BOLT = 3, SHUT = 6, BLOCK = 3, BLOCK_GAP = 10, BLOCK_GAP_TICKET = 5 /* the caught; who is safe or has a ticket */, EXCUSE = 4, AWAY = 10, CALL_GAP = 3;
+export const BOLT = 3, SHUT = 6, BLOCK = 3, BLOCK_GAP = 10, BLOCK_GAP_TICKET = 5 /* the caught; who is safe or has a ticket */, EXCUSE = 4, AWAY = 10, AWAY_PLAY = 20 /* a page that is gone, in the summary and in a round: loading it again takes a phone more than ten seconds */, CALL_GAP = 3;
 export const GIVER_HIC = [6, 14];                                   // who has given the ticket away starts to hiccup
 export const LATE = 130;                                            // no start so shortly before the arrival
 // ----------------------------------------------------------------------------------------------------- metres

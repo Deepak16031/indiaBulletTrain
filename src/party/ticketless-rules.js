@@ -14,7 +14,7 @@
 // player: { pid | null (simulated), seat, tt, out, off (gone since), c (catches), w (wrong checks)
 //   rider: tk (has a ticket), wt (was dealt none), safe, caught, hic (the next one), fakes, stamps, last, ns, sat, tip, bolt, pass (still there), had (was without a ticket at some time; wt goes on to the giver), heard (their last hiccup), gives (simulated: would give), bu (runs until), bk (last block), ex: { ids, until } | null, pick
 //   TT: checks, whistles, tips        simulated: leg, act (the next decision), goal, shy (has just been heard); a simulated TT: mem }
-import { CAUGHT_LINES, AWAY, BLOCK, BLOCK_GAP, BLOCK_GAP_TICKET, BOLT, BOLT_X, BREAK_D, CHECK_D, CHECK_FAR, DETOUR, EXCUSE, EXCUSES, EXCUSE_CHOICES, FAKES, FEWEST, FOREHEAD, GATES, HI, HIC_FIRST, HIC_HUSH, HIC_MAX, HIC_MEAN, HIC_MIN, HOLD, JOIN, LATE, LO, MIN_RIDERS, OFF_NEAR, PASS, PASS_D, GIVER_HIC, PAY, RING, RING_LAG, ROUND, RUN, SHUT, SPOTS, STAMPS, STAMPS_SAFE, STAMP_FAR, STAMP_GAP, STAMP_SEC, START, SUM, TEAM_BONUS, WALK, WHISTLES, checksOf, gateZ, legAt, playCoach, wtOf } from './ticketless-shared.js';
+import { CAUGHT_LINES, AWAY, AWAY_PLAY, BLOCK, BLOCK_GAP, BLOCK_GAP_TICKET, BOLT, BOLT_X, BREAK_D, CHECK_D, CHECK_FAR, DETOUR, EXCUSE, EXCUSES, EXCUSE_CHOICES, FAKES, FEWEST, FOREHEAD, GATES, HI, HIC_FIRST, HIC_HUSH, HIC_MAX, HIC_MEAN, HIC_MIN, HOLD, JOIN, LATE, LO, MIN_RIDERS, OFF_NEAR, PASS, PASS_D, GIVER_HIC, PAY, RING, RING_LAG, ROUND, RUN, SHUT, SPOTS, STAMPS, STAMPS_SAFE, STAMP_FAR, STAMP_GAP, STAMP_SEC, START, SUM, TEAM_BONUS, WALK, WHISTLES, checksOf, gateZ, legAt, playCoach, wtOf } from './ticketless-shared.js';
 import { HOME, PITCH, zOf } from './coaches.js';
 const TV = 4;                                       // the shape of st.tl: a round of another shape is dropped, the coach goes on
 const JITTER = .25;                                 // s a press may come early: the page's clock is not exactly the engine's
@@ -84,7 +84,7 @@ export function makeRules({ rnd, span, any, pay, tell, all, send, fail, find, hu
     if (L.ring) { const t = ms(L.ring.until + RING_LAG); end = Math.max(end, t); f(t, t, 'tl', { k: 'ring' }); }
     for (const y of L.Y) {
       if (y.out) continue;
-      if (y.off !== null) f(ms(y.off + AWAY), ms(y.off + AWAY), 'tl', { k: 'away', y });
+      if (y.off !== null) f(ms(y.off + AWAY_PLAY), ms(y.off + AWAY_PLAY), 'tl', { k: 'away', y });
       if (y.hic) f(y.hic, y.hic, 'tl', { k: 'hic', y });
       if (y.ex) { end = Math.max(end, y.ex.until); f(y.ex.until, y.ex.until, 'tl', { k: 'ex', y }); }
       if (y.act) f(y.act, L.ring && L.ring.seat === y.seat || y.keen ? y.act : y.act + SLACK, 'tl', { k: 'act', y });
