@@ -88,6 +88,12 @@ The hiccup game (private parties and the solo coach). Its messages are the engin
 - **Places.** While `state.tl` is there the host calls `apply(state, ev, now, pl)` with `pl = { <rider id>: { x, z, slack, tx, tz, sure } }`: an estimate that moves towards the last `mv` at walking or running speed (`track` and `placeAt` in `src/party/coaches.js`); `stand` and `sit` count at once. A rider who has not said `mv` on this socket is not in it, and is too far away for whatever they want to do; the page says where they are when the round begins and after a reload. It is kept with the socket, never in the engine's state. The estimate knows no furniture, no shut doors, no coach that still loads and no bolt, so after a tap it can be a whole coach away from the figure (`sure: false`). Therefore the page's word goes first: a `check` or a `pass` with a `d` within reach is never `far`. The engine refuses a check only through a shut door, from a place nobody knows, or without a `d` beyond its own estimate. Whoever forges a `d` wins play money: that is accepted.
 - **Traffic.** The game needs no limits of its own. The busiest second is about 7 messages from one page (4 `mv` with the stick held down, 3 `tl`) and, with eight players, about 50 to each page (28 of them `mv`). `node server/test.mjs` plays that second.
 
+## Chain pulling
+
+The second game, wired like Ticketless, with messages of type `cp`; never both games at once. Every field is in the comment at the top of `src/party/chain-shared.js`; `reduce()` there keeps a browser's copy. A page that finds no key `cp` in `welcome` is on an older server. Who pulls is told only to the puller (`ev: "you"`); the `stop` event does not say in which coach: each player reads that, and who was with them, in their own `you.seen`. The train itself does not stop: a page lets its own view brake and catch up.
+
+**Browser to engine**, `{ t: "cp", do, ... }`: `start`; `join { on }`, `again { on }`; `quit`; the puller: `pull { coach }`, `pass`; after the stop: `say { seat, kind: "vouch" | "blame" }`, `point { seat | 0 }`.
+
 ## Close codes
 
 | Code | Meaning | What the page does |

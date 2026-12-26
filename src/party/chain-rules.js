@@ -11,7 +11,7 @@ import { ANNOUNCEMENTS, AWAY, AWAY_PLAY, CALM, CHAINS, CHAIN_FAR, CREW, DETOUR, 
 import { HOME } from './coaches.js';
 const CV = 1, JITTER = .25, SLACK = 1.5;            // the shape of st.cp; s a press may come early; s a simulated decision may wait for another wake-up
 const EVERY = [3.5, 6], LAST = 11, FEW = .7, PULLS = [.05, .25, .9], NEXT_DOOR = .3, STROLL = .55; // the ride: between two decisions; so close to the end a simulated puller goes to the handle; leaves a coach with too few others; the chance to pull by how many others are there; what the rest do
-const SURE = .9, FIRST = [1.5, 9], GAP = [6, 10], CLOSING = 11;                                    // the questions: points before the end only when so sure; the first word, the next, the last chance
+const SURE = .9, SAW = .5, FIRST = [1.5, 9], GAP = [6, 10], CLOSING = 11;                                    // the questions: points before the end only when so sure; how many of those who were there have seen who it was; the first word, the next, the last chance
 
 // ----------------------------------------------------------------------------------------------------- what somebody can conclude, from what they know: pure, for the simulated players and the checks
 // facts: { me, others: [seat], ours: bool, mates: [seat], says: [{ from, to, kind }] } -> { [seat]: probability }
@@ -172,6 +172,7 @@ export function makeChain({ rnd, span, any, pay, tell, all, send, fail, find, hu
     const w = suspicion(f), a = top(s, w); if (may && (closing || a.p > SURE && y.asked > 1)) return point(c, y, a.p * PAY.right + (1 - a.p) * PAY.wrong > 0 ? a.seat : 0, t); if (!talks) return;
     const clear = (f.ours ? [] : f.mates).filter(k => !L.says.some(x => x.kind === 'vouch' && x.to === k)); // only what they have seen themselves
     if (a.p > .7) say(c, y, a.seat, 'blame'); else if (clear.length) say(c, y, any(s, clear), 'vouch'); else if (a.p > .45) say(c, y, a.seat, 'blame');
+    else if (f.ours && !y.said && (y.asked > 1 || rnd(s) < .5)) { const p = puller(L); say(c, y, !p.pid && rnd(s) < SAW ? p.seat : any(s, f.mates), 'blame'); } // was there and cannot know: a guess, better than a blind one, for some do see who stands at the handle. Or a lone rider with three around them would hear nothing at all
   }
 
   // ----------------------------------------------------------------------------------------------------- the end of a round

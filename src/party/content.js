@@ -746,7 +746,7 @@ export const LOG = freeze({
 // {who} is a rider, {coach} one of `coaches`, {n} and {sec} whole numbers. Exclamation marks and a few words in capitals are allowed here: it is a chase.
 export const TICKETLESS = freeze({
   name: 'Ticketless',
-  tool: { play: 'Play', long: 'Play Ticketless' },
+  tool: { play: 'Play', long: 'Play a game' },
   coaches: { games: 'Games room', adda: 'Adda', dining: 'Dining car' }, // coaches 3, 4 and 5 of coaches.js
   names: { 'faster-route': 'Shortcut Uncle', 'bridge-kid': 'Bridge Kid', snorer: 'Snorer', tiffin: 'Tiffin', 'loud-call': 'Loud Call', 'window-negotiator': 'Window Seat', exam: 'Exam Student', 'first-timer': 'First-timer', 'timetable-expert': 'Timetable', 'charger-hunter': 'Charger Hunter' }, // the simulated passengers, short enough for a button
   you: 'You', somebody: 'Somebody',
@@ -823,11 +823,11 @@ export const CHAIN = freeze({
   start: { lines: ['One of you secretly pulls the red chain. The train stops.', 'Everybody remembers who was with them. Then the questions begin.', 'Point at the puller: +{right}. At somebody else: {wrong}. A puller who gets away: +{away}.'], go: 'Start the round', solo: 'Alone, you play with five simulated passengers. In round 2 the chain is yours.' },
   join: { title: 'Chain pulling starts. Join?', text: '{who} asks. One rider will secretly stop the train, the others find out who.', yes: 'Join', no: 'Not now', wait: 'You are in. It starts in {sec}.', with: 'You are in, with {n} more. It starts in {sec}.', late: 'Join the next round' },
   roles: {
-    rider: { title: 'Somebody will pull the chain', line: 'Walk about. Remember who is in your coach when the train stops.' },
+    rider: { title: 'Somebody will pull the chain', line: 'Walk about. Remember who is with you, and who stands at a red handle.' },
     puller: { title: 'Secret: you pull the chain!', line: 'Go to a red handle and hold it. Best with others around: then it can be any of you.' },
     pullerAt: { title: 'Secret: you pull the chain!', line: 'You are at the handle. Hold the red button.' },
     watch: { title: 'Chain pulling, round {n}', line: 'You are watching this round. The next one is open to you.' },
-    hush: { title: 'Somebody pulled the chain!', line: 'Look around: who is with you?' }, hushYou: { title: 'You stopped the train!', line: 'Now look as surprised as everybody else.' },
+    hush: { title: 'Somebody pulled the chain!', line: 'Look around: who is with you?' }, hushYou: { title: 'You stopped the train!', line: 'Now look as surprised as everybody else.' }, hushStill: { title: 'Somebody pulled the chain!', line: 'Now the train cannot leave. Who is with you?' }, hushYouStill: { title: 'You pulled the chain!', line: 'Now the train cannot leave. Look surprised.' },
     here: { title: 'It was pulled in YOUR coach', line: 'With you: {names}. One of them did it.' }, hereOne: { title: 'It was pulled in YOUR coach', line: 'Only {names} was with you!' }, hereNone: { title: 'It was pulled in YOUR coach', line: 'And you saw nobody there. Strange.' },
     away: { title: 'It was not in your coach', line: 'With you: {names}. So not them.' }, awayNone: { title: 'It was not in your coach', line: 'You were alone in the {coach}. Listen to the others.' },
     guilty: { title: 'It was you. Look innocent!', line: 'Blame somebody. More fingers at another rider, or as many, and you get away.' },
