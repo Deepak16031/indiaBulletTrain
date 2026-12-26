@@ -5,13 +5,13 @@ import { h, icon, setText, num, clamp, cap, MON, monthYear } from './dom.js';
 import { NAMES } from './names.js';
 import { curveDrop } from '../core/patch.js';
 const { max, min, round, floor, ceil, sqrt, tan, atan, PI } = Math;
-const SEA = '#06131d', SEA2 = '#0f2636', BOARD = '#ffc91f', INK = '#0b0a06', PAPER = '#f1eee6', LIGHT = '#ff9d1c', INK2 = '#c5d0d7';
+const SEA = '#06131d', SEA2 = '#0f2636', BOARD = '#ffc91f', INK = '#0b0a06', PAPER = '#f1eee6', WARM = '#f3ebdc', INK2 = '#c5d0d7';
 const SIZES = { feed: [1080, 1350, 'Feed', '4:5'], story: [1080, 1920, 'Story', '9:16'], wide: [1920, 1080, 'Wide', '16:9'] };
 const KINDS = { pass: 'Boarding pass', card: 'Postcard' };
 // Where the view goes in each picture: x, y, width, height, how much of its foot the paper covers, and how much more when the pass carries a name
 const VIEW = { pass: { feed: [0, 0, 1080, 830, 150, 104], story: [0, 0, 1080, 1310, 152, 104], wide: [0, 0, 1920, 740, 100, 96] }, card: { feed: [40, 40, 1000, 930, 60, 0], story: [40, 40, 1000, 1350, 70, 0], wide: [40, 40, 1840, 800, 60, 0] } };
 const SEAT = { chase: 'Outside', cab: 'Driver’s seat', window: 'Window seat', nose: 'On the nose', track: 'Trackside', drone: 'With the drone' };
-const SIMULATED = 'A simulated ride. No trains run on this line yet.', CREDIT = ['Imagery: EOxCloudless by EOX, modified Copernicus Sentinel data 2016, CC BY 4.0', 'Map data © OpenStreetMap contributors'];
+const SIMULATED = 'A simulated ride. No trains run on this line yet.', FINISHED = 'The line is shown finished. No trains run on it yet.', AS_BUILT = 'No trains run on this line yet.', CREDIT = ['Imagery: EOxCloudless by EOX, modified Copernicus Sentinel data 2016, CC BY 4.0', 'Map data © OpenStreetMap contributors'];
 
 // ---- words and figures
 const slugs = Object.values(NAMES), station = v => { const q = String(v?.id ?? v?.name ?? v ?? '').toLowerCase(), k = NAMES[q] || slugs.find(n => n.slug === q || n.en.toLowerCase() === q); return k || (v ? { en: String(v.name ?? v), hi: '', slug: null } : null); };
@@ -21,7 +21,7 @@ const LINES = {
   mumbai: 'Under Bandra Kurla Complex, where the line begins.', thane: 'A station designed after the waves of the Ulhas river.', virar: 'A station on a hill, designed after the mountain wind.', boisar: 'A station designed after the nets of Konkani fishermen.',
   vapi: 'A station designed around one idea: speed.', bilimora: 'Mango country, and a station designed after its orchards.', surat: 'The diamond city, and a station cut in facets.', bharuch: 'A station designed after woven cotton.',
   vadodara: 'A station designed after the banyan tree.', anand: 'Milk country, and a station designed after drops of milk.', ahmedabad: 'A station designed after kites and the stone lattice of Sidi Saiyyed.', sabarmati: 'The last stop, designed after Gandhi’s spinning wheel.',
-  line: 'White is deck, green is track,\norange is still to build.',
+  line: '508 km from Mumbai to Sabarmati,\nwith twelve stations.',
 };
 // "Casting yard: 40 m girders in rows" is a title and its caption
 const split = n => { const m = /^(.+?)(?:: |, )(.+)$/.exec(n || ''); return m ? [m[1], m[2]] : [n]; };
@@ -40,9 +40,9 @@ export function describe(ctx, { place, ride, link }) {
   const near = !ride && !place && D.off < 20000 && D.cur.d < 90000 ? D.s / 1000 : null, km = ride?.km ?? (whole ? null : place?.km) ?? near, s = km === null ? null : km * 1000, called = place && (own?.kind === 'view' ? split(place.name)[0] : place.name);
   const st = own?.kind === 'station' ? NAMES[own.sid] : place && slugs.find(n => n.slug === place.id), from = station(ride?.from) || NAMES.bkc, to = station(ride?.to) || (!ride && st && st !== NAMES.bkc ? st : last), where = s === null ? 'The whole line' : called || P?.where(s) || `Km ${num(km, 1)}`;
   const kmh = ride && Number.isFinite(ride.kmh) ? round(ride.kmh) : null, kmText = km === null ? null : num(km, 1), now = ctx.build?.sched?.now ?? 2026.98, date = ctx.clock.date, off = date - now;
-  const words = place && !whole ? caption(own, place.id, ctx.data, Math.abs(off) < .02 ? '' : ` in ${monthYear(now)}`) : ride ? (t => kmh ? `${kmh} km/h${t.replace(/^,? ?(?=from|seen)/, t.startsWith('seen') ? ', ' : ' ')}.` : `The view ${t.replace('seen ', '')}.`)({ cab: 'from the driver’s seat', window: 'from a window seat', nose: 'from the nose of the train', drone: 'seen from the drone', track: 'seen from beside the track' }[ride.view] || 'seen from outside') : s === null ? LINES.line : (t => t ? `${t}.` : '')(P?.describe(s, date) || '');
+  const words = place && !whole ? caption(own, place.id, ctx.data, Math.abs(off) < .02 ? '' : ` in ${monthYear(now)}`) : ride ? (t => kmh ? `${kmh} km/h${t.replace(/^,? ?(?=from|seen)/, t.startsWith('seen') ? ', ' : ' ')}.` : `The view ${t.replace('seen ', '')}.`)({ cab: 'from the driver’s seat', window: 'from a window seat', nose: 'from the nose of the train', drone: 'seen from the drone', track: 'seen from beside the track' }[ride.view] || 'seen from outside') : s === null ? LINES.line : ctx.build?.progress ? (t => t ? `${t}.` : '')(P?.describe(s, date) || '') : `${num(km, 0)} km from Mumbai.`;
   const url = link || `${location.origin}${location.pathname}#${ride ? ride.view === 'cab' ? 'cab' : 'today' : place?.id || 'line'}`; let address = location.host; try { const u = new URL(url, location.href); address = u.host + u.pathname.replace(/index\.html$|s\/[^/]+\/$/, '').replace(/\/$/, ''); } catch { }
-  return { ctx, ride, place, st, from, to, where, s, km, kmText, kmh, words, when, url, address, date, done: own ? own.kind === 'view' || own.done || own.structure : true, seat: ride ? SEAT[ride.view] || SEAT.chase : null,
+  return { ctx, ride, place, st, from, to, where, s, km, kmText, kmh, words, when, url, address, date, built: !!ctx.build?.progress /* the picture shows the line as it stands, not finished */, seat: ride ? SEAT[ride.view] || SEAT.chase : null,
     // a date other than today shows a model, and the picture has to say so by itself
     note: Math.abs(off) < .02 ? null : off > 0 ? `${monthYear(date)}, illustrative` : `${monthYear(date)}, modelled from reports`, number: `${when.code}-${String(km === null ? 5080 : round(km * 10)).padStart(4, '0')}`,
     title: s === null ? 'Mumbai to Ahmedabad' : called || where, file: `line-508-${(place?.id || (ride ? ride.view || 'ride' : 'line')).replace(/[^a-z0-9-]+/gi, '-')}` };
@@ -66,16 +66,16 @@ function para(x, s, px, py, size, o) { const own = s.split('\n'); s = own.join('
 const box = (x, a, b, w, t, r) => { x.beginPath(); if (x.roundRect) x.roundRect(a, b, w, t, r); else x.rect(a, b, w, t); };
 const loadFonts = () => document.fonts ? Promise.race([Promise.allSettled([['500 40px "Anek Latin"', 'A'], ['700 40px "Anek Latin"', 'A'], ['700 40px "Anek Devanagari"', 'अ'], ['700 40px "Anek Gujarati"', 'અ']].map(a => document.fonts.load(...a))), new Promise(r => setTimeout(r, 4000))]) : Promise.resolve();
 
-// ---- the line from the side, between two chainages: deck and piers where they stand on the date shown, dots where they do not
+// ---- the line between two chainages: one clean line, or, when the picture shows it as it stands, solid where the deck is and dots where it is not
 function drawLine(x, info, a, b, X, Y, W, u, ink) {
   const P = info.ctx.mods?.ui?.places, at = q => a + (b - a) * clamp((q - X) / W, 0, 1), lo = min(a, b), hi = max(a, b), pos = s => X + (s - a) / (b - a) * W; x.fillStyle = ink;
-  for (let q = X, i = 0; q < X + W - .5; q += u, i++) { const p = P?.parts(at(q + u / 2), info.date), deck = !p || p.g; if (deck) x.fillRect(q, Y, u + .4, u * 1.15); else if (i % 3 === 0) x.fillRect(q, Y + u * .1, u, u); if (i % 6 === 3 && !(p && p.tunnel) && (!p || p.p)) x.fillRect(q, Y + u * 1.1, u * .8, u * 3.6); }
+  for (let q = X, i = 0; q < X + W - .5; q += u, i++) { const p = P?.parts(at(q + u / 2), info.date), deck = !p || p.g || !info.built; if (deck) x.fillRect(q, Y, u + .4, u * 1.15); else if (i % 3 === 0) x.fillRect(q, Y + u * .1, u, u); }
   for (const t of info.ctx.line.stations) if (t.s > lo - 400 && t.s < hi + 400) { const c = clamp(pos(t.s), X + u * 1.6, X + W - u * 1.6); x.fillRect(c - u * 1.6, Y - u * 2.4, u * 3.2, u * 2.5); }
   if (info.s !== null && info.s >= lo - 400 && info.s <= hi + 400) { const c = clamp(pos(info.s), X + u * 2, X + W - u * 2), r = u * 2.7; x.beginPath(); x.moveTo(c, Y - u * 3.4); x.lineTo(c - r, Y - u * 3.4 - r * 1.5); x.lineTo(c + r, Y - u * 3.4 - r * 1.5); x.fill(); }
 }
 const arrow = (x, a, y, w, t) => { x.lineWidth = t; x.lineCap = 'butt'; x.lineJoin = 'miter'; x.strokeStyle = INK; x.beginPath(); x.moveTo(a, y); x.lineTo(a + w - t * .7, y); x.moveTo(a + w - t * 3.2, y - t * 2.7); x.lineTo(a + w - t * .7, y); x.lineTo(a + w - t * 3.2, y + t * 2.7); x.stroke(); };
 function field(x, label, value, X, Y, W, k = 1, low = 0) { put(x, label, X, Y, 22 * min(k, 1), { w: 500, max: W, c: 'rgba(11,10,6,.72)' }); put(x, value, X, Y + 44 * k + low, 42 * k, { w: 700, max: W, min: 22 * k }); }
-function dateTag(x, info, X, Y) { if (!info.note) return; font(x, info.note, 28, 600); const w = x.measureText(info.note).width + 44; x.fillStyle = 'rgba(6,19,29,.88)'; box(x, X, Y, w, 56, 28); x.fill(); put(x, info.note, X + 22, Y + 38, 28, { w: 600, c: '#ffb95c' }); }
+function dateTag(x, info, X, Y) { if (!info.note) return; font(x, info.note, 28, 600); const w = x.measureText(info.note).width + 44; x.fillStyle = 'rgba(6,19,29,.88)'; box(x, X, Y, w, 56, 28); x.fill(); put(x, info.note, X + 22, Y + 38, 28, { w: 600, c: WARM }); }
 // the stations, when the view is the line from space: tags like the ones on the page, left of the line or right of it, whichever is free
 function tags(x, view, V, foot) {
   if (!view.marks) return; const taken = [], k = V[2] > 1200 ? 1.15 : 1, z = 23 * k, th = 34 * k, free = q => q[0] > V[0] + 8 && q[2] < V[0] + V[2] - 8 && q[1] > V[1] + 8 && q[3] < foot - 6 && !taken.some(b => q[0] < b[2] && q[2] > b[0] && q[1] < b[3] && q[3] > b[1]);
@@ -100,12 +100,12 @@ function drawPass(x, W, H, size, view, info, name) {
   for (const n of [info.from.en, info.to.en]) for (;;) { font(x, n, z, 700, st); if (x.measureText(n).width <= half) break; if (st < 1) st++; else z -= 2; if (z < 40) break; }
   const nm = (n, px, a) => { put(x, native(n), px, y1 - z * .94, 34, { w: 700, a, max: half }); font(x, n.en, z, 700, st); x.fillStyle = INK; const q = x.measureText(n.en).width; x.fillText(n.en, a === 'right' ? px - q : px, y1); }; nm(info.from, L); nm(info.to, M, 'right');
   arrow(x, L + mw / 2 - 46, y1 - z * .33, 92, 7); const a = info.ctx.line.stations.find(q => NAMES[q.id] === info.from), b = info.ctx.line.stations.find(q => NAMES[q.id] === info.to); drawLine(x, info, a && b && a !== b ? a.s : 0, a && b && a !== b ? b.s : info.ctx.line.length, L, y1 + 54, mw, 5, INK);
-  put(x, `Solid is deck, dots are ${info.note ? 'not built' : 'still to build'}. The exact spots are modelled`, M, y1 + 98, 19, { w: 500, a: 'right', c: 'rgba(11,10,6,.72)' });
+  if (info.built) put(x, `Solid is built, dots are ${info.note ? 'not built' : 'to come'}. The exact spots are modelled`, M, y1 + 98, 19, { w: 500, a: 'right', c: 'rgba(11,10,6,.72)' });
   const F = [info.ride ? ['Seat', info.seat] : info.st && info.to === info.st ? null : ['View', info.where], ['Km', info.kmText ?? '0 to 508'], info.kmh !== null && ['Speed', `${info.kmh} km/h`], ['Date', info.when.date], ['Time in India', info.when.time]].filter(Boolean);
   { let y = y1 + (wide ? 126 : 142); if (name) { field(x, 'Name', name, L, y, mw, 1.1, 6); y += wide ? 96 : 104; } const ws = { 5: [1.42, .8, 1.25, 1.4, 1.16], 4: [1.9, .95, 1.3, 1.12] }[F.length] || F.map(() => 1), sum = ws.reduce((q, v) => q + v, 0); let q = L; F.forEach((f, i) => { const c = mw * ws[i] / sum; field(x, f[0], f[1], q, y, c - 22, wide ? .92 : .86); q += c; }); }
   // the stub says what this is
-  if (wide) { const l = cut + 44, sw = stub - 82; put(x, 'Souvenir,', l, Y + 88, 64, { w: 800, c: BOARD, max: sw }); put(x, 'not a ticket', l, Y + 152, 64, { w: 800, c: BOARD, max: sw }); para(x, info.ride ? SIMULATED : 'No trains run on this line yet.', l, Y + 200, 25, { w: 500, c: '#fff', max: sw, most: 2 }); put(x, `No. ${info.number}`, l, Y + tall - 34, 28, { w: 600, c: BOARD, max: sw }); }
-  else { put(x, 'Souvenir, not a ticket', L, cut + 74, 58, { w: 800, c: BOARD, max: mw }); const n = put(x, `No. ${info.number}`, M, cut + 122, 26, { w: 600, c: BOARD, a: 'right' }); put(x, info.ride ? SIMULATED : 'No trains run on this line yet.', L, cut + 122, 26, { w: 500, c: '#fff', max: mw - n - 24 }); }
+  if (wide) { const l = cut + 44, sw = stub - 82; put(x, 'Souvenir,', l, Y + 88, 64, { w: 800, c: BOARD, max: sw }); put(x, 'not a ticket', l, Y + 152, 64, { w: 800, c: BOARD, max: sw }); para(x, info.ride ? SIMULATED : info.built ? AS_BUILT : FINISHED, l, Y + 200, 25, { w: 500, c: '#fff', max: sw, most: 2 }); put(x, `No. ${info.number}`, l, Y + tall - 34, 28, { w: 600, c: BOARD, max: sw }); }
+  else { put(x, 'Souvenir, not a ticket', L, cut + 74, 58, { w: 800, c: BOARD, max: mw }); const n = put(x, `No. ${info.number}`, M, cut + 122, 26, { w: 600, c: BOARD, a: 'right' }); put(x, info.ride ? SIMULATED : info.built ? AS_BUILT : FINISHED, L, cut + 122, 26, { w: 500, c: '#fff', max: mw - n - 24 }); }
   const fy = foot + (wide ? 41 : 44), cw = put(x, info.address, X + 4, fy, 27, { w: 700, c: '#fff', max: wide ? 700 : w * .42, min: 18 }); if (wide) put(x, CREDIT.join('. '), X + w - 4, fy - 1, 17, { c: '#94a5b0', a: 'right', max: w - cw - 60 }); else CREDIT.forEach((t, i) => put(x, t, X + w - 4, fy - 12 + i * 21, 16, { c: '#94a5b0', a: 'right', max: w - cw - 40, min: 13 }));
 }
 
@@ -125,10 +125,10 @@ function drawCard(x, W, H, size, view, info) {
   const pw = max(tw, sw, n ? 300 : 0) + 84, ph = n ? 172 : 104, px = V[0] + 36, py = foot - (n ? 104 : 60);
   x.save(); x.shadowColor = 'rgba(2,8,13,.4)'; x.shadowBlur = 26; x.shadowOffsetY = 8; x.fillStyle = n ? BOARD : SEA; box(x, px, py, pw, ph, 12); x.fill(); x.restore();
   if (n) { x.strokeStyle = INK; x.lineWidth = 2.6; box(x, px + 9, py + 9, pw - 18, ph - 18, 6); x.stroke(); let q = px + (pw - sw) / 2; for (const t of scripts) q += put(x, t, q, py + 62, 40, { w: 700 }) + 34; put(x, title, px + pw / 2, py + 138, big, { w: 700, a: 'center', max: most }); }
-  else { put(x, title, px + 42, py + 71, big, { w: 700, max: most, c: '#fff' }); if (!info.done) { x.fillStyle = LIGHT; for (let q = px + 14; q < px + pw - 24; q += 24) x.fillRect(q, py + ph - 9, 15, 4); } }
+  else { put(x, title, px + 42, py + 71, big, { w: 700, max: most, c: '#fff' }); }
   const r = wide ? 86 : size === 'story' ? 138 : 116, cx = R - r - 6, top = py + ph, cy = wide ? foot + 100 : size === 'story' ? 1600 : min(top + 122, H - 84 - 116), left = wide ? px + pw + 60 : L; postmark(x, info, cx, cy, r);
   const room = cx - r * 1.95 - left - 26, c = para(x, info.words, left, wide ? foot + 78 : top + 78, wide ? 46 : size === 'story' ? 60 : 50, { w: 600, c: SEA, max: room, most: wide ? 2 : 4 });
-  if (info.ride) put(x, SIMULATED, left, c.foot + (wide ? 44 : 52), 27, { c: '#4c5a64', max: room, min: 18 });
+  put(x, info.ride ? SIMULATED : info.built ? AS_BUILT : FINISHED, left, c.foot + (wide ? 44 : 52), 27, { c: '#4c5a64', max: room, min: 18 });
   const fy = size === 'story' ? 1836 : H - 34, aw = put(x, info.address, L, fy, 32, { w: 700, c: SEA, max: wide ? 760 : 430, min: 18 }); if (wide) put(x, CREDIT.join('. '), R, fy - 1, 17, { c: '#5c6871', a: 'right', max: R - L - aw - 40 }); else CREDIT.forEach((t, i) => put(x, t, R, fy - 21 + i * 21, 16, { c: '#5c6871', a: 'right', max: R - L - aw - 34, min: 13 }));
 }
 

@@ -21,11 +21,14 @@ export function makePlaces(ctx, today) {
   for (const w of ctx.sites || []) { const n = SITE[w.id] || [w.name, null, w.id]; if (by0(n[2])) continue; L.push({ id: n[2], kind: 'view', name: n[0], sub: n[1], s: w.s, get km() { return w.s / 1000; }, approx: true, site: w, facts: [], sourced: w.facts, status: w.note, done: true, pose: { d: w.pose?.d || 150 } }); }
   if (B && !(ctx.sites || []).some(w => w.id === 'launcher')) { let best = -1; for (let i = B.bayOf(30000); i < B.bayOf(150000); i++) if (line.kindAt(B.sOf(i)) === 'viaduct' && 2020.02 + sched.g[i] / 100 <= today && 2020.02 + sched.g[i + 1] / 100 > today && 2020.02 + sched.p[i + 4] / 100 <= today) { best = i; if (B.sOf(i) > 118000) break; }
     if (best > 0) L.push({ id: 'deck-end', kind: 'view', name: 'Where the viaduct stops', sub: 'Palghar district, Maharashtra', s: B.sOf(best), km: B.sOf(best) / 1000, approx: true, facts: ['Piers stand ready for girders beyond this point'], status: 'This exact spot is modelled. Only the totals are reported.', done: false, pose: { d: 380, pitch: .22, yaw: .6 } }); }
+  // Places where the work itself is the thing to see. The picture shows the line there as it stands; everywhere else it is shown finished, and the sign says how far the real one is
+  for (const p of L) p.building = p.kind === 'view' && (!!p.site || p.id === 'deck-end');
   L.sort((a, b) => a.s - b.s); const by = new Map(L.map(p => [p.id, p]));
   const spans = L.filter(p => p.kind === 'river' || p.kind === 'tunnel' || p.kind === 'steel').map(p => ({ p, a: p.s0 ?? p.s - p.len / 2, b: p.s1 ?? p.s + p.len / 2 }));
   // built parts at a chainage and date, straight from the bay dates
   const parts = (s, d) => { if (!B) return null; const i = B.bayOf(s), ok = k => 2020.02 + B.sched[k][i] / 100 <= d; return { p: ok('p'), g: ok('g'), t: ok('t'), o: ok('o'), tunnel: line.kindAt(s) === 'tunnel' }; };
   return { list: L, by, spans, parts,
+    whole(s, d) { const q = parts(s, d); return !q || q.g && q.t && q.o; }, // nothing is missing here, so the finished picture is also the true one
     at: s => spans.find(q => s >= q.a && s <= q.b)?.p || L.find(p => p.kind === 'station' && Math.abs(p.s - s) < 260) || null,
     ahead(s, dir) { let b = null, bd = 1e9; for (const q of spans) { const e = dir > 0 ? q.a - s : s - q.b; if (e > 0 && e < bd) { bd = e; b = q.p; } } return b && { p: b, d: bd }; },
     station: s => L.reduce((a, p) => p.kind === 'station' && (!a || Math.abs(p.s - s) < Math.abs(a.s - s)) ? p : a, null),

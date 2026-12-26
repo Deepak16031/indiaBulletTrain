@@ -3,10 +3,10 @@ import { dec, isoText, num } from './dom.js';
 // Two publishers disagree by a kilometre two days apart, and one later figure is a rounded "over 100": one of each is left out of the lines
 const SKIP = { viaductKm: ['2025-12-21'], pierKm: ['2025-12-21'], noiseBarriersKm: ['2025-02-13'] };
 export const ROWS = [
-  { id: 'viaduct', label: 'Viaduct deck', key: 'viaductKm', bay: 'g', unit: 'km', color: '#ffffff', start: ['2021-11-25', 'First girder placed'], note: 'No total is published for the viaduct alone. The 508 km route also has tunnels and earthworks.' },
-  { id: 'piers', label: 'Piers', key: 'pierKm', bay: 'p', unit: 'km', color: '#ffc14d', start: ['2021-07-31', 'First full-height pier cast'] },
-  { id: 'track', label: 'Track laid', key: 'trackLinkingKm', bay: 't', unit: 'km', note: 'The source does not say whether this is route or track km.' },
-  { id: 'ohe', label: 'Overhead line', key: 'oheKm', bay: 'o', unit: 'km' },
+  { id: 'viaduct', label: 'Viaduct', key: 'viaductKm', bay: 'g', unit: 'km', start: ['2021-11-25', 'First girder placed'], note: 'No total is published for the viaduct alone. The 508 km route also has tunnels and earthworks.' },
+  { id: 'piers', label: 'Piers', key: 'pierKm', bay: 'p', unit: 'km', start: ['2021-07-31', 'First full-height pier cast'] },
+  { id: 'track', label: 'Track', key: 'trackLinkingKm', bay: 't', unit: 'km', note: 'The source does not say whether this is route or track km.' },
+  { id: 'ohe', label: 'Overhead wires', key: 'oheKm', bay: 'o', unit: 'km' },
   { id: 'noise', label: 'Noise barriers', key: 'noiseBarriersKm', bay: 'n', unit: 'km' },
 ];
 export function makeFigures(ctx, today) {
@@ -22,7 +22,7 @@ export function makeFigures(ctx, today) {
     let i = 0; while (list[i + 1].d <= d) i++; const a = list[i], b = list[i + 1]; if (d - a.d < .004) return { state: 'reported', v: a.v, note: `As of ${isoText(a.iso)}`, src: a };
     return { state: 'between', v: a.v + (b.v - a.v) * (d - a.d) / (b.d - a.d), note: `Interpolated between ${isoText(a.iso)} and ${isoText(b.iso)}`, src: a };
   }
-  const future = d => d > today + .012;
+  const future = d => d > today + .012, ready = D.stations.filter(p => /structural works complete/.test(p.status || '')).length;
   return { series, phys, modelKm, future, headline: H,
     km(row, d) { if (future(d)) { const v = modelKm(row.bay, d); return { state: 'plan', v, note: 'Illustrative. Not a forecast by the project.' }; } return between(series[row.key], d, row.start); },
     physical(d) { return future(d) ? { ...between(phys, 1e9), held: true } : between(phys, d); },
@@ -32,6 +32,7 @@ export function makeFigures(ctx, today) {
       const q = H[kind === 'river' ? 'riverBridges' : kind === 'steel' ? 'steelBridges' : 'mountainTunnels'];
       if (now) return { state: 'reported', v: q.value, total: q.total, note: `As of ${isoText(q.asOf)}`, held: f, src: { src: q.source, detail: q.sourceDetail } };
       const n = list.filter(x => dec(x) <= d).length; return { state: 'counted', v: n, total: q.total, note: `Counted from dated completion reports${kind === 'river' ? '; some dates are reporting dates' : ''}` }; },
+    stations(d) { return d < today - .012 ? { state: 'none', text: 'No figure', note: 'Only the latest reports are counted.' } : { state: 'reported', v: ready, total: D.stations.length, note: 'Counted from the latest report on each station. Finishing work goes on.', held: future(d) }; },
     undersea(d) { const q = H.natmTunnelKm; if (d < dec(q.asOf)) return { state: 'none', text: 'No figure', note: `First dated figure: ${isoText(q.asOf)}` }; return { state: 'reported', v: q.value, note: `As of ${isoText(q.asOf)}`, held: future(d), src: { src: q.source, detail: q.sourceDetail } }; },
   };
 }
