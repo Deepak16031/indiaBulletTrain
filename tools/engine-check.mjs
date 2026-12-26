@@ -12,6 +12,8 @@ import { makeTimetable, clockText } from '../src/core/timetable.js';
 import { ROUTE } from '../src/party/route.js';
 import * as G from '../src/party/ticketless-shared.js';
 import * as T from '../src/party/coaches.js';
+import * as K from '../src/party/chain-shared.js';
+import { suspicion, isCaught } from '../src/party/chain-rules.js';
 
 const TABLE = makeTimetable(ROUTE.stations), IST = 19800, DAY = 86400, HALF = 10800;
 const DAY0 = Math.floor(1798000000 / DAY) * DAY - IST;              // a midnight in India
@@ -105,6 +107,12 @@ function tlFault(o, role) {
 }
 const roleIn = (...states) => pid => { for (const L of states) { const y = L && L.Y.find(y => y.pid === pid && !y.out); if (y) return y.tt ? 'tt' : 'rider'; } return null; };
 
+// ------------------------------------------------------------------------------------------------ Chain pulling: what a message may carry
+const CP_BODY = 'at,by,hat,id,in,legs,n,of,ph,players,pointed,says,until', CP_EV = { open: 'cp', ride: 'cp', stop: 'cp', sum: 'cp', in: 'in', over: '', left: 'seat', go: 'at,seat,to,v,x,x0,z,z0', say: 'from,kind,to', pointed: 'seat', you: 'you' };
+const cpBody = b => keysOf(b, 'sum', 'you') !== CP_BODY ? 'keys of the body: ' + keysOf(b) : !!b.sum !== (b.ph === 'sum') ? 'a summary outside the summary' : b.players.some(p => Object.keys(p).some(k => !['seat', 'sim', 'out'].includes(k))) ? 'keys of a player' : b.says.some(x => keysOf(x) !== 'from,kind,to') ? 'keys of a word' : null;
+const cpYou = y => y && (keysOf(y) !== 'pass,point,role,says,seen' || y.seen && keysOf(y.seen) !== 'coach,here,mates') ? 'keys of you' : null;
+function cpFault(o) { const m = o.m; if (m.t === 'welcome') return m.cp === null ? null : !m.cp ? 'welcome without cp' : cpBody(m.cp) || cpYou(m.cp.you); if (CP_EV[m.ev] === undefined || keysOf(m, 't', 'ev') !== CP_EV[m.ev]) return 'keys of ' + JSON.stringify(m); if (m.ev === 'you') return typeof o.to !== 'string' || o.to === '*' ? 'you for many' : cpYou(m.you); return o.to !== '*' ? `${m.ev} for some only` : m.cp ? m.cp.you ? 'somebody\'s you for all' : cpBody(m.cp) : null; }
+
 // ------------------------------------------------------------------------------------------------ the fuzz: one coach, a whole trip
 const JUNK = [undefined, null, NaN, -1, 0, 1.5, 1e308, -Infinity, Infinity, '', 'x'.repeat(5000), {}, [], [1, 2, 3], { a: { b: {} } }, true, false, '__proto__', 'constructor', 'toString', 'hasOwnProperty', -0, 2 ** 53, '\u0000\u0007', '😀'.repeat(10), 'driver', 'wave', 'horn', 7, '7', { t: 'tick' }, 'a\u202eb', 99999999];
 function fuzzOne(seed, trace) {
@@ -115,18 +123,19 @@ function fuzzOne(seed, trace) {
   const start = R(); let now = start < .45 ? dep - 60 - R() * 1100 : start < .9 ? dep + R() * tr.arr - R() * dep : tr.arr - 200 + R() * 500; if (!(now > dep - 1200)) now = dep + R() * (tr.arr - dep);
   const me = new Map(pool.map(p => [p, { on: false, w: null, credit: 0, cap: 0, calls: new Map(), done: new Set(), seen: new Set(), later: new Map() }]));
   const serial = new Map(), paid = new Set(), known = new Set(); // known: the ids that have been aboard this coach
-  const places = {}, floor = () => { if (R() < .2) { const c = 3 + int(3); places[pick(pool)] = R() < .4 ? { x: G.STAMPS[c].x, z: G.STAMPS[c].z } : { x: R() * 4 - 2, z: 37 - R() * 74 }; } return R() < .3 ? undefined : R() < .03 ? junk() : places; }; let rounds = 0, playAt = null, tlPaid = new Map();
+  const places = {}, floor = () => { if (R() < .2) { const c = 3 + int(3); places[pick(pool)] = R() < .4 ? { x: G.STAMPS[c].x, z: G.STAMPS[c].z } : { x: R() * 4 - 2, z: 37 - R() * 74 }; } return R() < .3 ? undefined : R() < .03 ? junk() : places; }; let chains = 0, rounds = 0, playAt = null, tlPaid = new Map();
   let clock = 0, phase = null, events = 0, maxSize = 0, maxSteps = 0, wakes = 0, fail = null, lastSize = 0;
   const note = (...a) => { if (trace) console.log((now - dep).toFixed(2), ...a); };
   const bad = msg => { if (!fail) fail = `seed ${seed} at ${(now - dep).toFixed(2)} s, event ${events}: ${msg}`; };
   const entitle = (u, id, kind, m) => { if (u.seen.has(id)) return; u.seen.add(id); u.cap += kind === 'card' || kind === 'vigil' || kind === 'depart' || kind === 'ticket' ? 3 : kind === 'brake' ? 5 : kind === 'hornreq' ? 1 : kind === 'announce' ? 1 : kind === 'flag' ? 2 : kind === 'pour' ? (m.sim ? 2 : Math.min((PRICE[m.item] || 0) * m.n, Math.ceil((PRICE[m.item] || 0) * m.n / 2) + 2)) : 0; }; // a simulated order pays the tip only, a person's never more than it cost
   function step(ev, t) {
     events++; if (trace) note('>', String(JSON.stringify(ev)).slice(0, 160), t === now ? '' : t);
-    let out; const L0 = st.tl && { ph: st.tl.ph, Y: st.tl.Y.map(y => ({ pid: y.pid, tt: y.tt, out: y.out, on: st.P.some(p => p.pid === y.pid && p.on) })) }, off0 = L0 && L0.ph === 'play' ? st.P.filter(p => !p.on).map(p => [p, p.w]) : []; tlPaid.clear();
+    let out; const L0 = st.tl && { ph: st.tl.ph, Y: st.tl.Y.map(y => ({ pid: y.pid, tt: y.tt, out: y.out, on: st.P.some(p => p.pid === y.pid && p.on) })) }, off0 = L0 && L0.ph === 'play' ? st.P.filter(p => !p.on).map(p => [p, p.w]) : []; tlPaid.clear(); const C0 = st.cp && st.cp.ph !== 'join' && st.cp.ph !== 'sum' ? { pids: st.cp.Y.map(y => y.pid), off: st.P.filter(p => !p.on).map(p => [p, p.w]) } : null;
     try { out = E.apply(st, ev, t, floor()); } catch (e) { return bad('apply threw: ' + e.message); }
     if (st.bug) return bad('engine caught its own error: ' + st.bugText);
     if (!Array.isArray(out)) return bad('apply did not return a list');
     if (off0.length && !(st.tl && st.tl.ph === 'play')) for (const [p, w] of off0) if (p.w > w && me.has(p.pid) && L0.Y.some(y => y.pid === p.pid)) me.get(p.pid).cap += p.w - w; // the round paid somebody who had gone
+    if (C0 && !(st.cp && st.cp.ph !== 'sum')) for (const [p, w] of C0.off) if (p.w > w && me.has(p.pid) && C0.pids.includes(p.pid)) me.get(p.pid).cap += p.w - w;
     if (typeof t === 'number' && Number.isFinite(t) && t > clock) clock = t;
     if (typeof t === 'number' && Number.isFinite(t) && t > now) now = t;
     if (st.t !== 0 && st.t !== clock) bad(`engine clock ${st.t} is not the latest time it was given, ${clock}`);
@@ -142,6 +151,7 @@ function fuzzOne(seed, trace) {
       if (m.t === 'ticket' && typeof o.to !== 'string') bad('a ticket sent to more than one player');
       if (m.t === 'phase') phase = m.phase;
       if (m.t === 'tl' || m.t === 'welcome') { const f = tlFault(o, roleIn(st.tl, L0)); if (f) bad('Ticketless: ' + f); }
+      if (m.t === 'cp' || m.t === 'welcome') { const f = cpFault(o); if (f) bad('Chain pulling: ' + f); } if (m.t === 'cp' && m.ev === 'sum') chains++; if (st.tl && st.cp) bad('two games at once');
       if (m.t === 'tl' && m.ev === 'play') playAt = now; if (m.t === 'tl' && m.ev === 'over') playAt = null; if (m.t === 'welcome') playAt = null;
       if (m.t === 'tl' && m.ev === 'sum') { rounds++; if (playAt !== null && now - playAt > G.ROUND + G.RING + G.RING_LAG + G.EXCUSE + .5) bad(`a round of ${now - playAt} s`); playAt = null; for (const p of st.P) if (p.on && !sleepy) { const x = m.tl.sum.pay.find(x => x.seat === p.seat && !m.tl.riders.some(r => r.sim && r.seat === x.seat)), got = tlPaid.get(p.pid) || 0; if (x && L0 && L0.Y.some(y => y.pid === p.pid && !y.out && y.on) && x.total !== got) bad(`the summary says ${x.total}, the wallet moved by ${got}`); } }
       if (m.t === 'call' && m.kind === 'ticket' && m.seat !== undefined && Object.keys(m).sort().join() !== 'at,id,kind,name,react,seat,t,ttl') bad('the TT card of a human passenger carries more than seat, name and reaction: ' + js);
@@ -158,7 +168,7 @@ function fuzzOne(seed, trace) {
         } else if (m.t === 'wallet') {
           if (!Number.isInteger(m.v) || m.v < 0 || !Number.isInteger(m.d) || m.d === 0) bad('wallet message not whole or negative: ' + js);
           if (u.w !== null && !sleepy && m.v !== u.w + m.d) bad(`wallet jumped: had ${u.w}, message says ${js}`);
-          u.w = m.v; if (m.d > 0) u.credit += m.d; if (m.why === 'ticketless') { tlPaid.set(pid, m.d); if (m.d > 0) u.cap += m.d; if (m.d > 200) bad('a round that pays ' + m.d); }
+          u.w = m.v; if (m.d > 0) u.credit += m.d; if (m.why === 'ticketless') { tlPaid.set(pid, m.d); if (m.d > 0) u.cap += m.d; if (m.d > 200) bad('a round that pays ' + m.d); } if (m.why === 'chain') { if (m.d > 0) u.cap += m.d; if (m.d > K.PAY.away) bad('a round of Chain pulling that pays ' + m.d); }
         } else if (m.t === 'call') { entitle(u, m.id, m.kind, m); u.calls.set(m.id, { m, phase }); }
         else if (m.t === 'ticket' && m.no) { if (!u.seen.has(m.no)) { u.seen.add(m.no); u.cap += 4; } }
         else if (m.t === 'stamp') u.cap += m.pay + 2;
@@ -200,6 +210,7 @@ function fuzzOne(seed, trace) {
     return out;
   }
   // ---- what a player might do
+  function cpAct(pid) { const L = st.cp, y = L && L.Y.find(y => y.pid === pid && !y.out), q = R(), seat = R() < .9 ? int(cap + 1) : junk(), ev = o => ({ t: 'cp', pid, ...o }); if (!L) return ev({ do: 'start' }); if (q < .06) return ev({ do: pick(['quit', 'pass', 'start', 'pull', 'x']) }); if (L.ph === 'join' || L.ph === 'sum') return ev({ do: L.ph === 'sum' && y ? 'again' : 'join', on: R() < .8 ? true : R() < .7 ? false : junk() }); if (L.ph === 'ride') { const p = L.Y.find(y => y.pu); if (p.pid && R() < .5) return { t: 'cp', pid: p.pid, do: 'pull', coach: 3 + int(3) }; return ev({ do: 'pull', coach: R() < .9 ? 3 + int(3) : junk() }); } return R() < .5 ? ev({ do: 'say', seat, kind: pick(['vouch', 'blame', 'x']) }) : ev({ do: 'point', seat }); }
   function tlAct(pid) {
     const L = st.tl, y = L && L.Y.find(y => y.pid === pid && !y.out), seat = R() < .9 ? 1 + int(cap) : junk(), coach = R() < .95 ? 3 + int(3) : junk(), on = R() < .8 ? true : R() < .7 ? false : junk(), ev = o => ({ t: 'tl', pid, ...o });
     if (R() < .04) return ev({ do: R() < .5 ? junk() : pick(['call', 'pass', 'hic', 'check']), seat: junk(), coach: junk(), gate: junk(), on: junk(), pick: junk(), line: junk() });
@@ -211,7 +222,7 @@ function fuzzOne(seed, trace) {
   function act() {
     const pid = pick(pool), u = me.get(pid), x = R();
     if (!u.on) { if (R() < .6) return { t: 'join', pid, name: R() < .7 ? { title: pick(C.TITLES).id, tag: pick(['dm', 'ZZ', 'a', '', 'ASS', 'ab1', 'abcd']), text: pick(['Asha', '  spaced   out  ', 'x'.repeat(40), pid, 'a\u0000b\u202ec', undefined, 7]) } : junk(), v: R() < .97 ? E.V : junk() }; return { t: pick(['hand', 'order', 'say', 'answer', 'ping']), pid, role: 'driver', item: 'samosa', line: 'chai', call: 1 }; }
-    if (R() < (st.tl ? .5 : .06)) return tlAct(pid);
+    if (R() < (st.tl ? .5 : .06)) return tlAct(pid); if (R() < (st.cp ? .5 : .04)) return cpAct(pid);
     const open = [...u.calls.values()];
     if (open.length && x < .45) { // answer something
       const k = pick(open), m = k.m, y = R(); let p, msx;
@@ -253,7 +264,7 @@ function fuzzOne(seed, trace) {
   }
   if (!fail) step({ t: 'tick' }, now);
   if (!fail) { const n = JSON.stringify(st).length; maxSize = Math.max(maxSize, n); if (n > 65536) bad(`state is ${n} bytes at the end`); if (st.ph.p !== 'closed' && now >= tr.close + 20 && pool.some(p => me.get(p).on)) bad('the coach did not close'); }
-  return { events, wakes, maxSize, maxSteps, fail, rounds, records: st.P.length + st.old.length };
+  return { events, wakes, maxSize, maxSteps, fail, rounds, chains, records: st.P.length + st.old.length };
 }
 
 // ------------------------------------------------------------------------------------------------ a scripted full coach (speed, size, laziness)
@@ -1169,6 +1180,76 @@ check('Ticketless: shifts, offers, calls and hidden tickets wait, and the role c
   const e = new Game({ people: 'ABCDE', at: tr.arr - DEP_N - 131 }); e.wait(110); eq(e.L.ph, 'sum', 'in the summary'); for (const x of 'ABCDE') e.tl(x, 'again', { on: true }); eq([e.L, errs(e, 'A').at(-1)], [null, 'late'], 'no time for another'); e.wait(30); ok(e.got('A', 'end').length === 1 && !e.st.tl, 'the trip ends as ever');
   return 'all three roles, a role taken over, an arrival in the middle, the end of the trip';
 });
+// ------------------------------------------------------------------------------------------------ Chain pulling
+class Chain extends Game {
+  constructor(o = {}) { super({ ...o, play: false }); if (o.play === false) return; const l = this.names; this.cp(l[0], 'start'); for (const x of l.slice(1)) this.cp(x, 'join', { on: true }); }
+  get C() { return this.st.cp; }
+  cp(x, what, more) { return this.do(x, { t: 'cp', do: what, ...more }); }
+  no(x, what, more) { const e = this.cp(x, what, more).find(m => m.t === 'err'); return e ? e.code : null; }
+  you(x) { return E.view(this.st, pidOf(x), this.now).cp?.you; }
+  who(x) { return this.C.Y.find(y => y.pid === pidOf(x)); }
+  get pu() { return this.C.Y.find(y => y.pu); }
+  make(x) { for (const y of this.C.Y) y.pu = y.pid === pidOf(x); return this; } // who pulls, for scenarios
+  pull(x, coach = 4) { this.put(x, K.CHAINS[coach].sx, K.CHAINS[coach].sz); if (this.now < this.C.at + K.CALM) this.go(this.C.at + K.CALM - this.dep); this.cp(x, 'pull', { coach }); return this; }
+  ask() { this.go(this.C.at + K.HUSH - this.dep); return this; }
+  told(type) { return this.all.filter(o => o.m.t === 'cp' && (!type || o.m.ev === type)); }
+}
+check('Chain pulling: what one can conclude, and who is caught', () => {
+  const o = { me: 1, others: [2, 3, 4, 5], mates: [2, 3], says: [] };
+  eq(suspicion({ ...o, ours: true }), { 2: .5, 3: .5, 4: 0, 5: 0 }, 'pulled here: one of those who were here'); eq(suspicion({ ...o, ours: false }), { 2: 0, 3: 0, 4: .5, 5: .5 }, 'not here: none of them'); eq(suspicion({ ...o, ours: true, mates: [] }), { 2: .25, 3: .25, 4: .25, 5: .25 }, 'nothing fits: everybody');
+  const w = suspicion({ ...o, ours: false, says: [{ from: 2, to: 4, kind: 'vouch' }, { from: 2, to: 4, kind: 'vouch' }] }); near(w[4], .3 / 1.3, 1e-9, 'a word counts once'); ok(suspicion({ ...o, ours: false, says: [{ from: 5, to: 1, kind: 'blame' }] })[5] > .6, 'whoever blames me looks bad');
+  eq([[], [[2, 1]], [[2, 1], [3, 2]], [[2, 1], [3, 1], [4, 2]], [[2, 0]]].map(l => isCaught(1, l.map(([from, to]) => ({ from, to })))), [false, true, false, true, false], 'more fingers than anybody else; a tie lets them go');
+});
+check('Chain pulling: the secret: only the holder reads it, the stop does not say where, each knows who was with them', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const k = new Chain({ people: 'ABCD', seed }); eq([k.C.ph, k.C.n, k.C.of, k.C.Y.length], ['ride', 1, 5, 6], 'the first round'); eq('ABCD'.split('').filter(x => k.you(x).role === 'puller').length, 1, 'one of the people pulls'); const x = 'ABCD'.split('').find(x => k.you(x).role === 'puller');
+    for (const [q, z] of [['A', 0], ['B', 0], ['C', 25], ['D', -25]]) k.put(q, 0, z); const coach = 3 + seed % 3; k.pull(x, coach); eq(k.C.ph, 'stop', 'the train stops');
+    const pub = k.told('stop').at(-1).m, js = JSON.stringify(pub); ok(!/coach|pu\b|puller|pull|seen/.test(js), 'the stop tells everybody ' + js); for (const q of 'ABCD') if (q !== x) { const s = k.you(q).seen, c = T.coachOf(k.where(k.who(q)).z); eq([s.coach, s.here], [c, c === coach], 'where I was'); ok(s.mates.every(n => { const y = k.C.Y.find(y => y.seat === n); return y.co === c; }), 'who was with me'); }
+  }
+});
+check('Chain pulling: swapping the roles of two friends changes nothing for anybody else before the pull', () => {
+  let n = 0; for (let seed = 1; seed <= 40; seed++) {
+    const k = new Chain({ people: 'ABCDE', seed }), st = JSON.parse(JSON.stringify(k.st)), a = k.pu, b = k.C.Y.find(y => y.pid && !y.pu), third = 'ABCDE'.split('').map(pidOf).filter(p => p !== a.pid && p !== b.pid); st.cp.Y.find(y => y.pid === a.pid).pu = false; st.cp.Y.find(y => y.pid === b.pid).pu = true;
+    for (let t = k.now; t < k.C.until - .1 && k.C.ph === 'ride'; t += .5) { const f = l => l.filter(o => o.to === '*' || third.includes(o.to)); eq(f(E.apply(st, { t: 'tick' }, t)), f(E.apply(k.st, { t: 'tick' }, t)), `seed ${seed}`); for (const p of third) eq(E.view(st, p, t).cp, E.view(k.st, p, t).cp, 'their snapshot'); n++; }
+  } return `${n} moments`;
+});
+check('Chain pulling: the pull: only the puller, not too soon, only at a handle; the pass, once and among friends', () => {
+  const k = new Chain({ people: 'ABC' }).make('B'); eq([k.no('A', 'pull', { coach: 4 }), k.no('B', 'pull', { coach: 4 }), k.no('B', 'pull', { coach: 7 }), k.no('B', 'point', { seat: 1 }), k.no('B', 'dance')], ['phase', 'early', 'pick', 'phase', 'what'], 'refused'); k.wait(6.5); k.put('B', 0, 12); eq(k.no('B', 'pull', { coach: 4 }), 'far', 'too far');
+  eq(k.you('B').pass, true, 'may pass'); const n = k.all.length; k.cp('B', 'pass'); eq([k.you('B').role, k.pu.pid !== pidOf('B'), k.all.slice(n).every(o => o.to !== '*')], ['rider', true, true], 'passed, and nobody else reads it'); const x = k.pu.pid.slice(9); eq([k.you(x).pass, k.no(x, 'pass')], [false, 'spent'], 'once a match'); k.pull(x, 4); eq(k.C.ph, 'stop', 'pulled');
+  eq(k.no('A', 'point', { seat: 2 }), 'early', 'nobody speaks in the hush'); k.ask(); eq([k.no('A', 'point', { seat: 1 }), k.no('A', 'say', { seat: 2, kind: 'x' }), k.no('A', 'say', { seat: 2, kind: 'vouch' })], ['seat', 'pick', null], 'the questions'); k.cp('A', 'say', { seat: 3, kind: 'blame' }); k.cp('A', 'say', { seat: 3, kind: 'blame' }); eq(k.no('A', 'say', { seat: 3, kind: 'blame' }), 'spent', 'three words');
+  const s = new Chain({ people: 'A', kind: 'pub' }); eq([s.you('A').role, s.you('A').pass], ['rider', false], 'alone: the first round is not yours');
+});
+check('Chain pulling: the pay: +5, -2, +15 and nothing else; the hat; the lot', () => {
+  const run = (...to) => { const k = new Chain({ people: 'ABCDE' }).make('A'), w = [...'ABCDE'].map(x => k.wallet(x)); k.pull('A', 4).ask(); [...'ABCDE'].forEach((x, i) => k.cp(x, 'point', { seat: to[i] })); eq(k.C.ph, 'sum', 'over as soon as all people have pointed'); return [k.C.sum.why, [...'ABCDE'].map((x, i) => k.wallet(x) - w[i]), E.view(k.st, pidOf('B'), k.now).cp.hat, !!k.C.sum.line]; };
+  eq(run(2, 1, 1, 1, 0), ['caught', [0, 5, 5, 5, 0], 1, true], 'caught'); eq(run(2, 1, 2, 2, 1), ['away', [15, 5, -2, -2, 5], null, false], 'more fingers at somebody else'); eq(run(2, 1, 0, 0, 0), ['away', [15, 5, 0, 0, 0], null, false], 'a tie');
+  const k = new Chain({ people: 'AB' }).make('A'); eq(k.C.of, 3, 'people and one'); k.go(k.C.until - k.dep); eq([k.C.sum.why, k.C.sum.puller, k.C.sum.pay.map(p => p.total)], ['ontime', 1, [0, 0]], 'nobody pulled'); eq(k.C.who.map(w => w.lot).sort(), [.5, 1], 'the lot is halved');
+});
+check('Chain pulling: who may start, never two games, never late, jobs rest, no strangers', () => {
+  const k = new Chain({ people: 'AB' }); eq(k.err('A', 'start'), 'playing', 'no Ticketless meanwhile'); const g = new Game({ people: 'AB' }); eq(g.do('A', { t: 'cp', do: 'start' })[0].code, 'playing', 'and the other way round'); eq(k.do('A', { t: 'hand', role: 'tt' })[0].code, 'playing', 'no jobs');
+  const late = new Chain({ people: 'A', play: false }); late.now = late.dep + late.tr.arr - late.dep - 100; eq(late.no('A', 'start'), 'late', 'not in the last 130 s'); const pub = new Chain({ people: 'AB', kind: 'pub', play: false }); eq(pub.no('A', 'start'), 'shared', 'not among strangers');
+  const old = new Coach({ at: 700 }); old.join('A'); delete old.st.cp; delete old.st.cpn; old.wait(5); eq(E.view(old.st, pidOf('A'), old.now).cp, null, 'a coach from before the game'); eq(old.do('A', { t: 'cp', do: 'start' }).some(m => m.ev === 'open'), true, 'can play');
+});
+check('Chain pulling: a page that loads again, people who leave, a seat that a simulated player has', () => {
+  const k = new Chain({ people: 'ABC' }).make('A'); k.gone('A'); k.wait(4); k.join('A'); eq(k.last('A', 'welcome').cp.you.role, 'puller', 'back within 20 s: still the puller'); k.gone('A'); k.wait(21); eq([k.C.ph, k.C.sum.why], ['sum', 'left'], 'the puller has gone');
+  const q = new Chain({ people: 'ABCD' }).make('A'); q.pull('A', 4).ask(); q.cp('D', 'point', { seat: 0 }); q.cp('B', 'point', { seat: 1 }); q.cp('A', 'point', { seat: 2 }); eq(q.C.ph, 'stop', 'one is missing'); q.cp('C', 'quit'); eq([q.C.ph, q.C.sum.why], ['sum', 'away'], 'and has left: a tie'); const last = new Chain({ people: 'A', kind: 'pub' }); last.cp('A', 'quit'); eq(last.C, null, 'nobody is left');
+});
+// Alone: rounds 1 and 3 as a rider who thinks, round 2 as the puller
+function lone(seed, { json = false, silent = false } = {}) {
+  const k = new Chain({ seed, kind: 'pub' }), R = mulberry(seed * 77), out = []; const real = k.apply.bind(k); if (json) k.apply = (ev, now) => { k.st = JSON.parse(JSON.stringify(k.st)); return real(ev, now); };
+  for (let n = 1; n <= 3; n++) {
+    const L = () => k.C, me = k.who('A'), ticks = k.ticks, t0 = k.now; eq([L().n, L().of, me.pu], [n, 3, n === 2], `seed ${seed}: round ${n}`); if (n !== 2) ok(!k.pu.pid, 'a simulated puller');
+    const go = 3 + Math.floor(R() * 3); if (me.pu) { k.wait(8 + R() * 8); k.pull('A', go); } else { k.put('A', 0, T.zOf(go)); while (L().ph === 'ride') k.wait(.5); } eq(L().ph, 'stop', `seed ${seed}: the chain is always pulled`); const rode = k.now - t0; k.ask(); k.wait(24);
+    const y = k.who('A'), f = { me: y.seat, others: L().Y.filter(q => q !== y).map(q => q.seat), ours: y.co === L().pull.coach, mates: L().Y.filter(q => q !== y && q.co === y.co).map(q => q.seat), says: L().says }, w = suspicion(f), best = +Object.keys(w).sort((a, b) => w[b] - w[a])[0], said = L().says.length;
+    if (me.pu && !silent) k.cp('A', 'say', { seat: f.mates[0] || f.others[0], kind: 'blame' }); if (L().ph === 'stop') k.cp('A', 'point', { seat: best }); while (L().ph === 'stop') k.wait(.5); out.push({ n, why: L().sum.why, right: L().sum.puller === best, p: w[best], left: Object.values(w).filter(x => x > .02).length, rode, said, secs: k.now - t0, wakes: k.ticks - ticks, hat: L().hat?.seat || 0 }); k.cp('A', 'again', { on: true });
+  } return { out, k };
+}
+check('Chain pulling: alone: three rounds, you pull in the second; clues to think about, and a fair chance on both sides', () => {
+  const all = []; for (let seed = 1; seed <= 400; seed++) all.push(...lone(seed).out); const seek = all.filter(r => r.n !== 2), hide = all.filter(r => r.n === 2), pc = (l, f) => Math.round(100 * l.filter(f).length / l.length), avg = (l, f) => (l.reduce((a, r) => a + f(r), 0) / l.length).toFixed(1);
+  const a = JSON.stringify(lone(7).k.st), b = JSON.stringify(lone(7, { json: true }).k.st); eq(a, b, 'the same bytes through JSON');
+  const right = pc(seek, r => r.right), away = pc(hide, r => r.why === 'away'); ok(right > 35 && right < 80, `a thinking rider is right in ${right}%`); ok(away > 30 && away < 75, `a person gets away in ${away}%`); return `right in ${right}% of the rounds (${avg(seek, r => r.left)} possible at the end, ${avg(seek, r => r.said)} words said), you get away in ${away}%; pulled after ${avg(seek, r => r.rode)} s; ${avg(all, r => r.wakes)} wake-ups a round`;
+});
+
+
 
 function earnings(seed, dep) {
   const k = new Coach({ at: -100, seed, dep, kind: 'pub' }), R = mulberry(seed * 31 + 7), plan = new Map(), wrong = ans => C.DRIVER.controls.map(x => x.id).find(x => x !== ans);
@@ -1231,13 +1312,13 @@ const args = process.argv.slice(2), arg = (k, d) => { const i = args.indexOf(k);
 async function fuzzAll(n) {
   const threads = Math.max(1, Math.min(os.availableParallelism ? os.availableParallelism() : os.cpus().length, 12, Math.ceil(n / 50)));
   const parts = await Promise.all(Array.from({ length: threads }, (x, i) => new Promise((res, rej) => { const w = new Worker(fileURLToPath(import.meta.url), { workerData: { from: 1 + i, step: threads, n } }); w.once('message', res); w.once('error', rej); })));
-  const sum = { coaches: 0, events: 0, wakes: 0, maxSize: 0, maxSteps: 0, fails: [], records: 0, rounds: 0 };
-  for (const p of parts) { sum.coaches += p.coaches; sum.events += p.events; sum.wakes += p.wakes; sum.rounds += p.rounds; sum.maxSize = Math.max(sum.maxSize, p.maxSize); sum.maxSteps = Math.max(sum.maxSteps, p.maxSteps); sum.records = Math.max(sum.records, p.records); sum.fails.push(...p.fails); }
+  const sum = { coaches: 0, events: 0, wakes: 0, maxSize: 0, maxSteps: 0, fails: [], records: 0, rounds: 0, chains: 0 };
+  for (const p of parts) { sum.coaches += p.coaches; sum.events += p.events; sum.wakes += p.wakes; sum.rounds += p.rounds; sum.chains += p.chains; sum.maxSize = Math.max(sum.maxSize, p.maxSize); sum.maxSteps = Math.max(sum.maxSteps, p.maxSteps); sum.records = Math.max(sum.records, p.records); sum.fails.push(...p.fails); }
   return { ...sum, threads };
 }
 if (!isMainThread) {
-  const { from, step, n } = workerData, sum = { coaches: 0, events: 0, wakes: 0, maxSize: 0, maxSteps: 0, fails: [], records: 0, rounds: 0 };
-  for (let seed = from; seed <= n; seed += step) { const r = fuzzOne(seed); sum.coaches++; sum.events += r.events; sum.wakes += r.wakes; sum.rounds += r.rounds; sum.maxSize = Math.max(sum.maxSize, r.maxSize); sum.maxSteps = Math.max(sum.maxSteps, r.maxSteps); sum.records = Math.max(sum.records, r.records); if (r.fail && sum.fails.length < 5) sum.fails.push(r.fail); }
+  const { from, step, n } = workerData, sum = { coaches: 0, events: 0, wakes: 0, maxSize: 0, maxSteps: 0, fails: [], records: 0, rounds: 0, chains: 0 };
+  for (let seed = from; seed <= n; seed += step) { const r = fuzzOne(seed); sum.coaches++; sum.events += r.events; sum.wakes += r.wakes; sum.rounds += r.rounds; sum.chains += r.chains; sum.maxSize = Math.max(sum.maxSize, r.maxSize); sum.maxSteps = Math.max(sum.maxSteps, r.maxSteps); sum.records = Math.max(sum.records, r.records); if (r.fail && sum.fails.length < 5) sum.fails.push(r.fail); }
   parentPort.postMessage(sum);
 } else if (arg('--seed')) {
   const r = fuzzOne(+arg('--seed'), args.includes('--trace')); console.log(r.fail || 'ok', JSON.stringify({ ...r, fail: undefined })); process.exit(r.fail ? 1 : 0);
@@ -1245,7 +1326,7 @@ if (!isMainThread) {
   const N = +arg('--fuzz', 3000), only = arg('--only', ''), t0 = Date.now(); let failed = 0, ran = 0;
   check(`fuzz: ${N} coaches over whole trips, invariants after every event`, async () => {
     const f = await fuzzAll(N); if (f.fails.length) throw Error(`${f.fails.length} coach(es) failed, first:\n    ` + f.fails.slice(0, 5).join('\n    ') + '\n    replay one with: node tools/engine-check.mjs --seed N --trace');
-    return `${f.coaches} coaches, ${f.events} events (${f.wakes} ticks), ${f.threads} threads; largest state ${f.maxSize} bytes, most timers in one apply ${f.maxSteps}, most records ${f.records}; ${f.rounds} rounds of Ticketless`;
+    return `${f.coaches} coaches, ${f.events} events (${f.wakes} ticks), ${f.threads} threads; largest state ${f.maxSize} bytes, most timers in one apply ${f.maxSteps}, most records ${f.records}; ${f.rounds} rounds of Ticketless, ${f.chains} of Chain pulling`;
   });
   for (const c of checks) {
     if (only && !c.name.includes(only)) continue;

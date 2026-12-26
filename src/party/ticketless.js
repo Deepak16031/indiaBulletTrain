@@ -27,7 +27,7 @@ PICT.pass = '<path d="M3 5h9v2.500a1.500 1.500 0 000 3V13H3v-2.500a1.500 1.500 0
 const pict = n => { const e = s('svg', { viewBox: '0 0 20 20', class: 'icon', 'aria-hidden': 'true' }); e.innerHTML = PICT[n] || ''; return e; };
 const show = (e, on) => { if (e.hidden === !!on) e.hidden = !on; }, btn = (text, on, cls = '') => h('button', { type: 'button', class: `btn ${cls}`, onclick: on }, h('span', { text }));
 
-export function makeTicketless({ session: S, coach, host = {}, stage = null, nameOf }) {
+export function makeTicketless({ session: S, coach, host = {}, stage = null, nameOf, choose = null /* the Play tool asks first which game: (button) => {} */ }) {
   const st = S.state, still = matchMedia('(prefers-reduced-motion:reduce)'), now = () => S.now(), seat = () => st.you?.seat || 0;
   let shell = {}; const told = new Set(rider.get('tlHints') || []) /* what this device has been told once */, note = (t, rank, go) => { if (!t) return; const n = go ? rider.get('tlGo') || 0 : 9; if (n < 3) { rider.set('tlGo', n + 1); t = `${t} ${W.events.goThere}`; } (shell.note || host.toast)?.(t, rank, go); }, say = o => { asked = performance.now(); return S.send({ t: 'tl', ...o }); };
   let asked = -1e4, declined = 0, gone = 0; // when we last asked for something; the round whose card was refused; the round we have left at its summary
@@ -44,8 +44,8 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
   // ---- the banner: the clock on the colour of your role, who you are, and what to do
   const bClock = h('b', { class: 'tl-clock' }), bTitle = h('b'), bLine = h('span'), bWhere = h('em', { class: 'tl-where', hidden: true }), banner = h('button', { type: 'button', class: 'tl-banner', hidden: true, onclick: e => playing() && !here() ? shell.inside?.(true) : openPanel(T()?.ph === 'sum' && T().sum ? 'sum' : 'help', e.currentTarget) }, bClock, h('span', { class: 'tl-role' }, bTitle, bLine, bWhere));
   // ---- the dock's tool
-  const play = h('button', { type: 'button', class: 'pt-tool tl-play', 'aria-label': W.tool.long, hidden: true, onclick: e => start(e.currentTarget) }, pict('play'), h('span', { class: 'pt-tl', text: W.tool.play }));
-  function start(from) { if (st.tl) return; if (shared()) return note(W.errors.shared); if (!told.has('start')) return openPanel('start', from); say({ do: 'start' }); }
+  const play = h('button', { type: 'button', class: 'pt-tool tl-play', 'aria-label': W.tool.long, hidden: true, onclick: e => { if (st.tl || st.cp) return; if (shared()) return note(W.errors.shared); if (choose) return choose(e.currentTarget); start(e.currentTarget); } }, pict('play'), h('span', { class: 'pt-tl', text: W.tool.play }));
+  function start(from) { if (st.tl || st.cp) return; if (shared()) return note(W.errors.shared); if (!told.has('start')) return openPanel('start', from); say({ do: 'start' }); }
   // ---- cards with a clock: join, and the excuse
   const bar = () => { const i = h('i'); return { i, el: h('div', { class: 'pt-time', 'aria-hidden': true }, i) }; }, run = (b, until, all) => { const left = max(.1, until - now()); b.i.getAnimations?.().forEach(a => a.cancel()); b.i.animate?.([{ transform: `scaleX(${min(1, left / all)})` }, { transform: 'scaleX(0)' }], { duration: left * 1000, fill: 'forwards', easing: still.matches ? 'steps(8)' : 'linear' }); };
   const jBar = bar(), jText = h('p'), join = h('div', { class: 'pt-offer tl-join', role: 'group', 'aria-label': W.join.title, hidden: true }, jBar.el, h('b', { text: W.join.title }), jText, h('div', { class: 'pt-two' }, btn(W.join.no, () => { declined = T()?.id || 0; say({ do: 'join', on: false }); paint(); }), btn(W.join.yes, () => { say({ do: 'join', on: true }); }, 'main')));
@@ -172,7 +172,7 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
   }
   let chosen = ''; const picked = x => chosen === `${x.until}`;
   function shared() { return st.mode === 'coach' && st.kind === 'pub' && st.seats.filter(p => !p.sim).length > 1; } // strangers share this coach: the tool stays, and says where the game can be played
-  function paintPlay() { const here = coach()?.here?.().coach; show(play, st.tl === null && st.status === 'aboard' && here === HOME); play.classList.toggle('grey', shared()); }
+  function paintPlay() { const here = coach()?.here?.().coach; show(play, st.tl === null && !st.cp && st.status === 'aboard' && here === HOME); play.classList.toggle('grey', shared()); }
   function paint() { paintPlay(); paintBanner(); paintCards(); paintKeys(); paintHint(); if (panel.mode && shell.isOpen?.(panel)) panel.paint(); }
 
   // ================================================================ hints: one line, once in this browser
@@ -341,6 +341,7 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
     error(code) { if (code === 'far' && isTT() && pick && performance.now() - asked < 1500 && off < asked) return fill(W.events.farTT, { who: called(pick) }); if (code === 'far' && performance.now() - off < 1500 && off > asked) return ''; return W.errors[code] && code !== 'busy' ? W.errors[code] : performance.now() - asked < 1500 ? W.errors.phase : ''; },
     tap(n) { const t = T(); if (!playing() || n === seat()) return false; const up = () => { shell.inside?.(); coach()?.goPerson?.(n); return true; }; /* never a card over the stick while the clock runs */ if (n !== t.tt && !riderOf(n)) note(fill(W.events.notIn, { who: called(n) }), 4); if (!active(n)) return up(); if (isTT()) { if (!t.ring) { pursue(n); paint(); } return true; } /* it walks you up to them and never spends a check: that is the button's */ if (coachAt(n) !== coachAt(seat())) return up(); if (you().tip && !you().caught) { openPanel('tip', null, n); return true; } return up(); },
     update(dt) {
+      if (st.cp) { if (!play.hidden) paint(); return; } // Chain pulling has the figures now
       if (!st.you) { if (dressed || limited || hushed) { const c = coach(); if (c) { c.limit = c.labelAt = null; c.machines?.(false); } limited = null; for (const p of c?.people || []) if (p?.tl) { p.tl = false; p.hat?.(p.role || null); } dressed = false; if (hushed) host.plan?.hush?.(false); hushed = false; } if (!banner.hidden || !play.hidden || !pad.firstChild.hidden) paint(); return; }
       const n = performance.now(); stamping(dt || 0); going(); gaze(); ringWatch(); if (panel.high && panelMode() && coach()?.steering) shell.close?.(); /* they walk on: the sheet is out of the way */ moveTags(); if (playing() && cur.main && !cur.main.on && !cur.main.live && !cur.main.walks && !cur.side.some(o => o.on)) idle += dt || 0; if (n - last < 125) return; last = n; figures(); paint(); if (over.size) solids(); if (cardOf) placeCard(); if (playing()) { part ||= isTT() ? 'tt' : you().ticket ? 'pakka' : 'wt'; /* back after a reload */ lookForHints(); }
     },
