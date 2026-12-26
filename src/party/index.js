@@ -14,6 +14,8 @@ import { makeTicketless } from './ticketless.js';
 import { NAMES } from '../ui/names.js';
 import { graphicsPanel } from '../ui/panels.js';
 let one = null;
+// the way to copy that needs no permission
+const copyOld = t => { const e = document.createElement('textarea'), was = document.activeElement; e.value = t; e.style.cssText = 'position:fixed;left:0;top:0;opacity:0;font-size:16px'; e.setAttribute('readonly', ''); document.body.append(e); e.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { } e.remove(); was?.focus?.({ preventScroll: true }); return ok; };
 // one coach per page: the opening screen makes it ahead (core/rehearse.js), and whoever boards gets the same one
 export const coachFor = ctx => ctx.partyCoach ||= import('./lounge.js').then(m => m.createCoach(ctx)).catch(e => { ctx.partyCoach = null; throw e; });
 export const hue = seat => (seat * 47 + 200) % 360;
@@ -22,8 +24,8 @@ async function build(ctx, api, { table }) {
   const D = ctx.director, ui = document.getElementById('ui'), session = makeSession({ table }), st = session.state;
   const talk = makeTalk({ session, onDuck: k => api.duck?.(k), onRecord: k => api.record?.(k) });
   // ---- the coach in 3D: asked for when somebody boards, and everything waits politely until it is there
-  let coach = null, asked = null, seat = 0, want = 'seat', people = [], mine = null; const places = new Map(); // where the others were last told to be, for a coach that is still loading
-  const loadCoach = () => asked ||= coachFor(ctx).then(c => { coach = window.COACH = c; c.session = session; /* for the checks in tools/ */ c.on(m => { mine = m; session.send({ t: 'mv', ...m }); }); c.onPerson = s => { if (!tl.tap(s)) party.person(s); }; plan.wire(c); if (seat) { c.enter(seat); c.setPeople(people); for (const [s, m] of places) c.place(s, m, true); } return c; }).catch(e => { console.error('coach', e); asked = null; return null; });
+  let coach = null, asked = null, lost = false /* the coach could not be loaded */, seat = 0, want = 'seat', people = [], mine = null; const places = new Map(); // where the others were last told to be, for a coach that is still loading
+  const loadCoach = () => asked ||= coachFor(ctx).then(c => { coach = window.COACH = c; lost = false; c.session = session; /* for the checks in tools/ */ c.on(m => { mine = m; session.send({ t: 'mv', ...m }); }); c.onPerson = s => { if (!tl.tap(s)) party.person(s); }; plan.wire(c); if (seat) { c.enter(seat); c.setPeople(people); for (const [s, m] of places) c.place(s, m, true); } return c; }).catch(e => { console.error('coach', e); asked = null; lost = true; return null; });
     const stage = { setPeople(list) { people = list; coach?.setPeople(list); }, speak(s, level) { coach?.speak(s, level); }, drawn: () => !!coach?.root.visible && D.mode === 'window' && D.blend > .95, tag(s, out) { if (coach && D.mode === 'window') return coach.tag(s, out); out.visible = false; return out; }, act(kind, s) { coach?.act(kind, s); }, stick(x, y) { coach?.stick(x, y); }, turn() { coach?.turn(); }, move(k) { if (!seat) return; coach?.act(k, seat); session.send({ t: 'em', k }); } };
   // ---- what the interface may ask of the site
   async function ride() { if (!ctx.train) await ctx.need?.('train'); const T = ctx.train; if (T && !T.live) T.join(); return T; }
@@ -34,16 +36,19 @@ async function build(ctx, api, { table }) {
   let looks = null; const host = {
     graphics: () => looks ||= graphicsPanel(ctx),
     aboard: () => crowd,
-    async view(v) { want = v; if (!seat) return; /* nobody aboard: the rider's own train is left alone */ const T = await ride(); if (!T || !seat) return; if (v === 'cab') return api.mode('cab'); if (v === 'outside') return api.mode('chase'); if (v === 'drone') return api.mode('drone'); loadCoach(); api.mode('window'); },
+    async view(v) { want = v; if (!seat) return; /* nobody aboard: the rider's own train is left alone */ const T = await ride(); if (!T || !seat) return; if (v === 'cab') return api.mode('cab'); if (v === 'outside') return api.mode('chase'); if (v === 'drone') return api.mode('drone'); await Promise.race([loadCoach(), new Promise(r => setTimeout(r, 5000))]); /* the flight ends in a coach that is there */ if (seat && want === v) api.mode('window'); },
+    // still on the way in: the interface of the coach waits for the end of the flight
+    arriving: () => !!seat && !(want === 'cab' ? D.mode === 'cab' && D.blend >= 1 : D.mode === 'window' && D.blend >= 1 && (lost || !!coach?.root.visible)),
     toast: t => api.toast?.(t), sound: (k, vol) => api.sound?.(k, vol), dance: on => api.dance?.(on), souvenir: () => api.souvenir(), narrow: () => innerWidth < 760,
-    async share(o) { try { if (navigator.share) { await navigator.share(o); return 'shared'; } } catch (e) { if (e?.name === 'AbortError') return 'no'; } try { await navigator.clipboard.writeText(o.url || o.text); api.toast?.('Link copied'); return 'copied'; } catch { return 'no'; } },
+    // there is always an answer to see: the phone's own share sheet, "Link copied", or the link itself
+    async share(o) { const url = o.url || o.text, tell = t => { if (st.you) party.note(t); else api.toast?.(t); }; try { if (navigator.share) { await navigator.share(o); return 'shared'; } } catch (e) { if (e?.name === 'AbortError') return 'no'; } try { await navigator.clipboard.writeText(url); } catch { if (!copyOld(url)) { party.link(url); return 'shown'; } } tell('Link copied. Paste it to a friend.'); return 'copied'; },
     train() { const T = ctx.train, n = T?.next?.(); return { kmh: T ? Math.round(T.v * 3.6) : 0, next: n ? { id: n.id, name: NAMES[n.id]?.en || n.id, eta: T.live ? T.eta : null, d: n.d } : null, dwell: T?.dwell || 0 }; },
   };
   host.playing = () => !!game?.busy && !st.you?.role || !!tl?.playing; host.ticketless = () => !!tl?.busy; const calls = makeCalls({ session, host, stage }), whoIs = s => { const p = st.seats.find(q => q.seat === s); return !p ? '' : p.sim ? find(BOTS, p.bot)?.name || 'a passenger' : p.name?.text || nameOf(p.name?.title, p.name?.tag); }, game = makeStatue({ session, host, coach: () => coach, nameOf: whoIs }), plan = makeTrainPlan({ session, host, coach: () => coach, nameOf: whoIs }), tl = makeTicketless({ session, host, stage, coach: () => coach, nameOf: whoIs }), party = makeParty({ session, host, stage, talk, mount: ui, calls, game, train: plan, tl }); host.plan = plan;
   party.on?.('open', () => { if (!seat) count(); });
   party.on?.('close', () => { if (!seat && location.hash.startsWith('#party')) address(''); });
   // ---- boarding and leaving
-  const party_ = () => st.code ? `party=${showCode(st.code)}` : 'party';
+  const party_ = () => st.code ? `party=${showCode(st.code)}` : st.mode === 'solo' && st.why === 'asked' ? 'party=in' : 'party';
   function board() { const y = st.you; if (!y) return; if (ui.classList.contains('partying') && location.hash !== `#${party_()}`) address(party_()); if (seat === y.seat) return; seat = y.seat; ui.classList.add('partying'); api.partying?.(true); address(party_()); /* a reload comes back to the same party */ ride().then(() => { if (!seat) return; loadCoach(); coach?.enter(seat); host.view(y.role === 'driver' ? 'cab' : 'seat'); }); }
   function alight() { if (!seat) return; seat = 0; people = []; places.clear(); mine = null; ctx.skew = 0; coach?.leave(); plan.reset(); ui.classList.remove('partying'); api.partying?.(false); }
   session.on('change', () => {

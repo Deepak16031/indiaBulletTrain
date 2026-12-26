@@ -8,7 +8,7 @@
 </head>
 <body>
 <!-- The party shell on a plain background, with a real session in solo mode and everything else faked. Driven by tools/party-check.mjs, usable by hand.
-     ?screen=boarding|notice|rules|titles|start|link|code|aboard|chart|menu|say|log|you|person|sim|voice|duty-driver|duty-tt|duty-pantry|offer|stamp|summary|trouble|tl-...   (trouble: &why=moved|version|off|reconnecting|unreachable|full|connecting)
+     ?screen=boarding|rules|titles|start|link|code|aboard|chart|menu|say|log|you|person|sim|voice|duty-driver|duty-tt|duty-pantry|offer|stamp|summary|trouble|tl-...   (trouble: &why=moved|version|off|reconnecting|unreachable|full|connecting)
      ?at=boarding|chart|running|approach|station|end   a moment of the trip     ?time=<seconds>   shift the clock by hand
      ?kind=pvt   ?fake=6   ?talk=1 (&mic=off|asking|on|held|denied|none|error  &hear=blocked  &failed=2  &listening=0)   ?tags=1 name tags over heads
      ?screen=tl-play|join|joined|watch|wt|pakka|stand|ring|excuse|caught|safe|tip|help|tt|near|checking|valid|sum|sum-tt|last|after   Ticketless with a scripted engine: it answers every press as the real one would, so each screen can be played on by hand
@@ -21,7 +21,6 @@ const [{ makeSession }, { makeTimetable }, { ROUTE }, E, { TITLES }, { makeParty
 const [{ makeTicketless }, X, { coachOf }] = await Promise.all([import('../src/party/ticketless.js'), import('../src/party/ticketless-shared.js'), import('../src/party/coaches.js')]);
 const table = makeTimetable(ROUTE.stations), now0 = () => Date.now() / 1000, screen = g('screen', 'boarding'), why = g('why', ''), pvt = g('kind') === 'pvt', CODE = 'K7QP2MXD';
 if (q.has('at')) { const t = E.scheduleOf(Math.floor((now0() + 19800) / 21600) * 21600 - 19800 + 21600), s = t.stops[6]; const to = { boarding: t.dep - 300, chart: t.dep - 63, running: t.stops[5].dep + 240, approach: s.brake + 30, station: s.arr - 4, end: t.arr - 5 }[q.get('at')]; shift += to - now0(); }
-if (!/^(boarding|notice|rules)$/.test(screen)) ids.rider.agreed = 1;
 if (!ids.rider.name) ids.rider.name = { title: 'window-champion', tag: 'DM', text: pvt ? 'Deepa' : '' };
 const session = makeSession({ table }), st = session.state, join = session.join, calls_ = [], log = (n, ...a) => { calls_.push([n, ...a]); };
 const heard = new Map(), on = session.on; session.on = (t, f) => { (heard.get(t) || heard.set(t, new Set()).get(t)).add(f); return on(t, f); }; const emit = (t, m) => { for (const f of heard.get(t) || []) f(m); };
@@ -76,7 +75,7 @@ window.lab = { emit, tl, tlab, session, party, talk, calls, host, log: calls_, s
 const click = s => document.querySelector(s)?.click(), wait = ms => new Promise(r => setTimeout(r, ms)), press = t => [...document.querySelectorAll('.pt button')].find(b => b.textContent.trim() === t && b.offsetParent)?.click();
 party.open(screen === 'link' ? CODE : undefined); await party.ready; await wait(60);
 const main = '.pt-acts .main';
-if (/^(notice|rules)$/.test(screen)) { ids.rider.agreed = 0; click(main); if (screen === 'rules') press('House rules'); }
+if (screen === 'rules') press('House rules');
 else if (screen === 'titles') press('Choose from the list'); else if (screen === 'start') press('Bring friends'); else if (screen === 'code') { press('Bring friends'); press('I have a code'); }
 else if (!/^(boarding|link)$/.test(screen)) { click(main); await wait(why === 'connecting' ? 50 : 400);
   if (/^(chart|menu|say|log|you|voice)$/.test(screen)) party.show(screen); if (screen === 'person') party.person(2); if (screen === 'sim') party.person(st.seats.find(p => p.sim)?.seat);

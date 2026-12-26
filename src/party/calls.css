@@ -190,7 +190,7 @@
 /* outside the cards */
 .pc-side{display:flex;justify-content:flex-end}
 .pc.is-on>.pc-side,.pc.is-open>.pc-side,.pc.is-on>.pc-sheet{display:none}
-#ui .pc-chip{position:relative;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--sea2);color:var(--paper,#e6dfcc);transition:transform .16s var(--ease)}
+#ui .pc-chip{position:relative;display:flex;align-items:center;gap:7px;height:46px;padding:0 14px 0 12px;border-radius:23px;font-size:14px;font-weight:600;background:var(--sea2);color:var(--paper,#e6dfcc);transition:transform .16s var(--ease)}
 #ui .pc-chip:active{transform:scale(.94)}
 .pc-new{position:absolute;right:3px;top:3px;width:11px;height:11px;border-radius:50%;background:var(--board);border:2px solid var(--sea)}
 .pc-sheet{padding:6px 10px 10px;display:flex;flex-direction:column;gap:9px;animation:pc-in .2s var(--ease)}

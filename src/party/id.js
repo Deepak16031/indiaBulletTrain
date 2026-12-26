@@ -10,7 +10,6 @@ export const rider = {
   get key() { return load().key; },
   get name() { const o = load(); return o.name || null; }, // { title, tag } in public coaches, plus { text } for private parties
   set name(n) { save({ ...load(), name: n }); },
-  get agreed() { return load().agreed || 0; }, set agreed(v) { save({ ...load(), agreed: v }); }, // the version of the join notice this rider accepted
   get(k) { return load()[k]; }, set(k, v) { save({ ...load(), [k]: v }); },
 };
 // ---- party codes: made here, shown as XXXX-XXXX, kept in the address after the #. The server only ever sees a hash of it.
