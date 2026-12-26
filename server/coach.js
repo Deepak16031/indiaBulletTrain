@@ -122,8 +122,8 @@ export class Coach extends DurableObject {
 
   // --- the engine ---------------------------------------------------------------------------------------------------
   run(ev) { let out; try { const now = this.now(); out = E.apply(this.state, ev, now, this.where(now)); } catch (e) { console.error('coach: the engine threw', e?.name); } return Array.isArray(out) ? out : []; }
-  // Where everybody probably is, for a round of Ticketless and only while there is one: { pid: { x, z } }. Handed to the engine with each event, never kept in its state.
-  where(now) { if (!this.state?.tl) return undefined; const pl = {}; for (const [pid, s] of this.byPid) { const at = placeAt(s.tr, now); if (at) pl[pid] = at; } return pl; }
+  // Where everybody probably is, for a round of Ticketless or Chain pulling and only while there is one: { pid: { x, z } }. Handed to the engine with each event, never kept in its state.
+  where(now) { if (!this.state?.tl && !this.state?.cp) return undefined; const pl = {}; for (const [pid, s] of this.byPid) { const at = placeAt(s.tr, now); if (at) pl[pid] = at; } return pl; }
   deliver(out, skip) {
     for (const o of out) {
       if (!o || !o.m || o === skip) continue; const j = JSON.stringify(o.m);

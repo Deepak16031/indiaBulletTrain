@@ -27,7 +27,7 @@ const EYE = 14;                                     // m: a simulated TT sees wh
 const AT_DOOR = 1.6;                                 // m from a door: a person who wears the cap and stands so near is held by it
 const NEAR = 12;                                     // m at which a simulated rider minds the TT
 
-export function makeRules({ rnd, span, any, pay, tell, all, send, fail, find, humans, simSeats, pause, resume, arrival, ms }) {
+export function makeRules({ rnd, span, any, pay, tell, all, send, fail, find, humans, simSeats, pause, resume, arrival, ms, other = () => false /* the coach plays something else */ }) {
   const on = (s, y) => { if (!y.pid) return true; const p = find(s, y.pid); return !!(p && p.on); };
   const live = L => L.Y.filter(y => !y.out), ttOf = L => L.Y.find(y => y.tt && !y.out), riders = L => L.Y.filter(y => !y.tt), at = (L, seat) => L.Y.find(y => !y.out && y.seat === seat), mine = (L, pid) => L.Y.find(y => !y.out && y.pid === pid);
   const bare = L => L.Y.filter(y => !y.tt && !y.out && !y.caught && !y.tk), round = s => s.tl && s.tl.v === TV ? s.tl : null, playing = (s, pid) => !!round(s) && s.tl.hold.some(h => h.pid === pid), seatOf = (s, pid) => { const p = find(s, pid); return p && p.on ? p.seat : 0; };
@@ -114,7 +114,7 @@ export function makeRules({ rnd, span, any, pay, tell, all, send, fail, find, hu
   function event(c, p, ev) {
     const s = c.s, L = round(s), t = c.now, no = code => fail(c, p.pid, code), y = L && L.ph === 'play' ? mine(L, p.pid) : null;
     if (ev.do === 'start') {
-      if (L) return no('playing'); if (s.kind === 'pub' && humans(s).length > 1) return no('shared'); if (arrival(s) - t < LATE) return no('late'); if (humans(s).length + simSeats(s).length < FEWEST + 1) return no('few');
+      if (L || other(s)) return no('playing'); if (s.kind === 'pub' && humans(s).length > 1) return no('shared'); if (arrival(s) - t < LATE) return no('late'); if (humans(s).length + simSeats(s).length < FEWEST + 1) return no('few');
       s.tln = (s.tln || 0) + 1;
       s.tl = { v: TV, id: s.tln, ph: 'join', n: 1, of: 2, by: p.pid, bys: p.seat, inn: [p.pid], no: [], at: ms(t), until: ms(t + JOIN), ring: null, shut: null, block: {}, sum: null, Y: [], who: [], hold: [], tips: [], passes: [], ex: [], holds: [], check: null, end: null, st: null };
       news(c, 'open', { tl: body(s) }); return answered(c, t);
