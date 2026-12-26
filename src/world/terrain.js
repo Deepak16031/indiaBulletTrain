@@ -172,7 +172,7 @@ vec3 normal = normalize( ( viewMatrix * vec4( nW, 0.0 ) ).xyz ); vec3 nonPerturb
   function visit(t, show) {
     t.used = frame; const d = dist(t);
     const kidsExist = t.k > 0 && have.has(`${t.k - 1}/${t.i * 2}_${t.j * 2}`);
-    if (kidsExist && d < t.S * lod && (!thrifty || d < NEAR || wide.intersectsBox(bound(t, d)))) {
+    if (kidsExist && d < t.S * lod && (!thrifty || d < (ctx.director?.film ? 1200 : NEAR) || wide.intersectsBox(bound(t, d)))) {
       const K = t.kids || (t.kids = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => node(t.k - 1, t.i * 2 + a, t.j * 2 + b, t))); let ok = true;
       for (const c of K) { c.used = frame; if (c.state === 0) { queue.push([d / c.S, c]); const dc = dist(c), near = !thrifty || wide.intersectsBox(bound(c, dc)); c.sharp = !thrifty || !flying && !diving && near && (ctx.ready || dc < c.S) /* what is loaded ahead takes little memory: full size only where it will show */; c.bare = !near || diving; } if (c.state !== 2) ok = false; }
       if (ok) { for (const c of K) visit(c, show); return; }
