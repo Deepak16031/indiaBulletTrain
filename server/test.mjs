@@ -25,7 +25,7 @@ const check = async (name, fn) => { try { const r = await fn(); ok(name, r === t
 // ---- processes ---------------------------------------------------------------------------------------------------
 const freePort = from => new Promise(res => { const s = net.createServer(); s.once('error', () => res(freePort(from + 1))); s.listen(from, '127.0.0.1', () => s.close(() => res(from))); });
 async function serve(label, { vars = {}, cwd = root, args = [], persist = path.join(tmp, label) } = {}) {
-  const port = await freePort(8787), log = path.join(tmp, label + '.log'), out = fs.openSync(log, 'a');
+  const port = await freePort(+process.env.PORT || 8787), log = path.join(tmp, label + '.log'), out = fs.openSync(log, 'a');
   const a = ['dev', '--port', String(port), '--ip', '127.0.0.1', '--persist-to', persist, '--show-interactive-dev-session=false', ...args, ...Object.entries(vars).flatMap(([k, v]) => ['--var', `${k}:${v}`])];
   const child = spawn(wrangler, a, { cwd, detached: true, stdio: ['ignore', out, out], env: { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true', CI: '1' } });
   const me = { label, port, pid: child.pid, base: `http://127.0.0.1:${port}`, log, persist, stop: async () => { try { process.kill(-child.pid, 'SIGTERM'); } catch { /* gone */ } for (let i = 0; i < 50 && !(await portFree(port)); i++) await sleep(100); if (!(await portFree(port))) { try { process.kill(-child.pid, 'SIGKILL'); } catch { /* gone */ } await sleep(300); } me.stopped = true; } };
