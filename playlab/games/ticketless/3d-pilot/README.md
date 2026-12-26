@@ -94,18 +94,20 @@ What worked, in their words: "the CAUGHT stamp with the stupid excuses" (6 of 8 
 
 | # | Found | Who | Checked by hand | State |
 | --- | --- | --- | --- | --- |
-| 18 | A stamp refused while standing on the machine: "circle was full, then it said too far away, walk closer"; "my stamp once did not happen" | Riya, Arjun | Riya's log, steps 31 to 34: "Stamping your card" and "Too far away. Walk closer." on the same screen, twice | Being fixed |
-| 19 | The TT's round is still short: "over in about fifteen seconds, both were standing right next to me", "it said two hiccups but one was enough" | Kabir, Sunil, Riya | | Being changed |
-| 20 | "Go and stamp" stops on the way and has to be pressed again; it walks into the coach where the TT is | Riya, Kabir; Sana, Dev | | Being fixed |
-| 21 | Nothing to do once safe: "half a minute of nothing", "almost a minute except wait for Block the door" | Kabir, Zoya, Dev | | Being changed |
-| 22 | Blocking a door shows nothing: "I could not see whether it helped anyone" | Meera, Kabir, Dev, Sunil, Zoya | | Being fixed |
-| 23 | The summary and the CAUGHT card get in the way: "it said press Again but there was no Again button", the card "sat in the middle of the screen while I was chasing", "the match just ended and I do not know if my last check happened" | Arjun, Kabir, Riya, Zoya | | Being fixed |
-| 24 | While stamping the view looks at a window: "I miss the whole chase" | Riya, Kabir | | Being fixed |
-| 25 | Words: "tally" (of what?), "hide" (there is no hiding place), "the team" (what team?), why stamp or play at all with a ticket | Riya, Sana, Sunil, Dev | | Being fixed |
-| 26 | A snitch's result is not seen: "I snitched and saw nothing happen" | Zoya, Sana | | Being fixed |
-| 27 | The Stage is in the coach list but shut: "Staff only during Ticketless", a dead end beside the dining car | Sana, Dev | Both logs show the line | Being fixed |
+| 18 | A stamp refused while standing on the machine: "circle was full, then it said too far away, walk closer"; "my stamp once did not happen" | Riya, Arjun | Riya's log, steps 31 to 34: "Stamping your card" and "Too far away. Walk closer." on the same screen, twice | Fixed. A real bug: when the stick was let go and the button tapped within one frame, the page sent a late "I stand here" and the stamp was refused. In the real page 17 of 78 stamps were refused; after the fix 0 of 66, and 10 of 10 by a script that does exactly that |
+| 19 | The TT's round is still short: "over in about fifteen seconds, both were standing right next to me", "it said two hiccups but one was enough" | Kabir, Sunil, Riya | | Changed: riders without a ticket never start within 12 m of the TT (before: half the rounds), and the TT's button offers a check only after a hiccup. A scripted TT who follows the button: median 47 s, 2.3% of rounds under 25 s (when the button offered anybody: 33 s and 17%) |
+| 20 | "Go and stamp" stops on the way and has to be pressed again; it walks into the coach where the TT is | Riya, Kabir; Sana, Dev | | Fixed: one press walks onto the machine; it picks a coach without the TT, and says "Risk it" when only the TT's coach is left. The stopping itself could not be reproduced |
+| 21 | Nothing to do once safe: "half a minute of nothing", "almost a minute except wait for Block the door" | Kabir, Zoya, Dev | | Changed: with a ticket one may block a door every 5 s (was 10). A fake hiccup that comes back was tried and rejected: about 30% of riders with two hiccups would then hold a ticket, and the TT's one rule would be false |
+| 22 | Blocking a door shows nothing: "I could not see whether it helped anyone" | Meera, Kabir, Dev, Sunil, Zoya | | Fixed: the door shows "Blocked" with its seconds, and the blocker is told "The TT was held up" or "Nobody came this time"; in scripted rounds 36% of blocks hold the TT |
+| 23 | The summary and the CAUGHT card get in the way: "it said press Again but there was no Again button", the card "sat in the middle of the screen while I was chasing", "the match just ended and I do not know if my last check happened" | Arjun, Kabir, Riya, Zoya | | Fixed: a small strip at the top for those not caught, closed by a tap or after 2.5 s; "Again" is named only when it is there; the summary begins with the last check |
+| 24 | While stamping the view looks at a window: "I miss the whole chase" | Riya, Kabir | | Fixed: while stamping the view turns along the aisle, to the TT when the TT is in the coach |
+| 25 | Words: "tally" (of what?), "hide" (there is no hiding place), "the team" (what team?), why stamp or play at all with a ticket | Riya, Sana, Sunil, Dev | | Fixed: "hiccups heard", "keep away from the TT till the end", and a ticket holder's card that says whose side they are on |
+| 26 | A snitch's result is not seen: "I snitched and saw nothing happen" | Zoya, Sana | | Fixed: "The TT heard you", then what came of it |
+| 27 | The Stage is in the coach list but shut: "Staff only during Ticketless", a dead end beside the dining car | Sana, Dev | Both logs show the line | Fixed: the Stage is not in the list during a round and its door says "Staff only" |
 | 28 | The big yellow button plays for you: "I mostly just pressed the yellow button without knowing why it worked"; "too little to decide" | Arjun, Dev | | Open: it is what made the game playable for the others |
 | 29 | No winner: "it only gives chillar, no ranking, nothing to rub in" | Riya | | Open |
+
+The states of rows 18 to 27 are what two engineers changed and measured the same night; the personas have not played this build yet.
 
 Two things about the method. The list still changes kind from run to run: thrown out of the game, then rules that did not work, then a round that was empty, and now mostly things that happen where the player is not looking. And one persona's complaint has not moved in three runs, which is either the truest finding here or a property of that persona; only people can say.
 
