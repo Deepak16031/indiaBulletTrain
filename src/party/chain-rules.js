@@ -172,7 +172,7 @@ export function makeChain({ rnd, span, any, pay, tell, all, send, fail, find, hu
     const w = suspicion(f), a = top(s, w); if (may && (closing || a.p > SURE && y.asked > 1)) return point(c, y, a.p * PAY.right + (1 - a.p) * PAY.wrong > 0 ? a.seat : 0, t); if (!talks) return;
     const clear = (f.ours ? [] : f.mates).filter(k => !L.says.some(x => x.kind === 'vouch' && x.to === k)); // only what they have seen themselves
     if (a.p > .7) say(c, y, a.seat, 'blame'); else if (clear.length) say(c, y, any(s, clear), 'vouch'); else if (a.p > .45) say(c, y, a.seat, 'blame');
-    else if (f.ours && !y.said && (y.asked > 1 || rnd(s) < .5)) { const p = puller(L); say(c, y, !p.pid && rnd(s) < SAW ? p.seat : any(s, f.mates), 'blame'); } // was there and cannot know: a guess, better than a blind one, for some do see who stands at the handle. Or a lone rider with three around them would hear nothing at all
+    else if (f.ours && f.mates.length && !y.said && (y.asked > 1 || rnd(s) < .5)) { const p = puller(L); say(c, y, !p.pid && !p.out && rnd(s) < SAW ? p.seat : any(s, f.mates), 'blame'); } // was there and cannot know: a guess, better than a blind one, for some do see who stands at the handle. Or a lone rider with three around them would hear nothing at all
   }
 
   // ----------------------------------------------------------------------------------------------------- the end of a round
