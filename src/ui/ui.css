@@ -103,6 +103,11 @@ html,body{height:100%;margin:0;background:#05080d;color:var(--ink);overflow:hidd
 @media (hover:hover){.home-pic img{transition:transform .4s var(--ease)}.home-pic:hover img{transform:scale(1.03)}}
 .home-acts{display:flex;gap:8px}
 #ui .home-acts .btn{flex:1}
+/* the flight along the whole line: white, because yellow is for getting on */
+#ui .fly-go{background:#fff;color:#06131d;font-weight:700}#ui .fly-go .icon{width:17px;height:17px}
+@media (hover:hover){#ui .fly-go:hover{background:#dfe8ed}}
+.narrow .home-acts{flex-wrap:wrap}#ui.narrow .home-acts .fly-go{flex:1 0 100%;order:-1}
+#ui .progress>.fly-go{width:100%;margin:12px 0 4px}
 :is(.narrow,.short) .get{display:none!important}
 #ui .home.hero .legend{display:none}
 .legend{display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 16px;line-height:1.35}

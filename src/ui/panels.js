@@ -3,7 +3,7 @@ import { h, s as svg, icon, setText, clamp, num, metres, isoText, dec, link, sou
 import { ROWS, valueText } from './figures.js';
 const src = r => r.src ? link(r.src.src, sourceName(r.src.detail), r.src.detail) : null;
 // the line today: the date, the totals, and what has been said about the first trains. slot: where a phone keeps the strip
-export function progressPanel(ctx, fig, today, time, first, slot) {
+export function progressPanel(ctx, fig, today, time, first, slot, fly) {
   const el = h('div', { class: 'progress' }), rows = [], top = h('div', { class: 'rows top' }), rest = h('div', { class: 'rows' }), dots = (n, tot) => { const d = h('div', { class: 'dots', 'aria-hidden': true }); for (let i = 0; i < tot; i++) d.append(h('i', { class: i < n ? 'on' : '' })); return d; };
   const row = (label, calc, extra) => { const v = h('b'), n = h('p', { class: 'note' }), x = h('div', { class: 'viz' }), e = h('div', { class: 'row' }, h('div', { class: 'row-h' }, h('h3', { text: label }), v), x, n); rows.push(() => { const r = calc(); setText(v, r.text2); v.className = r.state; n.replaceChildren(); if (r.note) n.append(r.note + (r.src ? '. ' : '')); const a = src(r); if (a) n.append(a); if (r.extra) n.append(h('span', { class: 'extra', text: r.extra })); extra?.(x, r); }); into.append(e); }; let into = top;
   const chart = makeChart(ctx, fig, today);
@@ -13,7 +13,7 @@ export function progressPanel(ctx, fig, today, time, first, slot) {
   row('Mumbai tunnel excavated', () => { const r = fig.undersea(ctx.clock.date); return { ...r, text2: r.v == null ? r.text : `${num(r.v, 2)} of 21 km`, extra: r.v == null ? null : 'Two boring machines started in July 2026 on the other 16 km. Metres bored are not published.' }; });
   row('Physical progress', () => { const r = fig.physical(ctx.clock.date); return { ...r, text2: r.v == null ? r.text : `${r.state === 'between' ? 'about ' : ''}${num(r.v, r.state === 'between' ? 0 : 2)}%`, extra: r.v == null ? null : 'All work on the project, as counted by the Ministry of Statistics.' }; }, (x, r) => { x.replaceChildren(h('div', { class: 'meter', 'aria-hidden': true }, h('i', { style: `width:${r.v || 0}%` }))); });
   const H = fig.headline; row('Money spent', () => ({ state: 'reported', text2: `Rs ${num(H.financialSpentCrore.value)} crore`, note: `As of ${isoText(H.financialSpentCrore.asOf)}`, src: { src: H.financialSpentCrore.source, detail: H.financialSpentCrore.sourceDetail }, extra: `Sanctioned cost: Rs ${num(H.costSanctionedCrore.value)} crore. A railway official put the likely cost near Rs ${num(H.costRevisedEstimateCrore.value)} crore in January 2026; that is not approved.` }));
-  el.append(time.el, top, chart.el, slot, rest, first.el, chart.table);
+  el.append(time.el, h('button', { type: 'button', class: 'btn fly-go', onclick: fly }, icon('play'), 'Fly the whole line in 60 seconds'), top, chart.el, slot, rest, first.el, chart.table);
   return { id: 'progress', title: 'How much is built', half: .56, el, first: first.el, open() { chart.resize(); }, update() { first.update(); const d = ctx.clock.date; if (el._d === d) return; el._d = d; rows.forEach(r => r()); chart.update(); } };
 }
 function makeChart(ctx, fig, today) {
