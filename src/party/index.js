@@ -39,6 +39,8 @@ async function build(ctx, api, { table }) {
     async view(v) { want = v; if (!seat) return; /* nobody aboard: the rider's own train is left alone */ const T = await ride(); if (!T || !seat) return; if (v === 'cab') return api.mode('cab'); if (v === 'outside') return api.mode('chase'); if (v === 'drone') return api.mode('drone'); await Promise.race([loadCoach(), new Promise(r => setTimeout(r, 5000))]); /* the flight ends in a coach that is there */ if (seat && want === v) api.mode('window'); },
     // still on the way in: the interface of the coach waits for the end of the flight
     arriving: () => !!seat && !(want === 'cab' ? D.mode === 'cab' && D.blend >= 1 : D.mode === 'window' && D.blend >= 1 && (lost || !!coach?.root.visible)),
+    // a very slow device: the coach is there and the way has taken long enough, so the view is put inside at once
+    cut() { if (D.mode === (want === 'cab' ? 'cab' : 'window') && (want === 'cab' || lost || coach?.root.visible)) D.blend = 1; },
     toast: t => api.toast?.(t), sound: (k, vol) => api.sound?.(k, vol), dance: on => api.dance?.(on), souvenir: () => api.souvenir(), narrow: () => innerWidth < 760,
     // there is always an answer to see: the phone's own share sheet, "Link copied", or the link itself
     async share(o) { const url = o.url || o.text, tell = t => { if (st.you) party.note(t); else api.toast?.(t); }; try { if (navigator.share) { await navigator.share(o); return 'shared'; } } catch (e) { if (e?.name === 'AbortError') return 'no'; } try { await navigator.clipboard.writeText(url); } catch { if (!copyOld(url)) { party.link(url); return 'shown'; } } tell('Link copied. Paste it to a friend.'); return 'copied'; },
