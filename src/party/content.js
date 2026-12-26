@@ -43,6 +43,7 @@
 //              relieved: a holder lost the job for missing calls · guardSim: nobody waved the flag · stopBonus: {n} chillar to the coach for a good stop
 //              withdrawn: said to one player whose open call was taken back (the shift ended, the train arrived)
 // TICKETLESS { name, roles, buttons, hints, events, excuses, sum, errors ... }   the words of the hiccup game: see the block itself
+// CHAIN      { name, choose, start, roles, buttons, ask, events, sum, announcements, errors ... }   the words of Chain pulling, the second game
 //
 // Helpers: fill(text, values), find(list, id), pick(list, n), nameOf(titleId, tag), cleanTag(tag), seasonOf(month),
 //          menuAt(lastStationId, dir, month), approachLines(stationId), questionOn(dayNumber), stationName(id)
@@ -812,6 +813,43 @@ export const TICKETLESS = freeze({
     stamps: 'Stamps: {n}, +{pay} each', parts: { stamp: 'Stamps', team: 'A ticketless rider got away', samosa: 'Samosa for a tip', catch: 'Catches', all: 'All ticketless riders caught', wrong: 'Wrong checks' }, nothing: 'Nothing this time',
   },
   errors: { playing: 'Not during a round of Ticketless.', few: 'Ticketless needs at least two riders.', late: 'The train arrives soon. Play on the next trip.', far: 'Too far away. Walk closer.', early: 'Not yet. Give it a moment.', spent: 'You have used that up for this round.', phase: 'That does not work right now.', shared: 'Ticketless is for friends. Leave, tap Bring friends, send them the link.', shut: 'This door is shut. Wait until it opens.' },
+});
+
+// ---------------------------------------------------------------------------------------------------- Chain pulling, the second game
+// The words of src/party/chain.js; the ids are those of chain-shared.js. {who} and {whom} are riders, {coach} one of TICKETLESS.coaches, {names} a list of riders, {n} and {sec} whole numbers.
+export const CHAIN = freeze({
+  name: 'Chain pulling',
+  choose: { title: 'What shall we play?', chain: 'Somebody stops the train for a samosa. Who was it?', ticketless: 'Riders with no ticket hiccup, and the TT hunts them.' },
+  start: { lines: ['One of you secretly pulls the red chain. The train stops.', 'Everybody remembers who was with them. Then the questions begin.', 'Point at the puller: +{right}. At somebody else: {wrong}. A puller who gets away: +{away}.'], go: 'Start the round', solo: 'Alone, you play with five simulated passengers. In round 2 the chain is yours.' },
+  join: { title: 'Chain pulling starts. Join?', text: '{who} asks. One rider will secretly stop the train, the others find out who.', yes: 'Join', no: 'Not now', wait: 'You are in. It starts in {sec}.', with: 'You are in, with {n} more. It starts in {sec}.', late: 'Join the next round' },
+  roles: {
+    rider: { title: 'Somebody will pull the chain', line: 'Walk about. Remember who is in your coach when the train stops.' },
+    puller: { title: 'Secret: you pull the chain!', line: 'Go to a red handle and hold it. Best with others around: then it can be any of you.' },
+    pullerAt: { title: 'Secret: you pull the chain!', line: 'You are at the handle. Hold the red button.' },
+    watch: { title: 'Chain pulling, round {n}', line: 'You are watching this round. The next one is open to you.' },
+    hush: { title: 'Somebody pulled the chain!', line: 'Look around: who is with you?' }, hushYou: { title: 'You stopped the train!', line: 'Now look as surprised as everybody else.' },
+    here: { title: 'It was pulled in YOUR coach', line: 'With you: {names}. One of them did it.' }, hereOne: { title: 'It was pulled in YOUR coach', line: 'Only {names} was with you!' }, hereNone: { title: 'It was pulled in YOUR coach', line: 'And you saw nobody there. Strange.' },
+    away: { title: 'It was not in your coach', line: 'With you: {names}. So not them.' }, awayNone: { title: 'It was not in your coach', line: 'You were alone in the {coach}. Listen to the others.' },
+    guilty: { title: 'It was you. Look innocent!', line: 'Blame somebody. More fingers at another rider, or as many, and you get away.' },
+    waiting: { title: 'You have pointed', line: 'Waiting for the others.' },
+  },
+  buttons: {
+    walk: 'Walk to the {coach}', walkWhy: 'See who is there', walking: 'On the way', walkingTo: 'To the {coach}', chain: 'Go to the red handle', chainIn: '{coach}: {n} others there', chainOne: '{coach}: one other there', chainNone: '{coach}: nobody else there', other: 'Other coach', soon: 'Wait here: {sec} s', soonWhy: 'Look bored. Nobody suspects you yet', pull: 'Hold: pull the chain', pullWhy: '{n} others around you', pullOne: 'One other around you', pullAlone: 'Nobody else is here: risky', pulling: 'Pulling', pass: 'Not me, please', passWhy: 'Somebody else is drawn',
+    hush: 'Everybody is quiet', who: 'Who was it?', whoWhy: 'Look at the clues, then point', blame: 'Blame somebody', blameWhy: 'You may lie, everybody might', pointed: 'You pointed at {who}', nobody: 'You pointed at nobody', wait: 'The others are still thinking',
+  },
+  ask: { title: 'Who pulled the chain?', titleYou: 'Whom do they suspect?', can: 'It can be', cannot: 'It was not them', all: 'The others', withYou: 'Was with you', notWith: 'Was not with you', innocent: '{who}: innocent', guilty: '{who}: it was them!', pick: 'Tap a name', point: 'Point at {who}', pointWhy: 'Once, and it stays secret till the end', none: 'Point at nobody', vouch: 'Say: innocent', blame: 'Say: it was them', said: 'Everybody hears it. {n} left', tip: 'The others talk soon. Wait a little, or point now.' },
+  events: { you: 'you', stop: 'Somebody pulled the chain!', vouch: 'Not {whom}! We were together.', blame: 'It was {whom}!', pointed: '{who} has pointed', left: '{who} has left the round', stay: 'The round is in these three coaches', passed: 'Fine. Somebody else is the puller now.', drawn: 'Secret: the chain is yours now!', go: 'The train goes on', quiet: 'Nobody has said anything yet' },
+  shout: { big: 'KHATAAK!', small: 'Somebody pulled the chain!', you: 'You pulled the chain!' },
+  sum: {
+    title: 'Round {n} of {of} is over', last: 'The match is over', caught: 'Caught!', away: 'Got away!', ontime: 'On time!', left: 'Round over', was: 'It was {who}, in the {coach}.', wasYou: 'It was you, in the {coach}.', kept: '{who} had the chain and did not pull it.', keptYou: 'The chain was yours, and you did not pull it.', gone: '{who} had the chain and has left the train.', tie: 'Not more fingers at the puller than at anybody else.', hat: '{who} wears the samosa hat now.', hatYou: 'You wear the samosa hat now.',
+    fingers: 'Who pointed at whom', finger: '{who} at {whom}', nobody: 'Nobody', parts: { right: 'The right finger', wrong: 'The wrong finger', away: 'You got away' }, nothing: 'Nothing this time', got: '{n} chillar', total: 'The match so far', again: 'Next round', more: 'Play another match', leave: 'Leave', next: 'Anybody can be the puller next, also twice.', nextYou: 'Next round: the chain is yours.', nextSim: 'Next round: one of the others again.', in: 'You are in. It starts in {sec} s.', wait: 'Next round in {sec} s', waitLast: 'This closes in {sec} s',
+  },
+  help: { lines: ['One rider secretly pulls a red chain during the ride.', 'Pulled in your coach: it was somebody who was with you. Not in your coach: it was not.', 'Riders may say who is innocent and who did it. Some lie.', 'Caught: more fingers at the puller than at anybody else.'], leave: 'Leave the round', back: 'Back to the round', close: 'Close' },
+  announcements: [ // what a caught puller tells the whole train
+    { id: 'samosa', text: 'Yatrigan kripya dhyan dein: I stopped a bullet train for one samosa.' }, { id: 'regret', text: 'The delay is regretted. The samosa is not.' }, { id: 'switch', text: 'Attention please: I thought it was the light switch.' }, { id: 'stomach', text: 'This train was stopped by my stomach. Thank you.' },
+    { id: 'towel', text: 'I only wanted to hang my towel there.' }, { id: 'next', text: 'The next stop is also my fault. Sorry in advance.' }, { id: 'mummy', text: 'Mummy, if you hear this: I did eat something.' },
+  ],
+  errors: { playing: 'Not during a round.', few: 'Chain pulling needs four riders.', late: 'The train arrives soon. Play on the next trip.', far: 'Too far from the handle. Walk closer.', early: 'Not yet. Give it a moment.', spent: 'You have used that up for this round.', phase: 'That does not work right now.', shared: 'This game is for friends. Leave, tap Bring friends, send them the link.' },
 });
 
 // ---------------------------------------------------------------------------------------------------- helpers

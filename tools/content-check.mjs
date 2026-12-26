@@ -10,7 +10,7 @@ const mod = await import(pathToFileURL(SRC).href), LINE = JSON.parse(fs.readFile
 
 // ---------------------------------------------------------------- the rules
 const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/, ID_MAX = 32;
-const DATA = ['STATIONS', 'SEASONS', 'LIMITS', 'ROLES', 'TITLES', 'SAY', 'MENU', 'DRIVER', 'TICKETS', 'PANTRY', 'ANNOUNCE', 'QUESTIONS', 'BOTS', 'STAMPS', 'WELCOME', 'RULES', 'LOG', 'TICKETLESS'];
+const DATA = ['STATIONS', 'SEASONS', 'LIMITS', 'ROLES', 'TITLES', 'SAY', 'MENU', 'DRIVER', 'TICKETS', 'PANTRY', 'ANNOUNCE', 'QUESTIONS', 'BOTS', 'STAMPS', 'WELCOME', 'RULES', 'LOG', 'TICKETLESS', 'CHAIN'];
 const FUNCS = ['fill', 'find', 'pick', 'cleanTag', 'nameOf', 'seasonOf', 'menuAt', 'approachLines', 'questionOn'];
 const META = new Set(['id', 'when', 'answer', 'season', 'from', 'to', 'at', 'bridge', 'tunnel', 'shift', 'price']); // keys that hold no text for people
 const CONTROLS = ['horn', 'power', 'coast', 'brake', 'wipers'], STEMS = /\b(horn|power|coast|brak|wiper)/i;
@@ -31,6 +31,7 @@ const KIND = [
   [/^STAMPS\[\d+\]\.theme$/, 'theme'], [/^STAMPS\[\d+\]\.fact$/, 'fact'],
   [/^WELCOME\.what\[\d+\]$/, 'notice'], [/^WELCOME\.late$/, 'card'], [/^WELCOME\.(lateStanding|solo\.\w+|platform\.\w+|shift\.\w+|errors\.\w+)$/, 'short'],
   [/^RULES\.notices\[\d+\]\.title$/, 'label'], [/^RULES\.notices\[\d+\]\.text$/, 'notice'], [/^RULES\.voice\.\w+$/, 'card'], [/^RULES\.(money|simulated)$/, 'short'], [/^LOG\.\w+$/, 'log'],
+  [/^CHAIN\.name$/, 'does'], [/^CHAIN\.buttons\.\w+$/, 'button'], [/^CHAIN\.roles\.\w+\.title$/, 'label'], [/^CHAIN\.roles\.\w+\.line$/, 'log'], [/^CHAIN\.join\.text$/, 'notice'], [/^CHAIN\.(start|help)\.lines\[\d+\]$/, 'card'], [/^CHAIN\.start\.go$/, 'button'], [/^CHAIN\.start\.solo$/, 'card'], [/^CHAIN\.sum\.parts\.\w+$/, 'label'], [/^CHAIN\.announcements\[\d+\]\.text$/, 'card'], [/^CHAIN\.(ask|shout)\.\w+$/, 'short'], [/^CHAIN\.(choose|join|events|sum|help|errors)\.\w+$/, 'card'],
   [/^TICKETLESS\.names\.[\w-]+$/, 'tag'], [/^TICKETLESS\.buttons\.\w+$/, 'button'], [/^TICKETLESS\.(tool|count|labels|coaches)\.\w+$/, 'does'], [/^TICKETLESS\.(name|you|somebody)$/, 'does'], [/^TICKETLESS\.away\.\w+$/, 'short'], [/^TICKETLESS\.roles\.\w+\.(title|now)$/, 'short'], [/^TICKETLESS\.roles\.\w+\.line$/, 'log'], [/^TICKETLESS\.sum\.(parts|fate)\.\w+$/, 'label'],
   [/^TICKETLESS\.(where|card)\.\w+$/, 'short'], [/^TICKETLESS\.sum\.(informer|decoy|none|pass)$/, 'log'], [/^TICKETLESS\.(tip|join)\.text$/, 'notice'], [/^TICKETLESS\.(help|start)\.lines\[\d+\]$/, 'card'], [/^TICKETLESS\.start\.go$/, 'button'], [/^TICKETLESS\.(events|errors|excuseCard|tip|help|join|sum)\.\w+$/, 'card'], [/^TICKETLESS\.sum\.(why|by|byYou)\.\w+$/, 'short'], [/^TICKETLESS\.(hints|excuses|caughtLines|calls)\[\d+\]\.text$/, 'card'],
 ];
@@ -41,10 +42,11 @@ const HOLDERS = [
   [/^TICKETS\.(faults|valid)/, () => ['station', 'time', 'n']], [/^TICKETS\.reactions/, () => ['name']], [/^TICKETS\.results/, () => ['seat', 'name', 'km0', 'km1', 'station']],
   [/^PANTRY\.orders/, () => ['item', 'seat']], [/^ANNOUNCE/, o => o.when === 'bridge' && !o.bridge ? ['bridge'] : []],
   [/^WELCOME/, () => ['kmh', 'time', 'n', 'role']], [/^LOG/, () => ['name', 'station', 'n', 'item', 'role']],
+  [/^CHAIN/, () => ['who', 'whom', 'coach', 'names', 'n', 'of', 'sec', 'right', 'wrong', 'away']],
   [/^TICKETLESS/, () => ['who', 'whom', 'coach', 'n', 'of', 'sec', 'have', 'team', 'pay', 'samosa', 'checks', 'whistles', 'text']],
 ];
-const VENDOR = /^PANTRY\.calls|^TICKETLESS\./; // the only places for an exclamation mark
-const CHASE = /^TICKETLESS\./, SHOUTS = new Set(['NO', 'ONE', 'HIC', 'THUNK', 'CAUGHT', 'SEETI', 'YOU']); // Ticketless may shout, and write + and =
+const VENDOR = /^PANTRY\.calls|^(TICKETLESS|CHAIN)\./; // the only places for an exclamation mark
+const CHASE = /^(TICKETLESS|CHAIN)\./, SHOUTS = new Set(['YOUR', 'KHATAAK', 'NO', 'ONE', 'HIC', 'THUNK', 'CAUGHT', 'SEETI', 'YOU']); // Ticketless may shout, and write + and =
 const CHARS = /^[A-Za-z0-9 .,:;?!%()\/\-’“”·{}]*$/, CAPS_OK = new Set(['TT', 'BKC', 'GI', 'UNESCO', 'PA']);
 
 // Words that break the tone rules or the play-money rule, whole words only, any case. `uncle` and `kid` are archetypes from the design and stay allowed.
@@ -94,7 +96,7 @@ function check(C, line, source) {
   if (errors.length) return { errors, counts, texts };
   const stations = [...line.stations].sort((a, b) => a.s - b.s).map(s => s.id), isStation = id => stations.includes(id), bridges = line.bridges.map(b => b.name), tunnels = line.tunnels.map(t => t.name), L = C.LIMITS;
   const longest = a => a.reduce((m, x) => x.length > m.length ? x : m, ''), items = [...C.MENU.staples, ...C.MENU.regional, ...C.MENU.specials];
-  const WORST = { name: `${longest(C.TITLES.map(t => t.text))} · WWW`, station: 'Ahmedabad', bridge: longest(bridges), time: '12:30 pm', m: '12.5', seat: '8', km0: '505', km1: '505', n: '63', item: longest(items.map(i => i.name)), role: longest(C.ROLES.map(r => r.label)), kmh: '249', who: 'W'.repeat(16), whom: 'W'.repeat(16), coach: 'Dining car', of: '7', sec: '30', have: '2', team: '10', pay: '2', samosa: '5', checks: '3 checks', whistles: '2 whistles', text: longest(C.TICKETLESS.excuses.map(e => e.text)) };
+  const WORST = { name: `${longest(C.TITLES.map(t => t.text))} · WWW`, station: 'Ahmedabad', bridge: longest(bridges), time: '12:30 pm', m: '12.5', seat: '8', km0: '505', km1: '505', n: '63', item: longest(items.map(i => i.name)), role: longest(C.ROLES.map(r => r.label)), kmh: '249', who: 'W'.repeat(16), whom: 'W'.repeat(16), coach: 'Dining car', of: '7', sec: '30', have: '2', team: '10', pay: '2', samosa: '5', checks: '3 checks', whistles: '2 whistles', names: 'Shortcut Uncle, First-timer', right: '5', wrong: '-2', away: '15', text: longest(C.TICKETLESS.excuses.map(e => e.text)) };
 
   // the module itself: nothing but data
   for (const [re, what] of [[/^\s*import\s|\bimport\s*\(/m, 'an import'], [/\b(window|document|navigator|localStorage|process)\.\w/, 'a browser or Node global'], [/\bnew Date\b|\bDate\.now\b|\bperformance\.now\b/, 'the clock'], [/Math\.random|crypto\./, 'random numbers'], [/\bfetch\s*\(/, 'the network']]) if (re.test(source)) err('content.js', `uses ${what}: it must stay pure data`);
@@ -123,7 +125,7 @@ function check(C, line, source) {
     if (!['announce', 'notice', 'fact'].includes(kind)) { ui++; if (full.length <= 60) uiShort++; }
     if (!CHARS.test(CHASE.test(p) ? text.replace(/[+=]/g, '') : text)) err(p, `character not allowed (${[...new Set([...text].filter(c => !CHARS.test(c)))].join(' ')}): use ’ “ ” for quotes, no emoji, in “${text}”`);
     if (text.includes('!') && !VENDOR.test(p)) err(p, `exclamation mark outside a vendor call: “${text}”`);
-    if (!/^[A-Z0-9“{]/.test(text)) err(p, `does not start with a capital: “${text}”`);
+    if (!/^[A-Z0-9“{]/.test(text) && p !== 'CHAIN.events.you' /* inside a sentence */) err(p, `does not start with a capital: “${text}”`);
     for (const w of text.match(/\b[A-Z]{2,}\b/g) || []) if (!CAPS_OK.has(w) && !(CHASE.test(p) && SHOUTS.has(w))) err(p, `“${w}” in capitals: sentence case, please`);
     for (const [w, re] of banned) if (re.test(text)) err(p, `banned word “${w}” in “${text}”`);
     for (const n of text.replace(/\{[^}]*\}/g, '').match(/\d[\d,.]*\d|\d/g) || []) { const v = n.replace(/,/g, ''); if (!(v in FIGURES)) err(p, `the figure ${n} is not on the list of sourced figures (FIGURES in the checker): “${text}”`); }
