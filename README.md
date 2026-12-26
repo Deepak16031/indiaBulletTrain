@@ -1,7 +1,7 @@
 # Line 508
 
 A real-scale 3D world of the Mumbai–Ahmedabad bullet train line, from orbit down to the rail head.
-What has been built is concrete. What has not been built is light.
+The line is shown finished; the Progress view shows what is built today, with what is still to come as a plain white model.
 
     npm install
     npm run dev        # http://localhost:5080
