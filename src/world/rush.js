@@ -15,23 +15,51 @@ float rushBar( float z, float P, float w, float s ) { float a = z - 0.5 * s, b =
 `;
 const GL = /* glsl */`uniform float uSmear; uniform sampler2D uStreak; varying vec4 vRush;${BAR}// stains: thin streaks for the eye that follows, and blots 4 to 8 m long, which show how fast they go by (a streak without an end does not)
 float rushTone( float z, float q ) { return ( texture2D( uStreak, vec2( z / 64.0, q ) ).r - 0.46 ) * 0.8 + ( texture2D( uStreak, vec2( z / 32.0 + 0.37, q * 0.14 ) ).g - 0.46 ) * 2.6; }`;
+const DRIP = /* glsl */`
+// rain that ran down a wall: thin along the line, long downwards. The mip follows the shutter, so that streaks melt together at speed
+float rushDrip( float z, float y, float per ) { float l = max( 0.0, log2( ( uSmear + fwidth( z ) ) * 512.0 / per ) ); return textureLod( uStreak, vec2( z / per, y * 0.045 + 0.3 ), l ).r - 0.46 + 0.6 * ( textureLod( uStreak, vec2( z / per * 0.25 + 0.61, y * 0.03 ), l ).b - 0.48 ); }`;
 // local coordinates of a bay: x sideways, y up, z along. vRush = x, y, metres along the line, 1 on faces that look outwards
 const LOOK = {
-  track: `float x = abs( vRush.x ) - 2.25, r = abs( abs( x ) - 0.75 ), s = max( uSmear + fwidth( vRush.z ), 0.004 );
- if ( vRush.y > - 0.3 && r > 0.05 ) { float gap = rushBar( vRush.z + 20.05, 5.0, 0.1, s ), pad = rushBar( vRush.z + 0.3925, 0.625, 0.16, s ) * step( r, 0.185 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.088, 0.067, 0.056 ), pad ); diffuseColor.rgb *= 1.0 - 0.72 * gap; }
+  // the slab track at rest: every pad and gap is modelled, so only what years of trains leave on it: brake dust beside the rails, no two slabs of one tone, the wet bed under them
+  bed: `float x = abs( vRush.x ) - 2.25, r = abs( abs( x ) - 0.75 ); DUST
+ diffuseColor.rgb *= 1.0 + rushTone( vRush.z, vRush.x * 0.9 ) * 0.16;`,
+  rail: `float x = abs( vRush.x ) - 2.25, r = abs( abs( x ) - 0.75 ); if ( vRush.y > - 0.16 && r < 0.05 ) diffuseColor.rgb = vec3( 0.135, 0.068, 0.036 ) * ( 0.9 + rushTone( vRush.z, vRush.y * 2.0 ) * 0.5 ); // the web has rust on it`,
+  head: `float x = abs( vRush.x ) - 2.25, r = abs( abs( x ) - 0.75 ), band = 1.0 - smoothstep( 0.022, 0.032, r ); diffuseColor.rgb = mix( vec3( 0.20, 0.15, 0.12 ), vec3( 0.80, 0.80, 0.79 ), band ); // and the head is polished where the wheels run`,
+  track: `float x = abs( vRush.x ) - 2.25, r = abs( abs( x ) - 0.75 ), s = max( uSmear + fwidth( vRush.z ), 0.004 ); DUST
+ if ( vRush.y > - 0.3 && r > 0.05 ) { float gap = rushBar( vRush.z + 20.05, 5.0, 0.1, s ), pad = rushBar( vRush.z + 0.3925, 0.625, 0.16, s ) * step( r, 0.185 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.088, 0.067, 0.056 ), pad ); diffuseColor.rgb *= 1.0 - 0.72 * gap; float bw = 2.0 * sqrt( max( 0.0676 - x * x, 0.0 ) ); if ( bw > 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.16, 0.155, 0.145 ), rushBar( vRush.z + 20.0 + bw * 0.5, 5.0, bw, s ) ); /* the round bollards between the slabs */ }
  diffuseColor.rgb *= 1.0 + rushTone( vRush.z, vRush.x * 0.9 ) * 0.34 * go;`,
   wall: `float s = max( uSmear + fwidth( vRush.z ), 0.004 ), out1 = vRush.w; if ( vRush.y > 1.99 ) diffuseColor.rgb *= 0.45;
- else { diffuseColor.rgb *= ( 1.0 - 0.62 * rushBar( vRush.z + 0.03, 1.0, 0.06, s ) ) * ( 1.0 - 0.55 * rushBar( vRush.z + 0.14, 10.0, 0.28, s ) ); float pl = rushBar( vRush.z + 0.75, 1.0, 0.5, s ) * out1 * step( abs( vRush.y - 0.42 ), 0.08 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.19, 0.21, 0.23 ), pl ); }
+ else { diffuseColor.rgb *= ( 1.0 - 0.62 * rushBar( vRush.z + 0.03, 1.0, 0.06, s ) ) * ( 1.0 - 0.55 * rushBar( vRush.z + 0.14, 10.0, 0.28, s ) ); float pl = rushBar( vRush.z + 0.75, 1.0, 0.5, s ) * out1 * step( abs( vRush.y - 0.42 ), 0.08 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.19, 0.21, 0.23 ), pl ); diffuseColor.rgb *= 1.0 + min( rushDrip( vRush.z, vRush.y, 8.0 ), 0.1 ) * ( 0.35 + 0.65 * smoothstep( 0.0, 1.9, vRush.y ) ) * 1.1 * vec3( 0.92, 1.0, 1.12 ); }
  diffuseColor.rgb *= max( 0.42, 1.0 + rushTone( vRush.z, vRush.y * 0.55 ) * ( 0.10 + ( 0.58 - 0.26 * out1 + 0.3 * ( 1.0 - out1 ) * smoothstep( 1.35, 1.8, vRush.y ) ) * go ) ); /* most where the rain runs off the coping: from the lounge only that strip is seen */`,
-  girder: `float s = max( uSmear + fwidth( vRush.z ), 0.004 ); if ( vRush.y > - 0.6 && abs( vRush.x ) > 4.0 ) { float lid = step( abs( abs( vRush.x ) - 4.53 ), 0.31 ); diffuseColor.rgb *= 1.0 - 0.5 * lid * rushBar( vRush.z, 1.0, 0.03, s ); diffuseColor.rgb *= 1.0 + rushTone( vRush.z, vRush.x * 0.8 + vRush.y * 0.6 ) * 0.34 * go; }`,
+  girder: `float s = max( uSmear + fwidth( vRush.z ), 0.004 ); if ( vRush.y > - 0.6 && abs( vRush.x ) > 4.0 ) { float lid = step( abs( abs( vRush.x ) - 4.53 ), 0.31 ); diffuseColor.rgb *= 1.0 - 0.5 * lid * rushBar( vRush.z, 1.0, 0.03, s ); diffuseColor.rgb *= 1.0 + rushTone( vRush.z, vRush.x * 0.8 + vRush.y * 0.6 ) * 0.34 * go; }
+ float yy = vRush.y, ax = abs( vRush.x ); if ( yy < - 0.6 && yy > - 0.8 && ax < 5.9 ) diffuseColor.rgb *= 0.80 + rushTone( vRush.z, vRush.x * 0.8 ) * 0.3; // the open deck: dust and standing water
+ if ( ax > 6.0 || yy < - 0.9 ) { float d = rushDrip( vRush.z, yy, 8.0 ), under = step( yy, - 1.03 ); // outside: the marks of the shutter boards, rain below the edge, darker where it never dries
+  float up = ax > 6.0 ? smoothstep( - 1.0, 0.25, yy ) : smoothstep( - 4.2, - 1.3, yy ); diffuseColor.rgb *= 1.0 + ( min( d, 0.08 ) * ( 0.5 + 0.9 * up ) + ( texture2D( uStreak, vec2( vRush.z / 32.0, yy / 16.0 ) ).g - 0.46 ) * 0.22 ) * vec3( 0.90, 1.0, 1.14 );
+  float w = max( 0.022, fwidth( vRush.z ) ), b1 = rushBar( vRush.z + w * 0.5, 2.5, w, s ) * 0.022 / w; diffuseColor.rgb *= 1.0 - 0.34 * b1 * under; float lift = abs( yy + 2.72 ), fy = fwidth( yy ); diffuseColor.rgb *= 1.0 - 0.22 * under * ( 1.0 - smoothstep( 0.012, 0.012 + fy, lift ) ) * min( 1.0, 0.02 / max( fy, 0.001 ) );
+  float vent = rushBar( vRush.z + 1.25 + 0.055, 5.0, 0.11, s ) * ( 1.0 - smoothstep( 0.05, 0.06 + fy, abs( yy + 1.95 ) ) ) * step( ax, 5.0 ); diffuseColor.rgb *= 1.0 - 0.75 * vent; diffuseColor.rgb *= 1.0 - 0.30 * rushBar( vRush.z + 1.25 + 0.14, 5.0, 0.28, s ) * under * step( ax, 5.0 ) * smoothstep( - 3.6, - 2.0, yy ) * step( yy, - 1.95 ); // drain holes and what ran out of them
+  float end = rushBar( vRush.z + 0.05, 40.0, 0.10, s ); diffuseColor.rgb *= 1.0 - 0.6 * end * ( 1.0 - smoothstep( 0.3, 1.2, uSmear ) ); } // where two girders meet
+`,
 };
+const DUST = `diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.66, 0.53, 0.43 ), 0.62 * exp( - r * r / 0.05 ) + 0.18 ) * ( vRush.y < - 0.3 ? 0.70 : 1.0 ); { float k = floor( vRush.z / 5.0 ) + 64.0 * step( 0.0, vRush.x ); diffuseColor.rgb *= 1.0 + ( fract( sin( k * 12.9898 ) * 43758.5453 ) - 0.5 ) * 0.17 * ( 1.0 - smoothstep( 0.4, 1.6, uSmear ) ); }`;
+for (const k of ['bed', 'track']) LOOK[k] = LOOK[k].replace('DUST', DUST);
+const SHINE = { head: 'roughnessFactor = mix( 0.55, 0.17, 1.0 - smoothstep( 0.022, 0.032, abs( abs( abs( vRush.x ) - 2.25 ) - 0.75 ) ) ); metalnessFactor = 0.95;', rail: 'roughnessFactor = 0.8;' };
 // the same material, bent to the curve of the line (track and girder) and drawn as the shutter sees it. aBend: curvature, slope, where the piece begins along the line, its sense
 export function rushMaterial(m, kind, detail) {
   const c = m.clone(), look = LOOK[kind]; c.name = m.name; c.vertexColors = m.vertexColors;
   c.onBeforeCompile = s => { if (look) { s.uniforms.uSmear = smear; s.uniforms.uStreak = { value: detail }; }
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aBend;${look ? ' uniform float uSmear; varying vec4 vRush;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${kind === 'wall' ? '' : '{ float zz = ( position.z * position.z - 400.0 ) * 0.5; transformed.x += aBend.x * zz; transformed.y += aBend.y * zz; }'}${look ? '\nvRush = vec4( position.x, position.y, aBend.z + position.z * aBend.w, step( 0.5, normal.x ) );' : ''}${kind === 'girder' ? ' transformed.z *= 1.0 + 0.0014 * step( 0.09, uSmear ); /* closes the crack between two girders, a hair that would jump from picture to picture */' : ''}`);
-    if (look) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + GL).replace('#include <color_fragment>', `#include <color_fragment>\n{ float go = smoothstep( 0.05, 0.55, uSmear ); ${look} }`); };
+    if (look) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + GL + DRIP).replace('#include <color_fragment>', `#include <color_fragment>\n{ float go = smoothstep( 0.05, 0.55, uSmear ); ${look}\n }`); if (SHINE[kind]) s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + SHINE[kind]); };
   c.customProgramCacheKey = () => 'rush' + (look ? kind : ''); return c; }
+// Piers: poured in lifts of three metres between shutter boards. Rain comes down from the bearings, mud splashes up from the field. No geometry: position tells how far below the head we are
+export function pierMaterial(m, detail) { const c = m.clone(); c.name = m.name; c.vertexColors = m.vertexColors;
+  c.onBeforeCompile = s => { s.uniforms.uStreak = { value: detail };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec4 vPier;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float H = length( instanceMatrix[ 1 ].xyz ), shaft = step( - 1.0, position.y ); vPier = vec4( position.x + position.z * 0.77 + dot( instanceMatrix[ 3 ].xz, vec2( 0.37, 0.61 ) ), mix( - 7.3 - position.y, ( 1.0 - position.y ) * H, shaft ), mix( 9.0, position.y * H, shaft ), abs( normal.y ) ); }');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uStreak; varying vec4 vPier;').replace('#include <color_fragment>', `#include <color_fragment>
+{ float u = vPier.x, d = vPier.y, f = fwidth( d ), side = 1.0 - smoothstep( 0.5, 0.9, vPier.w ); float drip = texture2D( uStreak, vec2( u / 8.0, d * 0.022 + 0.2 ) ).r - 0.46, wide = texture2D( uStreak, vec2( u / 32.0, d / 48.0 ) ).g - 0.46;
+ diffuseColor.rgb *= 1.0 + ( min( drip, 0.06 ) * ( 0.45 + 1.3 * exp( - max( d + 2.0, 0.0 ) * 0.28 ) ) * side + wide * 0.30 ) * vec3( 0.88, 1.0, 1.16 );
+ float l = d - 3.0 * floor( d / 3.0 + 0.5 ), w = max( 0.03, f ); diffuseColor.rgb *= 1.0 - 0.42 * ( 1.0 - smoothstep( w * 0.4, w, abs( l ) ) ) * 0.03 / w * side * step( 0.5, d ); diffuseColor.rgb *= 1.0 + ( fract( sin( floor( d / 3.0 + 0.5 ) * 78.233 ) * 437.58 ) - 0.5 ) * 0.09 * step( 0.0, d ); // each lift dries to a tone of its own
+ float mud = ( 1.0 - smoothstep( 0.4, 2.1 + drip * 3.0, vPier.z ) ) * side; diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.20, 0.145, 0.09 ), mud * 0.5 ); }`); };
+  c.customProgramCacheKey = () => 'pier'; return c; }
 // A post: as wide as the way it makes while the shutter is open, and as much lighter. At rest it is the plain material
 const posts = []; export const solidOnly = m => { posts.push(m); m.userData.solid = 1; return m; }; // solidOnly: a depth-only twin, not drawn while the posts are see-through
 export function postMaterial(m) { const c = m.clone(); c.name = m.name; c.vertexColors = m.vertexColors; c.transparent = true;
