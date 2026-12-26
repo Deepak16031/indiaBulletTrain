@@ -33,19 +33,21 @@ What they would send a friend is in `SURVEYS.md`; none of the seven messages men
 
 | # | Found | Who | Checked by hand | State |
 | --- | --- | --- | --- | --- |
-| 1 | Boarding looks like it failed: "I pressed board and I am looking at fields from the sky. Where is the train and the little guys" | Riya, Kabir, Dev, Meera, Zoya, Sunil | Yes, on the live site: for 5 to 8 s after "Join the train" the view is still flying down while the coach's controls and "Welcome aboard" are already on the screen (`boarding.jpg`: 1.5 s, 3 s, 10 s) | Being fixed |
-| 2 | "Inside" asks for a ticket instead of showing the inside: "I pressed Inside to see the seats and got a ticket form and then a page of warnings"; no way "to just sit inside at the window alone" | Sana, Meera, Arjun | | Being fixed |
-| 3 | The text before boarding: "wall of rules", "two pages of text before getting inside"; "strangers, screen recording, OTP: I went back the first time" | Riya, Arjun, Meera, Zoya, Dev, Kabir | | Being fixed |
-| 4 | Nobody can say who made it. All seven who answered guessed a fan or a small team; two could not tell whether it is official: "is it from the railway or not, I do not know" | Sunil, Kabir; all seven | | Being fixed |
-| 5 | Words nobody explained: "Line 508", "deck up", "Your letters", "chillar", "Statue every 4 minutes" | Sana, Meera, Riya | | Being fixed |
-| 6 | The first seconds: "first it was just a map with nothing to press"; "the map at the start was boring" | Zoya, Kabir, Dev | | Being looked at |
-| 7 | An order vanishes: "I paid 8 chillar for gota with chai and never saw it" | Sunil | | Being fixed |
-| 8 | A station with nothing to see: "in Surat, my own city, there was no station to see, only fields"; "the station building at Ahmedabad: I saw only the track and houses" | Sunil, Meera | | Being fixed (an honest line; no new models) |
-| 9 | The share arrow "showed me nothing" | Riya | | Being looked at |
-| 10 | Simulated or real? "I never understood if the riders were real people or fake"; "that the others are simulated I found only by luck" | Zoya, Meera | | Open |
+| 1 | Boarding looks like it failed: "I pressed board and I am looking at fields from the sky. Where is the train and the little guys" | Riya, Kabir, Dev, Meera, Zoya, Sunil | Yes, on the live site: for 5 to 8 s after "Join the train" the view is still flying down while the coach's controls and "Welcome aboard" are already on the screen (`boarding.jpg`: 1.5 s, 3 s, 10 s) | Fixed: during the flight one line only ("Boarding"), the controls once inside; inside 2.5 s after the tap from the map (2.8 s with the processor slowed six times) |
+| 2 | "Inside" asks for a ticket instead of showing the inside: "I pressed Inside to see the seats and got a ticket form and then a page of warnings"; no way "to just sit inside at the window alone" | Sana, Meera, Arjun | | Fixed: "Inside the coach" boards alone at once; the name and "Bring friends" are offered inside |
+| 3 | The text before boarding: "wall of rules", "two pages of text before getting inside"; "strangers, screen recording, OTP: I went back the first time" | Riya, Arjun, Meera, Zoya, Dev, Kabir | | Fixed: two lines beside the button; the rest is one tap away under "House rules" |
+| 4 | Nobody can say who made it. All seven who answered guessed a fan or a small team; two could not tell whether it is official: "is it from the railway or not, I do not know" | Sunil, Kabir; all seven | | Fixed: "Independent fan model, not by or for NHSRCL. Train and passengers are simulated." on the first screen and on the ticket |
+| 5 | Words nobody explained: "Line 508", "deck up", "Your letters", "chillar", "Statue every 4 minutes" | Sana, Meera, Riya | | Fixed: "Bullet train, Mumbai to Ahmedabad: 508 km" under the name, "viaduct built", "play money" under chillar; "Your letters" is now "Initials, if you like" |
+| 6 | The first seconds: "first it was just a map with nothing to press"; "the map at the start was boring" | Zoya, Kabir, Dev | | Fixed: the first button could be tapped after 3.35 s, now 2.27 s, and any tap ends the opening |
+| 7 | An order vanishes: "I paid 8 chillar for gota with chai and never saw it" | Sunil | | Fixed: the food or drink is in the figure's hand and a line says so |
+| 8 | A station with nothing to see: "in Surat, my own city, there was no station to see, only fields"; "the station building at Ahmedabad: I saw only the track and houses" | Sunil, Meera | | Partly a real defect: Surat and Ahmedabad have station models, but they loaded late. They load at the tap now, and the card says what one is looking at |
+| 9 | The share arrow "showed me nothing" | Riya | | Real: where the browser cannot share or copy, nothing was shown. Now "Link copied", or the link itself to press and hold |
+| 10 | Simulated or real? "I never understood if the riders were real people or fake"; "that the others are simulated I found only by luck" | Zoya, Meera | | Partly: the coach now says "Just you and a simulated crew" at the top |
 | 11 | With real friends only: "against bots I would get bored after a couple of matches" | Riya, Kabir, Sana, Dev, Zoya | | Not a defect: it is what the game is for |
 
-One limit of the tool showed too: the seat could not keep a button pressed, so "Hold to pour" failed for Meera and she was told her chai was "way off". That is our fault, not hers; a `hold` action is being added.
+One limit of the tool showed too: the seat could not keep a button pressed, so "Hold to pour" failed for Meera and she was told her chai was "way off". That is our fault, not hers; the seat has a `hold` action now.
+
+The states above are what an engineer changed and looked at on the page the same night; a second visit by the personas has not been run yet.
 
 ## Files
 
