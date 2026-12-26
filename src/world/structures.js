@@ -115,6 +115,9 @@ export async function create(ctx) {
   const at = (k, i) => sched[k][i], prog = (k, i, d, dur) => { const v = at(k, i); return v < 0 ? 1 : clamp((d - Y(v)) / dur, 0, 1); };
   const statusAt = (i, d) => prog('o', i, d, .02) >= 1 && prog('t', i, d, .02) >= 1 ? 4 : prog('t', i, d, .02) >= 1 ? 3 : prog('g', i, d, .02) >= 1 ? 2 : prog('p', i, d, .02) >= 1 ? 1 : 0;
   ctx.build = { sched, B, S0, NB, statusAt, bayOf: s => clamp(Math.floor((s - S0) / B), 0, NB - 1), sOf: i => S0 + (i + .5) * B, totals(d) { const o = [0, 0, 0, 0, 0]; for (let i = 0; i < NB; i++) for (let k = statusAt(i, d); k >= 0; k--) o[k]++; return o.map(v => v * B / 1000); } };
+  // what the world is drawn as: the finished line (the default), or the line as it stands on the clock's date (Progress, the flight, the building sites).
+  // Everything that DRAWS reads ctx.build.seen(); everything that COUNTS or WRITES a figure keeps ctx.clock.date. A change is announced on ctx.bus as 'progress'.
+  ctx.build.progress = false; ctx.build.seen = () => ctx.build.progress ? ctx.clock.date : 9999; ctx.build.showProgress = on => { on = !!on; if (on === ctx.build.progress) return; ctx.build.progress = on; ctx.bus.emit('progress', on); };
   // steel spans: exact ends, the deck pieces left over beside them, and one portal pier per end (shared where two spans meet)
   const spans = (sched.trusses || []).map(b => ({ a: b.s - b.len / 2, b: b.s + b.len / 2, t: b })).sort((p, q) => p.a - q.a); for (let i = 1; i < spans.length; i++) if (Math.abs(spans[i].a - spans[i - 1].b) < 12) spans[i].a = spans[i - 1].b = (spans[i].a + spans[i - 1].b) / 2;
   const inSpan = (s, m = 0) => spans.some(p => s > p.a - m && s < p.b + m), rest = new Map(), ends = new Map();
