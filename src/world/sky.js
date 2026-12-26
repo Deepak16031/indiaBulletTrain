@@ -52,7 +52,7 @@ void main() { vec3 rd = normalize( vWorldDirection ), T; float mu = uASun.y; vec
   vec3 sky = aScatter( 40.0, normalize( vec3( rd.x, max( rd.y, 0.004 ), rd.z ) ), 0.0, aShell( 40.0, max( rd.y, 0.004 ), A_TOP ).y, - 0.9, 16, T ); sky = mix( sky, uAOver.rgb * ( 0.75 + 0.5 * max( rd.y, 0.0 ) ), uAOver.w );
   vec3 gnd = vec3( 0.17, 0.145, 0.105 ) * E / A_PI; gl_FragColor = vec4( mix( gnd, sky, smoothstep( - 0.02, 0.015, rd.y ) ), 1.0 ); }`;
 const WEATHER = { // cover, cloud base, thickness, ground-shadow strength, direct sun left, haze multiplier, wet, rain, cirrus, synoptic
-  clear: [.235, 1250, 420, .45, 1, 1, 0, 0, .8, .5], haze: [.12, 1300, 420, .3, .96, 5.5, 0, 0, .35, .4], monsoon: [1.5, 620, 2600, 0, .05, 1.5, 1, 1, 0, .9] };
+  clear: [.235, 1250, 420, .45, 1, 1.6 /* a dry winter day over farmland: some 75 km of sight */, 0, 0, .8, .5], haze: [.12, 1300, 420, .3, .96, 5.5, 0, 0, .35, .4], monsoon: [1.5, 620, 2600, 0, .05, 1.5, 1, 1, 0, .9] };
 export async function create(ctx) {
   const { renderer, scene, camera, env, bus } = ctx, u = k => A[k].value;
   const roots = (await Promise.all([[-1, -1], [0, -1], [-1, 0], [0, 0]].map(([i, j]) => blob(`public/tiles/7/${i}_${j}.webp`, { keep: true }).then(b => createImageBitmap(b)).then(t => [i, j, t], () => null)))).filter(Boolean);

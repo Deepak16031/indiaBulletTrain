@@ -83,12 +83,12 @@ if ( siteCut( vAbs.xz ) ) discard;
 #ifdef PORT_CUT
 for ( int i = 0; i < 3; i ++ ) if ( uPortOn[ i ] > 0.5 ) { vec2 d = vAbs.xz - uPortA[ i ].xy, t = uPortA[ i ].zw; float u = dot( d, t ), v = dot( d, vec2( - t.y, t.x ) ); if ( u > 0.6 - uPortOn[ i ] && u < ${(BOX.u1 - .6).toFixed(1)} && abs( v ) < ${(BOX.v - .6).toFixed(1)} ) discard; }
 #endif
-vec2 lw = lifeWarp( vAbs.xz, vDist ); float lfw = max( length( fwidth( vAbs.xz ) ) * 0.7, 0.002 ); /* LIFE */ vec4 tx = textureGrad( map, vT + lw, dFdx( vT ), dFdy( vT ) ); if ( uFade < 1.0 ) tx = mix( texture2D( tP, uP.xy + vT * uP.z ), tx, uFade );
+vec2 lw = lifeWarp( vAbs.xz, vDist ); float lfw = max( length( fwidth( vAbs.xz ) ) * 0.7, 0.002 ); /* LIFE */ gFt = max( sqrt( length( dFdx( vAbs.xz ) ) * length( dFdy( vAbs.xz ) ) ), 0.002 ); vec4 tx = textureGrad( map, vT + lw, dFdx( vT ), dFdy( vT ) ); if ( uFade < 1.0 ) tx = mix( texture2D( tP, uP.xy + vT * uP.z ), tx, uFade );
 gWater = smoothstep( 0.25, 0.75, ( 1.0 - tx.a ) * 2.008 );
 vec3 col = terrainGrade( tx.rgb, vAbs.xz, gWater ); // colour grade, defined at the top of this file
 float near1 = 1.0 - smoothstep( 1500.0, 9000.0, vDist ), near2 = 1.0 - smoothstep( 60.0, 700.0, vDist );
 vec3 d1 = texture2D( uDetail, vAbs.xz / 256.0 ).rgb, d2 = texture2D( uDetail, vAbs.zx / 32.0 ).rgb, d3 = texture2D( uDetail, vAbs.xz / 4.0 ).rgb;
-float dt = ( d1.r - 0.5 ) * 0.55 * near1 + ( d2.g - 0.5 ) * 0.6 * near1 + ( d3.b - 0.5 ) * 0.7 * near2;
+float dt = ( d1.r - 0.5 ) * 0.55 * near1 + ( d2.g - 0.5 ) * 0.38 * near1 + ( d3.b - 0.5 ) * 0.7 * near2;
 
 #ifdef PATCH
 col = mix( col, vec3( 0.30, 0.225, 0.15 ) * ( 0.8 + 0.4 * d2.r ), vCut * 0.8 ); // freshly shaped soil
@@ -103,7 +103,7 @@ vec3 nW = normalize( vec3( ( hAt( vT - vec2( e, 0. ) ) - hAt( vT + vec2( e, 0. )
 #ifdef PATCH
 nW = normalize( vPN );
 #endif
-nW.xz += ( d2.gr - 0.5 ) * 0.35 * near2 * ( 1.0 - gWater ); nW = normalize( nW );
+nW.xz += ( d2.gr - 0.5 ) * 0.14 * near2 * ( 1.0 - gWater ); nW = normalize( nW );
 if ( gWater > 0.01 ) { vec2 p = vAbs.xz; float a = 1.0 - smoothstep( 3000.0, 30000.0, vDist );
   vec2 w = ( texture2D( uWaterN, p / 64.0 + uTime * vec2( 0.012, 0.007 ) ).xy + texture2D( uWaterN, p.yx / 256.0 - uTime * vec2( 0.004, 0.003 ) ).xy + texture2D( uWaterN, p / 1024.0 + uTime * 0.001 ).xy - 1.5 );
   nW = normalize( mix( nW, vec3( w.x * 0.22 * a, 1.0, w.y * 0.22 * a ), gWater ) ); }
