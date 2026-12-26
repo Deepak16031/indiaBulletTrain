@@ -4,14 +4,8 @@ import * as THREE from 'three';
 import { Geo, C, clamp, lerp, ss } from './site_kit.js';
 const T = 46, Zc = -44.6, HIGH = 6.5, ON = 6.22, IDLE = 7.3, AHEAD = 12, BEHIND = 9;
 const ease = (a, b, t) => ss(a, b, t);
-export function launcher(ctx, kit, gnd, o0) { // o0: { id?, tag, name, from, to } chainage range to search
-  const { sched, B, S0, NB } = ctx.build, { line } = ctx, me = { ...o0, R: 4200, bayRev: 0 }; let o = null, cur = null;
-  const g = i => 2020 + sched.g[i] / 100, p = i => 2020 + sched.p[i] / 100, sOf = i => S0 + (i + .5) * B, a = {}, b = {};
-  const front = (i, d) => g(i) > d && g(i - 1) <= d && g(i - 2) <= d && g(i - 3) <= d;
-  // Best front at a date: free piers ahead, nearly straight, piers tall enough to read, away from tunnels and stations
-  function score(i, d) { let run = 0; while (run < 14 && p(i + run) <= d && g(i + run) > d) run++; if (run < 4) return -1; const s = sOf(i); for (let k = -BEHIND; k <= AHEAD; k++) if (line.kindAt(s + k * B) !== 'viaduct') return -1; if (line.stations.some(t => Math.abs(t.s - s) < 900)) return -1; line.at(s - 60, a); line.at(s + 100, b); const bend = Math.abs(a.yaw - b.yaw), h = b.y - b.ground; if (bend > .034) return -1; return run * .35 + Math.min(h, 20) * .4 - bend * 60; }
-  me.place = d => { if (cur !== null && front(cur, d)) return { key: 'g' + cur, s: sOf(cur), bay: cur }; let best = 0; cur = null; for (let i = Math.max(4, Math.floor(o0.from / B)); i < Math.min(NB - 20, o0.to / B); i++) if (front(i, d)) { const q = score(i, d); if (q > best) { best = q; cur = i; } } return cur === null ? null : { key: 'g' + cur, s: sOf(cur), bay: cur }; };
-  me.pose = at => { const q = line.at(at.s, {}), h = Math.atan2(q.tx, -q.tz); return { x: q.x + q.tx * 4, y: q.y + 1, z: q.z + q.tz * 4, d: 108, yaw: h + 2.28, pitch: .1, fov: 42 }; };
+export function launcher(ctx, kit, gnd, me) { // me: its place, from site_places.js
+  const { B, S0 } = ctx.build, sOf = i => S0 + (i + .5) * B; let o = null;
   me.load = async (root, at) => { const [L, K, G, crane, exc, truck, off] = await Promise.all(['launcher', 'girder_carrier', null, 'crane_crawler', 'excavator', 'mixer_truck', 'site_office'].map(n => n ? kit.machine(n) : kit.trackNode('girder_40', kit.mac))); o = { root, L, K, G, crane, exc, truck, off, gr: new gnd.Ground(root, at), n: 0, seen: -1 }; me.t0 = 0; };
   me.build = function* (at) {
     const { root, gr } = o; root.add(o.L, o.K, o.G); gr.drape(-26, 26, -170, 330, 0x9a7350, 5); yield; gr.drape(18, 64, -34, 62, 0x94704f, 4); yield;
@@ -38,6 +32,5 @@ export function launcher(ctx, kit, gnd, o0) { // o0: { id?, tag, name, from, to 
   me.bays = () => { const m = new Map(), i0 = me.at.bay, placed = o ? Math.max(o.seen, 0) : 0; for (let i = i0 - BEHIND; i < i0 + AHEAD; i++) m.set(i, i < i0 + placed ? 1 : 0); return m; };
   const q = new THREE.Vector3(); me.lamps = (set, day) => { const k = (1 - day) * 3.2; if (!o) return; for (const [i, x, y, z] of [[0, 9, 9, -14], [1, -9, 9, -14], [2, 9, 8, 34], [3, -9, 8, 34], [4, 24, 13, 48], [5, 0, 7, -40]]) { q.set(x, y, z); if (i !== 4) q.applyMatrix4(o.L.matrix); else q.y += o.gr.h(24, 48); set(i, q, i === 4 ? 60 : 44, 0xe4eeff, k); } };
   me.drop = () => { o = null; };
-  me.note = 'Girders are going up in this district now. The exact bay is modelled so that the totals match the reported kilometres, and the cycle is shortened: a real gantry needs hours for one span.';
   return me;
 }

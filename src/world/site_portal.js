@@ -2,11 +2,8 @@
 import * as THREE from 'three';
 import { Geo, C, lerp, ss, fbm, rnd } from './site_kit.js';
 const SC = 68225, HL = 60, W = 19, TOE = 11, IN = 85, R = 7.2;
-export function portal(ctx, kit, gnd) {
-  const { sched, B } = ctx.build, tun = ctx.line.meta.tunnels.find(t => t.name === 'MT-4'), a = Math.ceil(tun.s0 / B), b = Math.floor(tun.s1 / B); let last = 0; for (let i = a; i < b; i++) last = Math.max(last, 2020 + sched.p[i] / 100);
-  const me = { id: 'mountain-tunnel', name: 'Mountain tunnel MT-4: the working face', R: 3000, s: SC }; let o = null; const p0 = ctx.line.at(SC, {});
-  me.place = d => d > 2024.6 && d < last ? { key: 'mt4', s: SC } : null;
-  me.pose = () => { const h = Math.atan2(p0.tx, -p0.tz); return { x: p0.x - p0.tx * 40, y: p0.y + 3.5, z: p0.z - p0.tz * 40, d: 74, yaw: h + Math.PI + .13, pitch: .1, fov: 42 }; };
+export function portal(ctx, kit, gnd, me) {
+  let o = null; const p0 = ctx.line.at(SC, {});
   me.load = async (root, at) => { const [exc, exc2, truck, off] = await Promise.all(['excavator', 'excavator', 'mixer_truck', 'site_office'].map(n => kit.machine(n))); o = { root, exc, exc2, truck, off, gr: new gnd.Ground(root, at) }; };
   me.setCut = on => { const u = ctx.terrainUniforms; if (!u?.uCutA) return; const h = Math.hypot(p0.tx, p0.tz); u.uCutA.value[1].set(p0.x, p0.z, p0.tx / h, p0.tz / h); u.uCutB.value[1].set(HL, W, 1, on ? 1 : 0); };
   me.build = function* (at) {
@@ -42,5 +39,5 @@ export function portal(ctx, kit, gnd) {
   me.update = (dt, t) => { const w = t * .6; for (const [e, k] of [[o.exc.part, 0], [o.exc2.part, 2]]) { e.exc_upper.rotation.y = .9 * Math.sin(w * .5 + k); e.exc_boom.rotation.x = .12 * Math.sin(w + k); e.exc_stick.rotation.x = .25 * Math.sin(w + 1 + k); e.exc_bucket.rotation.x = .5 * Math.sin(w + 2 + k); }
     o.tip.forEach((m, i) => { const u = (t / 48 + i * .5) % 1, out = ss(0, .42, u) - ss(.55, .97, u), z = lerp(-HL - 34, 104, out), back = u > .5, g = z > HL ? lerp(o.F(HL), o.gr.h(-2, HL + 46), ss(0, 1, (z - HL) / 46)) : o.F(z); m.position.set((i ? 1 : -1) * 2.4, Math.max(g, z > HL + 40 ? o.gr.h(0, z) : -1e9), z); m.rotation.y = back ? Math.PI : 0; }); o.truck.part.drum.rotateZ(dt); o.crew.update(t); o.gr.update(dt); o.gr.step(); };
   const q = new THREE.Vector3(); me.lamps = (set, day) => { if (!o) return; const n = 1 - day, F = p0.y; set(0, q.set(0, F + 4, -HL - 10), 26, 0xffb566, 5); set(1, q.set(0, F + 4, -HL - 32), 30, 0xffb566, 5); set(2, q.set(0, F + 4, -HL - 58), 34, 0xffc27a, 5); set(3, q.set(-8, F + 8, -28), 48, 0xe6eeff, 3.4 * n); set(4, q.set(8, F + 8, -28), 48, 0xe6eeff, 3.4 * n); set(5, q.set(20, F + 6, 84), 50, 0xffe0b8, 2.5 * n); };
-  me.drop = () => { o = null; }; me.note = 'NHSRCL reported this tunnel nearly 60% excavated in June 2026. The cutting, the machines and the length of tunnel shown are illustrative.'; return me;
+  me.drop = () => { o = null; }; return me;
 }
