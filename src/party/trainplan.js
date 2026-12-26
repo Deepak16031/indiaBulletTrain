@@ -1,9 +1,10 @@
 // Where everybody is: a tiny plan of the train on the status plate (eight cells: yellow is you, white is people you ride with), the sheet that opens from it,
 // the name of a coach as you enter it, and the dark moment of a long way. Tapping a coach or a person walks you there (src/party/lounge.js, goCoach and goPerson).
 //   const t = makeTrainPlan({ session, coach: () => coach, host, nameOf })      t.strip, t.panel, t.over: party.js puts them in place      t.wire(coach)   t.update()
-//   t.hush(on): the plan shows nobody but you, for Ticketless      t.flash(i, ms = 3000): coach i flashes, by the attribute data-flash on its cell and on its row in the sheet
+//   t.hush(on): the plan shows nobody but you and the sheet only the three coaches of the game, for Ticketless      t.flash(i, ms = 3000): coach i flashes, by the attribute data-flash on its cell and on its row in the sheet
 import { h, setText } from '../ui/dom.js';
 import { COACHES, HOME } from './coaches.js';
+import { LO, HI } from './ticketless-shared.js';
 const T = { title: 'The train', hint: 'Tap a coach or a person to walk there.', you: 'You', plan: 'Plan of the train. You are in: {name}', go: 'Walk to: {name}', here: 'You are here: {name}', person: 'Walk to {who}, in: {name}', coach: 'Coach {n} of 8', opening: 'Opening', front: 'Front', sims: 'simulated passengers: {n}' };
 const fill = (t, v) => t.replace(/\{(\w+)\}/g, (_, k) => v[k]);
 export function makeTrainPlan({ session: S, coach, host, nameOf }) {
@@ -16,7 +17,7 @@ export function makeTrainPlan({ session: S, coach, host, nameOf }) {
   function look() { const c = coach(), at = c?.here?.() || { coach: HOME, people: [] }, in_ = COACHES.map(() => ({ friends: [], sims: 0 })); if (!hushed) for (const p of st.seats) { const i = at.people.find(q => q.seat === p.seat)?.coach ?? HOME; if (p.sim) in_[i].sims++; else if (p.seat !== st.you?.seat) in_[i].friends.push(p.seat); } return { me: at.coach, in_ }; }
   let hushed = false; const flashes = COACHES.map(() => 0), dark_ = i => { clearTimeout(flashes[i]); flashes[i] = 0; delete cells[i].dataset.flash; delete rows[i].li.dataset.flash; };
   let was = ''; function draw(open) { const { me, in_ } = look(), key = me + in_.map(q => q.friends.length ? 1 : 0).join(''); if (key !== was) { was = key; cells.forEach((e, i) => { e.className = i === me ? 'me' : in_[i].friends.length ? 'on' : ''; }); strip.setAttribute('aria-label', fill(T.plan, { name: COACHES[me].name })); } if (!open) return;
-    for (const r of rows) { const q = in_[r.c.i], here = r.c.i === me, k = `${here}|${q.sims}|${q.friends.map(s => s + nameOf(s))}`; if (k === r.key) continue; r.key = k; r.li.classList.toggle('me', here); r.b.setAttribute('aria-label', fill(here ? T.here : T.go, { name: r.c.name }) + (q.sims ? `, ${fill(T.sims, { n: q.sims })}` : '')); r.dots.replaceChildren(...Array.from({ length: q.sims }, () => h('i')));
+    for (const r of rows) { const out = hushed && (r.c.i < LO || r.c.i > HI); if (r.li.hidden !== out) r.li.hidden = out; if (out) continue; const q = in_[r.c.i], here = r.c.i === me, k = `${here}|${q.sims}|${q.friends.map(s => s + nameOf(s))}`; if (k === r.key) continue; r.key = k; r.li.classList.toggle('me', here); r.b.setAttribute('aria-label', fill(here ? T.here : T.go, { name: r.c.name }) + (q.sims ? `, ${fill(T.sims, { n: q.sims })}` : '')); r.dots.replaceChildren(...Array.from({ length: q.sims }, () => h('i')));
       r.who.replaceChildren(...(here ? [h('span', { class: 'you', text: T.you })] : []), ...q.friends.map(s => h('button', { type: 'button', text: nameOf(s), 'aria-label': fill(T.person, { who: nameOf(s), name: r.c.name }), onclick: () => go(c => c.goPerson(s)) }))); } }
   let last = 0; return { strip, panel, over: [dark, name],
     hush(on) { if (hushed === !!on) return; hushed = !!on; was = ''; if (st.you) draw(true); },
