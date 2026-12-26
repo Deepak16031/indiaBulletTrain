@@ -41,6 +41,7 @@
 .pt-who{font-size:13px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink2);min-height:16px}
 .pt-person.duty .pt-who,.pt-person.you .pt-who{color:#fff;font-weight:700}
 .pt-tip{display:flex;align-items:center;gap:12px;margin-top:6px;padding-top:7px;border-top:1px solid var(--rule)}
+#ui .pt-tip.dare{border:2px solid var(--board);border-radius:10px;padding:7px 7px 7px 13px;background:var(--sea)}
 .pt-tip p{flex:1;font-size:13.5px;line-height:1.3;color:var(--ink2)}
 #ui .pt .pt-tipb{flex:none;min-height:44px;padding:1px 13px 0;font-size:14px}
 #ui .pt-log{position:absolute;left:calc(12px + var(--safe-l));right:calc(12px + var(--safe-r));top:0;width:fit-content;max-width:calc(100% - 24px);padding:12px 12px 10px;min-height:44px;text-align:left;font-size:14px;line-height:1.3;border-radius:6px;background:var(--pt-glass);opacity:0;transform:translateY(-4px);transition:opacity .16s,transform .16s var(--ease);pointer-events:none}
@@ -386,7 +387,7 @@
 #ui .tl-result ul{margin-top:7px;border-top:2px dashed rgba(23,32,29,.4);padding-top:6px}.tl-result li{display:flex;justify-content:space-between;gap:12px;font-size:14.5px;line-height:1.55}.tl-result li b{font-variant-numeric:tabular-nums}
 .tl-fates li,.tl-table li{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:5px 0 3px;border-bottom:1px solid var(--rule);font-size:15px;line-height:1.3}.tl-fates span{color:var(--ink2);text-align:right;font-size:14px}.tl-fates [data-f=caught] span{color:#ff9b90}.tl-fates :is([data-f=safe],[data-f=free]) span{color:#7fe8ab}.tl-table b{font-variant-numeric:tabular-nums}
 #ui .tl-tale{font-size:15px;line-height:1.4}
-.tl-acts::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:34px;background:linear-gradient(transparent,var(--sea));pointer-events:none}.tl-sheet:has(.tl-acts)>:nth-last-child(2){margin-bottom:32px}.tl-acts{position:sticky;bottom:0;margin-top:8px;padding:8px 0 14px;background:var(--sea);border-top:1px solid var(--rule)}#ui .tl-next{margin-bottom:9px;font-size:14px;line-height:1.35;color:var(--ink2);font-variant-numeric:tabular-nums}
+.tl-acts::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:34px;background:linear-gradient(transparent,var(--sea));pointer-events:none}.tl-sheet:has(.tl-acts)>:nth-last-child(2){margin-bottom:32px}.tl-acts{position:sticky;bottom:0;margin-top:8px;padding:8px 0 14px;background:var(--sea);border-top:1px solid var(--rule)}#ui .pt .tl-dare{box-shadow:inset 0 0 0 2px var(--board);color:var(--board)}.tl-nextrow{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:5px}#ui .tl-nextrow .pt-link{flex:none;min-height:40px;padding:0 4px}#ui .tl-next{font-size:14px;line-height:1.35;color:var(--ink2);font-variant-numeric:tabular-nums}
 .tl-people{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-bottom:6px}#ui .tl-people button{min-height:54px;padding:7px 12px 5px;border-radius:10px;background:#fff;color:#0b1620;text-align:left;line-height:1.2;transition:transform .12s var(--ease)}#ui .tl-people button:active{transform:scale(.97)}.tl-people b{display:block;font-size:16px}.tl-people span{font-size:13px;color:var(--pt-ink2);font-weight:600}
 #ui .tl-goal{margin-bottom:4px;padding:10px 12px;border-radius:10px;background:var(--sea2)}.tl-goal b{display:block;font-size:17px;line-height:1.3}.tl-goal span{font-size:14.5px;line-height:1.4;color:var(--ink2)}
 /* the plan: somebody has just stamped there */
@@ -399,7 +400,7 @@
   /* the banner stands beside the plan, in the free half of the top; the line below it keeps to the other half */
   #ui .tl-banner{position:absolute;grid-row:auto;top:calc(7px + var(--safe-t));right:calc(12px + var(--safe-r));width:calc((100% - 40px)*.476);min-height:46px;margin:0;padding:3px 12px 3px 4px}.tl-clock{min-width:54px;min-height:40px;font-size:19px}.tl-role span{font-size:13px;line-height:1.25}
   #ui .pt-hud:has(.tl-banner:not([hidden]))>.pt-log{justify-self:start;margin-top:4px;max-width:calc(52% - 24px)}.pt-hud:has(.tl-banner:not([hidden])) .pt-onair{grid-column:1;margin-left:0}
-  .tl-acts{display:flex;align-items:center;gap:14px;padding:7px 0 9px}#ui .tl-next{flex:1;margin:0}.tl-acts .pt-two{flex:none}#ui .pt .tl-acts .btn{min-width:104px}.tl-result{padding:8px 14px 7px}.tl-got{font-size:25px;margin-top:2px}#ui .tl-result ul{margin-top:4px;padding-top:4px}
+  .tl-acts{display:flex;align-items:center;gap:14px;padding:7px 0 9px}.tl-nextrow{flex:1;margin:0}.tl-acts .pt-two{flex:none}#ui .pt .tl-acts .btn{min-width:104px}.tl-result{padding:8px 14px 7px}.tl-got{font-size:25px;margin-top:2px}#ui .tl-result ul{margin-top:4px;padding-top:4px}
   #ui .tl-main{min-height:52px}#ui .tl-key{gap:6px;min-height:46px}.tl-key small{display:none}.tl-key i{position:static}
   #ui .tl-hint{align-self:flex-end;max-width:300px;padding:7px 11px 5px;font-size:13px}
   .tl-pad .pt-offer{padding:13px 14px 10px}.tl-pad>.pt-offer{max-width:640px}.tl-pad .pt-offer .pt-two{margin-top:8px}.tl-picks{grid-template-columns:repeat(3,1fr);margin-top:7px}#ui .tl-picks button{font-size:14px;padding:6px 10px 4px}
@@ -438,12 +439,13 @@
 /* beside the button: who made this, and the two things to know */
 #ui .pt-made{font-size:13px;line-height:1.35;color:var(--pt-ink2);margin-top:4px!important}
 .pt-fine{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:center;font-size:13.5px;line-height:1.35;color:var(--ink2)}#ui .pt-fine .pt-link{font-size:13.5px;grid-column:2;grid-row:1/3}
-#ui .pt-linktext{padding:12px;border-radius:8px;background:var(--sea2);overflow-wrap:anywhere;user-select:all;-webkit-user-select:all;pointer-events:auto}
+#ui .pt-linktext{padding:12px;border-radius:8px;background:var(--sea2);overflow-wrap:anywhere;user-select:all;-webkit-user-select:all;pointer-events:auto}#ui .pt-linktext b{display:block;margin-top:4px;color:var(--board)}#ui .pt-linksays{font-size:17px;line-height:1.35;font-weight:700}#ui a.btn{text-decoration:none}.pt-linkpic{display:block;width:min(100%,210px);aspect-ratio:4/5;margin:0 auto;border-radius:8px;pointer-events:auto}
 .pt-tip .pt-tipb+.pt-tipb{margin-left:-6px}
 .pt-game .btn{white-space:nowrap;flex:none}
 @media (max-height:760px){.pt-boarding .pt-scene{display:none} /* a short screen: the two lines stay in sight, not the picture */
   #ui .pt-boarding.at-start :is(.pt-made,.pt-talk,.pt-fine .pt-link){display:none}.pt-boarding.at-start .pt-fine{display:block}} /* inviting needs the most room, and who made this was on the screen before */
 @media (max-height:660px) and (orientation:portrait){#ui .pt-boarding.at-start .pt-when{display:none}}
+#ui .pt-tip.dare p{font-size:16px;font-weight:700;color:#fff}#ui .pt .pt-tip.dare .pt-tipb{min-height:46px;background:var(--board);color:#000;font-weight:700}
 /* Chain pulling (chain.js): it wears the clothes of Ticketless, and these */
 .cp-shout{position:absolute;left:0;right:0;top:19%;text-align:center;pointer-events:none;color:#fff;animation:cp-hit .5s var(--ease)}.cp-shout[hidden]{display:none}#ui .cp-shout strong{display:block;font-size:clamp(44px,15vw,76px);line-height:1;font-weight:800;font-style:italic;letter-spacing:.01em;color:#ff4b3a;-webkit-text-stroke:9px #fff;paint-order:stroke fill;transform:rotate(-5deg)}#ui .cp-shout b{display:inline-block;margin-top:14px;padding:7px 15px 4px;border-radius:9px;background:#fff;color:#17201d;font-size:20px;font-weight:700}
 @keyframes cp-hit{from{opacity:0;transform:translateY(26px) scale(1.35)}40%{transform:translateY(-6px) scale(.97)}}

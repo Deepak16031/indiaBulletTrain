@@ -47,11 +47,31 @@ What they would send a friend is in `SURVEYS.md`; none of the seven messages men
 
 One limit of the tool showed too: the seat could not keep a button pressed, so "Hold to pour" failed for Meera and she was told her chai was "way off". That is our fault, not hers; the seat has a `hold` action now.
 
-The states above are what an engineer changed and looked at on the page the same night; a second visit by the personas has not been run yet.
+## Second visit, after the fixes (morning of 26 December)
+
+The same eight personas, each again a first-time visitor with the same one line of context.
+
+| Visitor | Actions | Mean "want to go on" | Overall | First visit: mean, overall |
+| --- | --- | --- | --- | --- |
+| Riya | 70 | 4.29 | 4 | 4.06, 4 |
+| Arjun | 8 | 3.38 | 4 | 3.12, closed the page |
+| Meera | 15 | 3.53 | 4 | 3.55, 4 |
+| Kabir | 68 | 3.96 | 4 | 3.13, 4 |
+| Sana | 29 | 3.31 | 3 | 2.91, 3 |
+| Dev | 20 | 3.15 | 3 | 2.87, 3 |
+| Sunil | 73 | 4.48 | 5 | 4.01, 4 |
+| Zoya | 53 | 3.81 | 4 | 3.64, 4 |
+
+336 actions, mean 3.98 (3.48). One run each and many changes at once, so the marks say only that nothing got worse. What can be checked:
+
+- Nobody thought boarding had failed (six of eight the first time), and nobody mentioned a wall of text before it.
+- All eight said, unasked for the wording, that it is a fan's work and not the railway's: "not by the government, it was written on top". Nobody could say who the fan is, which is as intended.
+- New: "Look at it" showed "only fields from very high up, no train" (Arjun, Meera, Dev). Checked on the live site with a running clock: the view flies down and the train is in the picture within 3 seconds. The seat stops the clock after a fraction of a second, so they looked at a frame from the middle of the flight. This one is the tool's doing, not the page's.
+- Still there: the share arrow "showed me nothing" (Riya, Kabir), a samosa paid for and not seen (Kabir), "Shortcut Uncle is not playing this round" after a whistle was spent on him (Riya, Sunil).
 
 ## Files
 
-- `SURVEYS.md`: the eight end surveys, whole.
-- `logs/<name>.jsonl`: every look and action with the screen's texts, the feeling and mood. Pictures are not kept here.
+- `SURVEYS.md`, `SURVEYS-2.md`: the eight end surveys of each visit, whole.
+- `logs/<name>.jsonl`, `logs-2/<name>.jsonl`: every look and action with the screen's texts, the feeling and mood. Pictures are not kept here.
 - `briefsite.py`: the instruction given to each visitor.
 - `boarding.jpg`: the live site 1.5 s, 3 s and 10 s after "Join the train", and the local copy at 10 s.

@@ -1,15 +1,16 @@
 // Ticketless: what a player sees and presses. The rules and the messages are in ticketless-shared.js, the words in content.js (TICKETLESS), the styles in party.css (tl-).
 //   const tl = makeTicketless({ session, coach: () => coach, host, stage, nameOf })
-//   tl.banner, tl.pad, tl.tags, tl.play: party.js puts them in place     tl.panel: its sheet (summary, tip, help)     tl.wire({ open, close, floor, inside, note, quiet, gain, labelAt, labelTop }): what the shell lends     tl.owed: chillar of this round's stamps, not paid yet
-//   tl.busy: you are in the game     tl.card: a card with a clock is open     tl.tap(seat): true when the tap was for the game     tl.nameTag(seat): the name over a head, or null     tl.above(seat): px over that name     tl.error(code): words, or ''
+//   tl.banner, tl.pad, tl.tags, tl.play: party.js puts them in place     tl.panel: its sheet (summary, tip, help)     tl.wire({ open, close, floor, inside, note, quiet, gain, labelAt, labelTop, dare, pair }): what the shell lends     tl.owed: chillar of this round's stamps, not paid yet
+//   tl.start(from): the Play button, also for a dare (party.js)     tl.busy: you are in the game     tl.card: a card with a clock is open     tl.tap(seat): true when the tap was for the game     tl.nameTag(seat): the name over a head, or null     tl.above(seat): px over that name     tl.error(code): words, or ''
 //   tl.update(dt): every frame. It only moves labels; words are written eight times a second at most
 //
 // Everything that lasts (caps, shut doors, where simulated players walk) is read from S.state.tl again and again, so a reload or a coach that comes late needs no special care.
 // Messages only make what happens once: a hiccup, a sound, a line. The TT's page never knows a ticket: it gets none, see `you` in the contract.
 import { h, s, setText } from '../ui/dom.js';
 import { coachOf, COACHES, HOME, PITCH, zOf } from './coaches.js';
-import { TICKETLESS as W, fill, find } from './content.js';
+import { TICKETLESS as W, fill, find, nameOf as titleOf } from './content.js';
 import { rider } from './id.js';
+import { cardFile } from './sharecard.js';
 import { LO, HI, GATES, HOLD, RING, STAMP_SEC, STAMP_GAP, STAMP_R, STAMPS, FLASH, BLOCK, CHECK_D, BREAK_D, PASS_D, STAMPS_SAFE, BOLT, EXCUSE, PAY, legAt, gateZ } from './ticketless-shared.js';
 
 const HISTORY = 'line508-ticketless', KEEP = 50, BOLT_NEAR = 4 /* m */, CARD = 2.5 /* s that the card of a catch stays, and again after the excuse */, LONG = 10; // s that the whole role line stays
@@ -43,8 +44,8 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
   // ---- the banner: the clock on the colour of your role, who you are, and what to do
   const bClock = h('b', { class: 'tl-clock' }), bTitle = h('b'), bLine = h('span'), bWhere = h('em', { class: 'tl-where', hidden: true }), banner = h('button', { type: 'button', class: 'tl-banner', hidden: true, onclick: e => playing() && !here() ? shell.inside?.(true) : openPanel(T()?.ph === 'sum' && T().sum ? 'sum' : 'help', e.currentTarget) }, bClock, h('span', { class: 'tl-role' }, bTitle, bLine, bWhere));
   // ---- the dock's tool
-  const play = h('button', { type: 'button', class: 'pt-tool tl-play', 'aria-label': W.tool.long, hidden: true, onclick: e => { if (st.tl || st.cp) return; if (shared()) return note(W.errors.shared); if (choose) return choose(e.currentTarget); begin(e.currentTarget); } }, pict('play'), h('span', { class: 'pt-tl', text: W.tool.play }));
-  function begin(from) { if (st.tl || st.cp) return; if (!told.has('start')) return openPanel('start', from); say({ do: 'start' }); }
+  const play = h('button', { type: 'button', class: 'pt-tool tl-play', 'aria-label': W.tool.long, hidden: true, onclick: e => { if (st.tl || st.cp) return; if (shared()) return note(W.errors.shared); if (choose) return choose(e.currentTarget); start(e.currentTarget); } }, pict('play'), h('span', { class: 'pt-tl', text: W.tool.play }));
+  function start(from) { if (st.tl || st.cp) return; if (shared()) return note(W.errors.shared); if (!told.has('start')) return openPanel('start', from); say({ do: 'start' }); }
   // ---- cards with a clock: join, and the excuse
   const bar = () => { const i = h('i'); return { i, el: h('div', { class: 'pt-time', 'aria-hidden': true }, i) }; }, run = (b, until, all) => { const left = max(.1, until - now()); b.i.getAnimations?.().forEach(a => a.cancel()); b.i.animate?.([{ transform: `scaleX(${min(1, left / all)})` }, { transform: 'scaleX(0)' }], { duration: left * 1000, fill: 'forwards', easing: still.matches ? 'steps(8)' : 'linear' }); };
   const jBar = bar(), jText = h('p'), join = h('div', { class: 'pt-offer tl-join', role: 'group', 'aria-label': W.join.title, hidden: true }, jBar.el, h('b', { text: W.join.title }), jText, h('div', { class: 'pt-two' }, btn(W.join.no, () => { declined = T()?.id || 0; say({ do: 'join', on: false }); paint(); }), btn(W.join.yes, () => { say({ do: 'join', on: true }); }, 'main')));
@@ -162,8 +163,10 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
     if (t.ph === 'play' && !here()) line = shell.seated?.() === false ? W.away.out : W.away.loading; // no buttons then, the banner says why
     setText(bTitle, title); setText(bLine, line); if (bKey !== k) banner.dataset.k = bKey = k;
   }
+  // the two of a dare have both said yes already: when one presses Play, the other is in
+  let pairIn = 0; const paired = t => { if (pairIn === t.id) return true; if (!shell.pair?.(t.by)) return false; pairIn = t.id; say({ do: 'join', on: true }); return true; };
   function paintCards() {
-    const t = T(), me = seat(), ask = t?.ph === 'join' && me && !t.in.includes(me) && declined !== t.id && t.until > now() && st.status === 'aboard', j = ask ? `${t.id}` : ''; show(join, ask);
+    const t = T(), me = seat(), ask = t?.ph === 'join' && me && !t.in.includes(me) && declined !== t.id && t.until > now() && st.status === 'aboard' && !paired(t), j = ask ? `${t.id}` : ''; show(join, ask);
     if (j !== jKey) { jKey = j; if (j) { setText(jText, fill(W.join.text, { who: called(t.by) })); run(jBar, t.until, max(1, t.until - t.at)); shell.floor?.(); } }
     const x = t?.ph === 'play' && you()?.excuses, k = x && x.until > now() - .5 && !picked(x) ? `${t.id} ${x.until}` : ''; show(excuse, k); if (k !== xKey) { xKey = k; if (k) { xList.replaceChildren(...x.ids.map(id => h('button', { type: 'button', text: find(W.excuses, id)?.text || id, onclick: () => { chosen = `${x.until}`; say({ do: 'excuse', pick: id }); paint(); } }))); run(xBar, x.until, max(1, x.until - now())); shell.floor?.(); } }
   }
@@ -263,9 +266,17 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
   const best = () => { if (sumsN !== T().n) return ''; const l = [...sums].sort((a, b) => b[1] - a[1]), top = l.filter(q => q[1] === l[0][1]); return l[0]?.[1] > 0 ? fill(W.sum.best, { who: top.map(q => who(q[0])).join(', '), n: signed(l[0][1]) }) : ''; };
   const sumTitle = () => { const t = T(); return t?.sum?.last ? W.sum.last : fill(W.sum.title, { n: t?.n, of: t?.of }); };
   function again(on) { const t = T(); lock.again = performance.now() + 900; say({ do: t?.you ? 'again' : 'join', on }); if (!on) { gone = t?.id || 0; shell.close?.(); } else mark({ again: true }); paint(); }
-  const aName = h('span'), aBtn = h('button', { type: 'button', class: 'btn main', onclick: () => again(true) }, aName), aText = h('p', { class: 'tl-next' }), aRow = h('div', { class: 'tl-acts' }, aText, h('div', { class: 'pt-two' }, btn(W.sum.leave, () => again(false)), aBtn));
+  const aName = h('span'), aBtn = h('button', { type: 'button', class: 'btn main', onclick: () => again(true) }, aName), aText = h('p', { class: 'tl-next' }), aRow = h('div', { class: 'tl-acts' }, h('div', { class: 'tl-nextrow' }, aText, h('button', { type: 'button', class: 'pt-link', text: W.sum.leave, onclick: () => again(false) })), h('div', { class: 'pt-two' }, btn(W.dare.button, () => shell.dare?.(dareNow()), 'tl-dare'), aBtn));
+  // ---- a dare for a friend: what has just happened, and a picture of it. The picture is drawn ahead: a phone shares only inside the tap. No other player is named, and the name on it is a title from the site's list, without initials or anything somebody has typed
+  function resultOf(t) {
+    const z = t.sum, me = seat(), pay = z.pay.find(p => p.seat === me), all = z.fates.filter(f => /^(caught|safe|free)$/.test(f.fate)), got = all.filter(f => f.fate === 'caught').length, f = z.fates.find(q => q.seat === me), by = titleOf(st.seats.find(p => p.seat === me)?.name?.title); if (!pay || f?.fate === 'left' || !all.length) return { k: 'watch' };
+    if (isTT()) { const n = round((pay.parts.catch || 0) / PAY.catch); return { k: n ? 'tt' : 'ttNone', n, of: all.length, by }; } if (f?.fate === 'caught') { const text = find(W.excuses, z.excuses.find(x => x.seat === me)?.pick)?.text; return { k: text ? 'caught' : 'caughtPlain', text, by }; }
+    if (f?.fate === 'safe' || f?.fate === 'free') return { k: f.fate === 'safe' && f.stamps ? 'safe' : 'free', n: f.stamps, by }; const n = all.length - got; return { k: n ? 'away' : 'none', n: n || got, of: all.length, by };
+  }
+  let picture = null; /* { id, file } */ function drawAhead(t) { if (picture?.id === t.id) return; const o = resultOf(t), p = picture = { id: t.id, file: null }; if (o.k !== 'watch') setTimeout(() => cardFile(o).then(f => { p.file = f; }).catch(e => console.warn('card', e.message)), 250); /* after the sheet has come up */ }
+  const dareNow = () => { const t = T(), o = resultOf(t); return { text: fill(W.dare[o.k], o), file: picture?.id === t.id ? picture.file : null }; };
   function paintSum() {
-    const t = T(), z = t?.sum; if (!z || t.ph !== 'sum') return shell.close?.(); const me = seat(), mine = z.pay.find(p => p.seat === me), inn = t.in.includes(me), left = max(0, ceil(t.until - now())), E = W.sum, human = n => !st.seats.find(p => p.seat === n)?.sim, solo = alone();
+    const t = T(), z = t?.sum; if (!z || t.ph !== 'sum') return shell.close?.(); const me = seat(), mine = z.pay.find(p => p.seat === me), inn = t.in.includes(me), left = max(0, ceil(t.until - now())), E = W.sum, human = n => !st.seats.find(p => p.seat === n)?.sim, solo = alone(); drawAhead(t);
     fresh(`sum ${t.id}`, () => [
       h('div', { class: 'pt-ticket tl-result' }, h('p', { class: 'tl-why', text: whyText(z, me) }), mine && h('b', { class: 'tl-got', text: fill(E.got, { n: signed(mine.total) }) }), mine && h('ul', {}, Object.keys(PAY).filter(k => mine.parts[k]).map(k => h('li', {}, h('span', { text: k === 'stamp' ? fill(E.stamps, { n: round(mine.parts.stamp / PAY.stamp), pay: PAY.stamp }) : E.parts[k] }), h('b', { text: signed(mine.parts[k]) }))), Object.values(mine.parts).some(Boolean) ? null : h('li', {}, h('span', { text: E.nothing }))), mine && h('p', { class: 'tl-buys', text: E.buys })),
       z.last && best() && h('p', { class: 'tl-goal' }, h('b', { text: best() })),
@@ -292,7 +303,7 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
   S.on('tl', m => {
     const t = T(), me = seat(), E = W.events, inn = playing(), y = you(); if (!me) return;
     switch (m.ev) {
-      case 'open': tally.clear(); sound('whistle'); if (!t?.in.includes(me)) note(W.join.title); break;
+      case 'open': tally.clear(); sound('whistle'); if (!t?.in.includes(me) && !shell.pair?.(t?.by)) note(W.join.title); break;
       case 'play': tally.clear(); cleared.clear(); legs.clear(); tips = mine = pick = sold = passes = flashes = myTally = 0; held = -1e4; headed = 0; lead = { c: 0, at: -1e4, hic: false }; heard.clear(); cardOff(); shutCard = bound = dared = heldGate = tipOn = 0; hicced = false; part = ''; idle = 0; stand = null; roleWas = ''; chosen = ''; stampAt = -1e4; hintUntil = 0; hintNext = performance.now() + 6000; for (const k in lock) delete lock[k]; shell.quiet?.(); shell.floor?.(); break;
       case 'you': if (!m.you) { if (part) note(E.out); part = ''; break; } if (!part) { part = m.you.role === 'tt' ? 'tt' : m.you.ticket ? 'pakka' : 'wt'; since = now(); shell.inside?.(); const R = W.roles[roleNow()]; shell.speak?.(`${R.title}. ${fill(R.line, { n: STAMPS_SAFE, team: PAY.team })}`); }
         if (m.you.role === 'tt') { for (const x of m.you.tips.slice(tips)) { const c = coachAt(x.seat); note(fill(c === null ? E.tipFar : E.tip, { coach: coachName(c), who: called(x.seat) }), 5, goSee(x.seat)); } tips = m.you.tips.length; } else if (m.you.safe && roleWas && roleWas !== 'safe' && roleWas !== 'caught') { note(fill(E.safe, { n: STAMPS_SAFE }), 5); sound('chime'); } else if (roleWas === 'pakka' && !m.you.ticket && !m.you.caught) { note(fill(E.gave, { who: gaveTo }), 5); shell.speak?.(fill(E.gave, { who: gaveTo })); } else if (roleWas === 'wt' && m.you.ticket) { note(E.got, 5); shell.speak?.(E.got); sound('chime'); } break;
@@ -324,7 +335,7 @@ export function makeTicketless({ session: S, coach, host = {}, stage = null, nam
   // ================================================================
   let last = 0;
   return {
-    banner, pad, tags, play, panel, begin, wire(o) { shell = o || {}; }, get busy() { return joined(); }, get playing() { return playing(); }, get owed() { return owed(); }, get card() { return !join.hidden || !excuse.hidden; },
+    start, banner, pad, tags, play, panel, wire(o) { shell = o || {}; }, get busy() { return joined(); }, get playing() { return playing(); }, get owed() { return owed(); }, get card() { return !join.hidden || !excuse.hidden; },
     above(n) { return isTT() && tally.get(n) ? 32 : playing() && you().wt?.includes(n) ? 27 : 0; }, // what stands over a name, in pixels
     nameTag(n) { const t = T(); return t && t.ph !== 'join' && (n === t.tt || riderOf(n)) ? { text: n === t.tt ? `TT, ${called(n)}` : called(n), tt: n === t.tt, face: !!st.seats.find(p => p.seat === n)?.sim } : null; },
     error(code) { if (code === 'far' && isTT() && pick && performance.now() - asked < 1500 && off < asked) return fill(W.events.farTT, { who: called(pick) }); if (code === 'far' && performance.now() - off < 1500 && off > asked) return ''; return W.errors[code] && code !== 'busy' ? W.errors[code] : performance.now() - asked < 1500 ? W.errors.phase : ''; },

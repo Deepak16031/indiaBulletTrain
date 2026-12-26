@@ -31,8 +31,8 @@ const KIND = [
   [/^STAMPS\[\d+\]\.theme$/, 'theme'], [/^STAMPS\[\d+\]\.fact$/, 'fact'],
   [/^WELCOME\.what\[\d+\]$/, 'notice'], [/^WELCOME\.late$/, 'card'], [/^WELCOME\.(lateStanding|solo\.\w+|platform\.\w+|shift\.\w+|errors\.\w+)$/, 'short'],
   [/^RULES\.notices\[\d+\]\.title$/, 'label'], [/^RULES\.notices\[\d+\]\.text$/, 'notice'], [/^RULES\.voice\.\w+$/, 'card'], [/^RULES\.(money|simulated)$/, 'short'], [/^LOG\.\w+$/, 'log'],
-  [/^CHAIN\.name$/, 'does'], [/^CHAIN\.buttons\.\w+$/, 'button'], [/^CHAIN\.roles\.\w+\.title$/, 'label'], [/^CHAIN\.roles\.\w+\.line$/, 'log'], [/^CHAIN\.join\.text$/, 'notice'], [/^CHAIN\.(start|help)\.lines\[\d+\]$/, 'card'], [/^CHAIN\.start\.go$/, 'button'], [/^CHAIN\.start\.solo$/, 'card'], [/^CHAIN\.sum\.parts\.\w+$/, 'label'], [/^CHAIN\.announcements\[\d+\]\.text$/, 'card'], [/^CHAIN\.(ask|shout)\.\w+$/, 'short'], [/^CHAIN\.(choose|join|events|sum|help|errors)\.\w+$/, 'card'],
-  [/^TICKETLESS\.names\.[\w-]+$/, 'tag'], [/^TICKETLESS\.buttons\.\w+$/, 'button'], [/^TICKETLESS\.(tool|count|labels|coaches)\.\w+$/, 'does'], [/^TICKETLESS\.(name|you|somebody)$/, 'does'], [/^TICKETLESS\.away\.\w+$/, 'short'], [/^TICKETLESS\.roles\.\w+\.(title|now)$/, 'short'], [/^TICKETLESS\.roles\.\w+\.line$/, 'log'], [/^TICKETLESS\.sum\.(parts|fate)\.\w+$/, 'label'],
+  [/^CHAIN\.name$/, 'does'], [/^CHAIN\.buttons\.\w+$/, 'button'], [/^CHAIN\.roles\.\w+\.title$/, 'label'], [/^CHAIN\.roles\.\w+\.line$/, 'log'], [/^CHAIN\.join\.text$/, 'notice'], [/^CHAIN\.(start|help)\.lines\[\d+\]$/, 'card'], [/^CHAIN\.start\.go$/, 'button'], [/^CHAIN\.start\.solo$/, 'card'], [/^CHAIN\.sum\.parts\.\w+$/, 'label'], [/^CHAIN\.announcements\[\d+\]\.text$/, 'card'], [/^CHAIN\.(ask|shout)\.\w+$/, 'short'], [/^CHAIN\.dare\.welcome$/, 'short'], [/^CHAIN\.dare\.\w+$/, 'notice'], [/^CHAIN\.card\.\w+$/, 'item'], [/^CHAIN\.(choose|join|events|sum|help|errors)\.\w+$/, 'card'],
+  [/^TICKETLESS\.names\.[\w-]+$/, 'tag'], [/^TICKETLESS\.buttons\.\w+$/, 'button'], [/^TICKETLESS\.(tool|count|labels|coaches)\.\w+$/, 'does'], [/^TICKETLESS\.(name|you|somebody)$/, 'does'], [/^TICKETLESS\.away\.\w+$/, 'short'], [/^TICKETLESS\.roles\.\w+\.(title|now)$/, 'short'], [/^TICKETLESS\.roles\.\w+\.line$/, 'log'], [/^TICKETLESS\.sum\.(parts|fate)\.\w+$/, 'label'], [/^TICKETLESS\.dare\.button$/, 'does'], [/^TICKETLESS\.dare\.(welcome|aboard|alone)$/, 'short'], [/^TICKETLESS\.dare\.\w+$/, 'notice'], [/^TICKETLESS\.poster\.\w+$/, 'item'],
   [/^TICKETLESS\.(where|card)\.\w+$/, 'short'], [/^TICKETLESS\.sum\.(informer|decoy|none|pass)$/, 'log'], [/^TICKETLESS\.(tip|join)\.text$/, 'notice'], [/^TICKETLESS\.(help|start)\.lines\[\d+\]$/, 'card'], [/^TICKETLESS\.start\.go$/, 'button'], [/^TICKETLESS\.(events|errors|excuseCard|tip|help|join|sum)\.\w+$/, 'card'], [/^TICKETLESS\.sum\.(why|by|byYou)\.\w+$/, 'short'], [/^TICKETLESS\.(hints|excuses|caughtLines|calls)\[\d+\]\.text$/, 'card'],
 ];
 // placeholders a text may use, by where it sits (o = the entry that holds the text)
@@ -42,7 +42,7 @@ const HOLDERS = [
   [/^TICKETS\.(faults|valid)/, () => ['station', 'time', 'n']], [/^TICKETS\.reactions/, () => ['name']], [/^TICKETS\.results/, () => ['seat', 'name', 'km0', 'km1', 'station']],
   [/^PANTRY\.orders/, () => ['item', 'seat']], [/^ANNOUNCE/, o => o.when === 'bridge' && !o.bridge ? ['bridge'] : []],
   [/^WELCOME/, () => ['kmh', 'time', 'n', 'role']], [/^LOG/, () => ['name', 'station', 'n', 'item', 'role']],
-  [/^CHAIN/, () => ['who', 'whom', 'coach', 'names', 'n', 'of', 'sec', 'right', 'wrong', 'away']],
+  [/^CHAIN/, () => ['who', 'whom', 'coach', 'names', 'n', 'of', 'sec', 'right', 'wrong', 'away', 'text']],
   [/^TICKETLESS/, () => ['who', 'whom', 'coach', 'n', 'of', 'sec', 'have', 'team', 'pay', 'samosa', 'checks', 'whistles', 'text']],
 ];
 const VENDOR = /^PANTRY\.calls|^(TICKETLESS|CHAIN)\./; // the only places for an exclamation mark
@@ -136,7 +136,7 @@ function check(C, line, source) {
   // counts and enumerations
   const need = (where, n, min, max = Infinity) => { if (n < min || n > max) err(where, `${n} entries, expected ${max === Infinity ? `at least ${min}` : min === max ? `exactly ${min}` : `${min} to ${max}`}`); };
   const oneOf = (where, v, list) => { if (!list.includes(v)) err(where, `“${v}” is not one of ${list.join(', ')}`); };
-  need('TITLES', C.TITLES.length, MIN.TITLES); need('SAY', C.SAY.length, 16, 24); C.SAY.forEach((s, i) => oneOf(`SAY[${i}].when`, s.when, WHEN.say));
+  need('TITLES', C.TITLES.length, MIN.TITLES); need('SAY', C.SAY.length, 16, 26); C.SAY.forEach((s, i) => oneOf(`SAY[${i}].when`, s.when, WHEN.say));
   if (new Set(C.TITLES.map(t => t.text.toLowerCase())).size !== C.TITLES.length) err('TITLES', 'two titles read the same');
   for (const r of ['driver', 'tt', 'pantry']) if (!C.ROLES.some(x => x.id === r && x.shift)) err('ROLES', `the ${r} role is missing`);
 

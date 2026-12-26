@@ -94,7 +94,7 @@ export const SAY = freeze([
   ['good-stop', 'Good stop, driver', 'any'], ['well-poured', 'Well poured', 'any'], ['tt-coming', 'TT is coming. Look innocent.', 'any'], ['samosa', 'One more samosa will not hurt', 'any'],
   ['there-yet', 'Are we there yet?', 'any'], ['next-shift', 'I will take the next shift', 'any'], ['hold-seat', 'Back in two minutes. Hold my seat.', 'any'], ['audible', 'Mic check. Am I audible?', 'any'],
   ['thanks-crew', 'Thank you, crew', 'any'], ['wake-surat', 'Wake me at Surat', 'any'], ['share', 'Tiffin is open. Help yourselves.', 'any'],
-  ['stamp', 'Stamp time', 'station'], ['my-stop', 'This is my stop. Almost.', 'station'], ['sixty', 'Sixty seconds. Nobody wander off.', 'station'], ['platform', 'Anything from the platform?', 'station'],
+  ['dare', 'I dare you: Ticketless', 'any'], ['dare-chain', 'I dare you: Chain pulling', 'any'], ['stamp', 'Stamp time', 'station'], ['my-stop', 'This is my stop. Almost.', 'station'], ['sixty', 'Sixty seconds. Nobody wander off.', 'station'], ['platform', 'Anything from the platform?', 'station'],
   ['echo', 'Say hello to the echo', 'tunnel'], ['hum', 'Tunnel. Everybody hum.', 'tunnel'], ['night-already', 'Is it night already?', 'tunnel'],
   ['good-night', 'Good night, coach', 'night'], ['snoring', 'Who is snoring?', 'night'],
 ].map(([id, text, when]) => ({ id, text, when })));
@@ -812,6 +812,18 @@ export const TICKETLESS = freeze({
     in: 'You are in. Next round in {sec} s.', wait: 'Next round in {sec} s', alone: 'Press Again: the next round starts at once', waitLast: 'This closes in {sec} s',
     stamps: 'Stamps: {n}, +{pay} each', parts: { stamp: 'Stamps', team: 'A ticketless rider got away', samosa: 'Samosa for a tip', catch: 'Catches', all: 'All ticketless riders caught', wrong: 'Wrong checks' }, nothing: 'Nothing this time',
   },
+  // what a player sends to a friend after a round: the link comes after the colon. Results only, and never a name
+  dare: {
+    button: 'Dare a friend', tt: 'I am the TT on Line 508 and I caught {n} of {of}. You are next:', ttNone: 'I was the TT on Line 508 and caught nobody. Come and hide, I want another try:',
+    caught: 'Caught on Line 508. My excuse: “{text}” Do better:', caughtPlain: 'Caught on Line 508, and no excuse. Do better:', safe: 'No ticket, {n} stamps, and the TT on Line 508 never got me. Catch me:', free: 'No ticket on Line 508, and the TT never got me. Catch me:',
+    away: '{n} of {of} without a ticket got away from the TT on Line 508. Come and catch us:', none: 'The TT on Line 508 caught {n} of {of} without a ticket. Come and do better:', watch: 'Hide and seek on a train: no ticket, and you hiccup. Ride with me on Line 508:',
+    welcome: '{who} dared you: Ticketless. Tap Play.', aboard: 'Your friend is aboard. Tap Play.', alone: 'Nobody else is here yet. Tap Play to start.',
+  },
+  // the picture that goes with it (sharecard.js)
+  poster: {
+    score: '{n} of {of}', got: 'Bach gaye!', none: 'All got away', tt: 'I am the TT. You are next.', ttNone: 'I was the TT. Your turn.', excuse: 'My excuse to the TT. Do better.', plain: 'No ticket. No excuse.', plainSub: 'Do better.', safe: 'No ticket. {n} stamps.', free: 'No ticket. No problem.', never: 'The TT never got me. Catch me.', away: 'Got away without a ticket.', lost: 'The TT got them all. Do better.',
+    by: 'Travelling as', line: 'Line 508', made: 'Independent fan model, simulated train',
+  },
   errors: { playing: 'Not during a round of Ticketless.', few: 'Ticketless needs at least two riders.', late: 'The train arrives soon. Play on the next trip.', far: 'Too far away. Walk closer.', early: 'Not yet. Give it a moment.', spent: 'You have used that up for this round.', phase: 'That does not work right now.', shared: 'Ticketless is for friends. Leave, tap Bring friends, send them the link.', shut: 'This door is shut. Wait until it opens.' },
 });
 
@@ -845,6 +857,13 @@ export const CHAIN = freeze({
     fingers: 'Who pointed at whom', finger: '{who} at {whom}', nobody: 'Nobody', parts: { right: 'The right finger', wrong: 'The wrong finger', away: 'You got away' }, nothing: 'Nothing this time', got: '{n} chillar', total: 'The match so far', again: 'Next round', more: 'Play another match', leave: 'Leave', next: 'Anybody can be the puller next, also twice.', nextYou: 'Next round: the chain is yours.', nextSim: 'Next round: one of the others again.', in: 'You are in. It starts in {sec} s.', wait: 'Next round in {sec} s', waitLast: 'This closes in {sec} s',
   },
   help: { lines: ['One rider secretly pulls a red chain during the ride.', 'Pulled in your coach: it was somebody who was with you. Not in your coach: it was not.', 'Riders may say who is innocent and who did it. Some lie.', 'Caught: more fingers at the puller than at anybody else.'], leave: 'Leave the round', back: 'Back to the round', close: 'Close' },
+  // for a friend, as in TICKETLESS.dare: results only, and never a name; `card` is what stands on the picture (sharecard.js)
+  dare: {
+    away: 'I pulled the chain on Line 508 and nobody caught me. Your turn:', caught: 'Caught pulling the chain on Line 508. My excuse: “{text}” Do better:', kept: 'I had the chain on Line 508 and did not dare to pull it. Do you?',
+    right: 'Somebody pulled the chain on Line 508, and I knew who. Would you?', fooled: 'Somebody pulled the chain on Line 508 and fooled me. Your turn:', watch: 'Somebody secretly stops the train. Who was it? Ride with me on Line 508:',
+    welcome: '{who} dared you: Chain pulling. Tap Play.',
+  },
+  card: { away: 'I pulled the chain.', awaySub: 'Nobody caught me. Your turn.', awayStamp: 'Got away!', caughtSub: 'My excuse to the whole train. Do better.', caughtStamp: 'Caught!', kept: 'I had the chain.', keptSub: 'And did not dare to pull it. Do you?', keptStamp: 'On time!', right: 'I knew who it was.', rightSub: 'The chain puller did not fool me.', fooled: 'Who pulled the chain?', fooledSub: 'They fooled me. Your turn.' },
   announcements: [ // what a caught puller tells the whole train
     { id: 'samosa', text: 'Yatrigan kripya dhyan dein: I stopped a bullet train for one samosa.' }, { id: 'regret', text: 'The delay is regretted. The samosa is not.' }, { id: 'switch', text: 'Attention please: I thought it was the light switch.' }, { id: 'stomach', text: 'This train was stopped by my stomach. Thank you.' },
     { id: 'towel', text: 'I only wanted to hang my towel there.' }, { id: 'next', text: 'The next stop is also my fault. Sorry in advance.' }, { id: 'mummy', text: 'Mummy, if you hear this: I did eat something.' },
