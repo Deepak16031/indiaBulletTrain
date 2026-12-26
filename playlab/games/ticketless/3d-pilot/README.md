@@ -111,8 +111,30 @@ The states of rows 18 to 27 are what two engineers changed and measured the same
 
 Two things about the method. The list still changes kind from run to run: thrown out of the game, then rules that did not work, then a round that was empty, and now mostly things that happen where the player is not looking. And one persona's complaint has not moved in three runs, which is either the truest finding here or a property of that persona; only people can say.
 
+## Fourth run, after the third round (morning of 26 December)
+
+| Player | Actions | Mean fun | Overall | Negative moods |
+| --- | --- | --- | --- | --- |
+| Riya | 38 | 3.68 | 4 | 11% |
+| Arjun | 56 | 4.00 | 4 | 4% |
+| Meera | 60 | 3.53 | 4 | 15% |
+| Kabir | 50 | 3.50 | 4 | 16% |
+| Sana | 56 | 3.21 | 3 | 18% |
+| Dev | 51 | 3.61 | 3 | 14% |
+| Sunil | 40 | 3.67 | 4 | 15% |
+| Zoya | 64 | 3.56 | 4 | 22% |
+
+415 actions, mean fun 3.59 (3.63 in the third run): no change. Gone from the surveys: a stamp refused, the missing Again button, "tally", the summary hiding the last check. Still there, and now the whole list:
+
+- **Waiting.** Once safe or caught there is nothing at stake: "I pressed block the door four times and three times it said nobody came" (Zoya); "one minute of blocking doors" (Dev, Kabir, Arjun, Sunil). Telling the blocker the truth made the emptiness visible. The same when the TT sits in the one coach a rider still needs (Arjun, Meera, Sunil).
+- **The yellow button plays the game.** "The game walks for me and lights up the right button, so I decide very little" (Dev, Sana, Kabir, Riya).
+- **Snitching does not pay.** "+5 against losing +10, so nobody who can count takes it" (Dev); "Tiffin got a ticket, no samosa. Felt robbed" (Kabir).
+- **Things one cannot know.** How many riders have no ticket, what a wrong check costs, that the last wrong check ends the round (Dev, Zoya); that a ticket can be given at all (Kabir).
+
+This is where the method stops paying on this game. Four runs took the list from "thrown out of the train" to "there is not enough to decide", and the last two runs did not move the marks. What is left is design, not repair, and the players said in all four runs what they want instead: real friends on a call.
+
 ## Files
 
-- `SURVEYS.md`, `SURVEYS-2.md`, `SURVEYS-3.md`: the eight end surveys of each run, whole.
-- `logs/<name>.jsonl`, `logs-2/<name>.jsonl`, `logs-3/<name>.jsonl`: every look and action with the screen's texts, the feeling, fun and mood. Pictures are not kept here.
+- `SURVEYS.md`, `SURVEYS-2.md`, `SURVEYS-3.md`, `SURVEYS-4.md`: the eight end surveys of each run, whole.
+- `logs/<name>.jsonl`, `logs-2/<name>.jsonl`, `logs-3/<name>.jsonl`, `logs-4/<name>.jsonl`: every look and action with the screen's texts, the feeling, fun and mood. Pictures are not kept here.
 - `brief3d.py`: the instruction given to each player.
