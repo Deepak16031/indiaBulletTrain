@@ -2,11 +2,8 @@
 import * as THREE from 'three';
 import { Geo, C, lerp, ss, rnd } from './site_kit.js';
 const T = 16, N = 40, P = 5, X = 2.25, REBAR = [0x6f5140, .8, .3];
-export function track(ctx, kit, gnd) {
-  const { sched, B, S0 } = ctx.build, t = i => 2020 + sched.t[i] / 100, a = Math.ceil(168500 / B), b = Math.floor(264600 / B), me = { id: 'track-laying', name: 'Laying slab track, Surat to Vapi', R: 3200, s: 211900, lampK: .13, bayRev: 0 }; let o = null;
-  // the last bay (going south) that is still bare while its neighbours to the north are done
-  me.place = d => { for (let i = b; i > a + 12; i--) if (t(i) > d - .002 && t(i + 1) < d - .002 && t(i + 2) < d - .002 && t(i - 6) > d - .002 && 2020 + sched.g[i] / 100 < d) return { key: 't' + (i >> 2), s: S0 + (i + 1) * B, bay: i }; return null; };
-  me.pose = at => { const q = ctx.line.at(at.s, {}), h = Math.atan2(q.tx, -q.tz); return { x: q.x - q.tx * 19, y: q.y + .8, z: q.z - q.tz * 19, d: 31, yaw: h + .4, pitch: .25, fov: 46 }; };
+export function track(ctx, kit, gnd, me) {
+  let o = null;
   me.load = async (root, at) => { o = { root, M: await kit.machine('track_layer'), gr: new gnd.Ground(root, at) }; me.t0 = 0; };
   me.build = function* (at) {
     const { root } = o, L = new THREE.Group(); root.add(L); o.deck = L; gnd.seat(at, L, at.s); root.add(o.M); const W = (g, m = kit.mat) => { const q = kit.mesh(g, m); L.add(q); return q; };
@@ -24,5 +21,5 @@ export function track(ctx, kit, gnd) {
     gnd.seat(me.at, o.M, me.at.s - adv + 12.4, 0, X, true); const grab = -5.2, lay = 8.9, z = u < 1.5 ? grab : lerp(grab, lay, ss(1.5, 7, u)) - (lay - grab) * ss(9.5, 12.3, u); h.position.z = z; h.position.y = 4.8 + .62 * (1 - ss(7, 8.6, u) + ss(9, 9.6, u)) ; o.slabs.count = n + (u > 8.7 ? 1 : 0); o.rails.scale.z = Math.max(1, adv - 12);
     const c = o.crew.list, zf = -adv - 1; [[.75, zf - 3.4, 0, -1.2], [3.8, zf - 1.5, 4.6, -1], [.6, zf + 1.6, 2, 0], [3.9, zf + 3, 4.4, 0], [3.95, zf + 9, 4, -.7], [2.9, zf + 27, 3.4, -1.3], [1.2, zf + 28.4, .5, 0]].forEach(([x, z, r], i) => o.crew.set(i, x, -.7 + (i > 4 ? .5 : 0), z, r)); o.crew.mesh.instanceMatrix.needsUpdate = true; o.crew.update(time); o.weld.position.set(X + .72, 0, zf + 27.4); };
   const q = new THREE.Vector3(); me.lamps = (set, day) => { if (!o) return; const k = (1 - day) * 4, z = o.M.position.z, y = o.M.position.y; [[0, 5, -14], [2, 5, -4], [-2, 5, -34], [0, 5, 12], [-2, 6, -60], [-2, 6, -90]].forEach(([x, h, dz], i) => set(i, q.set(x, y + h, z + dz), 32, 0xe6eeff, k)); };
-  me.drop = () => { o = null; }; me.note = 'The point where the track ends is modelled from the reported kilometres. The machine and the pace are illustrative: here one slab takes 16 seconds.'; return me;
+  me.drop = () => { o = null; }; return me;
 }

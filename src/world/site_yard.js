@@ -2,10 +2,8 @@
 import * as THREE from 'three';
 import { Geo, C, lerp, ss, rnd } from './site_kit.js';
 const X0 = 193, PX = 21, PZ = 47, T = 64;
-export function yard(ctx, kit, gnd) {
-  const s0 = 188489, me = { id: 'casting-yard', name: 'Casting yard: 40 m girders in rows', R: 3600, s: s0 }; let o = null;
-  me.place = d => d > 2021.9 && d < 2028.4 ? { key: 'yard', s: s0 } : null;
-  me.pose = () => { const q = ctx.line.at(s0, {}), h = Math.atan2(q.tx, -q.tz), k = X0 - 8, m = -62; return { x: q.x - q.nx * k + q.tx * m, y: q.ground + 4, z: q.z - q.nz * k + q.tz * m, d: 205, yaw: h + .5, pitch: .24, fov: 44 }; };
+export function yard(ctx, kit, gnd, me) {
+  let o = null;
   me.load = async (root, at) => { const [S, G, truck, off] = await Promise.all([kit.machine('straddle_carrier'), kit.trackNode('girder_40', kit.mac), kit.machine('mixer_truck'), kit.machine('site_office')]); o = { root, S, G, truck, off, gr: new gnd.Ground(root, at), tower: await kit.machine('crane_tower') }; };
   me.build = function* () {
     const { root, gr } = o, H = (x, z) => gr.h(x, z); for (let z = -205; z < 205; z += 82) { gr.drape(X0 - 92, X0 + 96, z, z + 82, 0xa08562, 6, .14, -205, 205); yield; } gr.drape(-6, X0 - 80, -14, 14, 0x9a7a55, 5); yield;
@@ -30,5 +28,5 @@ export function yard(ctx, kit, gnd) {
     const u = t % T, x = X0 - 62 + 2 * PX, zA = -95, zB = 118, go = ss(12, 34, u) - ss(46, 62, u), z = lerp(zA, zB, go), H = (a, b) => o.gr.h(a, b), y = z => (H(x, z - 16) + H(x, z + 16)) / 2, lift = ss(6, 11, u) * (1 - ss(36, 41, u)), g = o.move; o.S.position.set(x, y(z), z); const held = u > 6 && u < 41; g.position.set(x, held ? y(z) + 5 + .87 * lift : u < 6 ? y(zA) + 5 : y(zB) + 5, held ? z : u < 6 ? zA : zB);
     o.tower.part.slew_tower.rotation.y = 2.4 + .9 * Math.sin(t * .06); o.tower.part.trolley_tower.position.z = 28 + 14 * Math.sin(t * .09); o.truck.part.drum.rotateZ(dt); o.crew.update(t); o.gr.update(dt); o.gr.step(); };
   const q = new THREE.Vector3(); me.lamps = (set, day) => { if (!o) return; const k = (1 - day) * 3.4; [[X0 - 84, -130], [X0 + 48, -100], [X0 - 84, 60], [X0 + 52, 120], [X0 - 36, -160], [X0 + 72, 30]].forEach(([x, z], i) => set(i, q.set(x, o.gr.h(x, z) + 15, z), 75, 0xe6eeff, k)); };
-  me.drop = () => { o = null; }; me.note = 'The place is mapped in OpenStreetMap. The layout of the yard and the number of girders in it are illustrative.'; return me;
+  me.drop = () => { o = null; }; return me;
 }
